@@ -48,8 +48,14 @@ function authorize(event) {
 }
 
 function bundledSeed() {
-  const file = path.join(__dirname, 'seed', 'bundled.json');
-  if (!fs.existsSync(file)) failure('SEED_BUNDLE_MISSING', 'bundled seed is missing');
+  // 微信开发者工具 CLI 在 Windows 上打包会把子目录压平成文件名含反斜杠的扁平文件
+  // （如 seed\bundled.json），因此兼容子目录与压平两种形态。
+  const candidates = [
+    path.join(__dirname, 'seed', 'bundled.json'),
+    path.join(__dirname, 'seed\\bundled.json')
+  ];
+  const file = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!file) failure('SEED_BUNDLE_MISSING', 'bundled seed is missing');
   const bundle = JSON.parse(fs.readFileSync(file, 'utf8'));
   return bundle.content || bundle;
 }

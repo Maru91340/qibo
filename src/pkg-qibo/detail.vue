@@ -2,12 +2,17 @@
   <view class="page qd" :class="{ 'theme-dark': isDark }">
     <template v-if="item">
       <!-- 头部：全幅立绘 hero（图即背景 + 底部遮罩，对齐效果图）+ 元素/编号 + 收藏与已收集 -->
-      <view class="head hero hero--element" :style="{ '--ele-color': item.elementColor }" hover-class="tap-hover" @tap="previewHero">
+      <view class="head hero hero--element" :class="{ 'hero--shiny': shinyOn }" :style="{ '--ele-color': item.elementColor }" hover-class="tap-hover" @tap="previewHero">
         <!-- 双层：放大裁切层做氛围底（模糊+降透明），前景完整立绘右锚定，避免方图 aspectFill 裁成脸部特写 -->
-        <image v-if="heroIcon" class="head__bg" :src="heroIcon" mode="aspectFill" @error="onHeroError" />
+        <image v-if="heroFormIcon" class="head__bg" :src="heroFormIcon" mode="aspectFill" @error="onHeroError" />
         <view class="head__scrim" />
-        <image v-if="heroIcon" class="head__fg" :src="heroIcon" mode="aspectFit" @error="onHeroError" />
-        <view v-if="!heroIcon" class="head__glyph">{{ (item.name || '?').slice(0, 1) }}</view>
+        <image v-if="heroFormIcon" class="head__fg" :src="heroFormIcon" mode="aspectFit" @error="onHeroError" />
+        <view v-if="!heroFormIcon" class="head__glyph">{{ (item.name || '?').slice(0, 1) }}</view>
+        <!-- 闪光光效层（2026-11-24）：公共素材 Tex_pet_card_shining* + CSS 合成，叠加在普通/异色之上 -->
+        <view v-if="shinyOn" class="head__sheen" />
+        <image v-if="shinyOn && shine.glow1" class="head__glow head__glow--1" :src="shine.glow1" mode="aspectFit" />
+        <image v-if="shinyOn && shine.glow2" class="head__glow head__glow--2" :src="shine.glow2" mode="aspectFit" />
+        <image v-if="shinyOn && shine.glow3" class="head__glow head__glow--3" :src="shine.glow3" mode="aspectFit" />
         <view class="hero__inner">
           <view class="head__top">
             <!-- 元素徽章：与收藏/收集同一毛玻璃胶囊语言；全名保留在「基础分类与特征」中 -->
@@ -28,15 +33,27 @@
               </view>
             </view>
           </view>
+          <!-- 形态切换（普通/异色 tab + 闪光开关）：仅在有对应数据的条目上渲染 -->
+          <view v-if="hasAlt || isShiny" class="head__forms" @tap.stop>
+            <view v-if="hasAlt" class="head__seg">
+              <view class="head__seg-tab" :class="{ 'head__seg-tab--on': form !== 'ys' }" @tap="form = 'normal'">普通</view>
+              <view class="head__seg-tab" :class="{ 'head__seg-tab--on': form === 'ys' }" @tap="form = 'ys'">异色</view>
+            </view>
+            <view v-if="isShiny" class="head__shiny-pill" :class="{ 'head__shiny-pill--on': shinyOn }" @tap="shinyOn = !shinyOn">
+              <text class="head__shiny-spark">✨</text>
+              <text>闪光</text>
+            </view>
+          </view>
           <view class="banner__meta">
             <view class="head__meta-row">
               <view class="head__name">
-                <text>{{ item.name }}</text>
+                <text>{{ heroDisplayName }}</text>
                 <text v-if="displayNumber" class="head__no">{{ displayNumber }}</text>
               </view>
               <view class="head__zoom" @tap.stop="previewHero">🔍 查看大图</view>
             </view>
             <view class="head__chips">
+              <view v-if="isStar" class="head__chip head__chip--star">✦ 星彩个体</view>
               <view v-if="classify.raw.stage" class="head__chip">{{ classify.raw.stage }}</view>
               <view v-if="classify.raw.size" class="head__chip">{{ classify.raw.size }}</view>
               <view v-if="classify.raw.race" class="head__chip">{{ classify.raw.race }}</view>
@@ -53,7 +70,7 @@
       </view>
 
       <view v-if="!combat" class="panel card">
-        <view class="panel__desc">CBT3 战斗数据整理中 · 公测后开放。</view>
+        <view class="panel__desc">战斗数据整理中。</view>
       </view>
 
       <template v-else>
@@ -187,7 +204,7 @@
               </view>
             </view>
           </view>
-          <view class="skill__note">三测数值 · 公测以官方为准</view>
+          <view class="skill__note">三测数值</view>
         </view>
 
         <!-- 3. 专属特性 -->
@@ -486,7 +503,6 @@
         </view>
       </view>
 
-      <view class="footnote">{{ sourceNote }}</view>
     </template>
     <view v-if="!item" class="cx-empty"><view class="cx-empty__icon">🐾</view><view class="cx-empty__text">未找到该奇波</view></view>
   </view>
@@ -501,6 +517,8 @@ import { isCollected, toggleCollected } from '@/utils/collected.js';
 const { isDark } = useTheme();
 import { computed, ref, watch } from 'vue';
 import { onLoad, onUnload, onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
+import { goDetail } from '@/utils/nav.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { createElementToolkit } from '@/data/element.js';
 import { ELEMENT_ICONS } from '@/data/element-icons.js';
@@ -508,6 +526,7 @@ import { qiboIndex } from '@/data/generated/qibo-index.js';
 import { decorateWithElement, findById } from '@/utils/query.js';
 import { load, toggleQibo } from '@/utils/team.js';
 import { useImageSources } from '@/utils/image-source.js';
+import { qiboShineSources } from '@/data/site-images.js';
 import { combatOf, combatIcon, combatStatic, skillDescAt, astCellAt, expandSkillLevels } from './combat.js';
 
 const id = ref('');
@@ -522,6 +541,33 @@ const item = computed(() =>
 const heroIcon = computed(() => (item.value ? srcOf(item.value, 'qiboWiki', 'icon', { widths: [200, 120, 100, 80] }) : ''));
 // hero 元素徽章图标（与列表卡同一元素图标库）
 const elementIcon = computed(() => (item.value ? ELEMENT_ICONS[item.value.element] || '' : ''));
+
+// ---- 形态切换（2026-11-24）：普通/异色 + 闪光光效开关；标志来自 BWIKI 奇波一览采集 ----
+const form = ref('normal'); // normal | ys
+const shinyOn = ref(false);
+const hasAlt = computed(() => !!(item.value && item.value.altColor));
+const isShiny = computed(() => !!(item.value && item.value.shiny));
+const isStar = computed(() => !!(item.value && item.value.starColor));
+// 闪光公共光效（frame 备用未上屏；glow1-3 星芒做闪烁动画，sheen 用 CSS 渐变流光）
+const shine = qiboShineSources();
+// hero 随形态取图：异色走 iconYs 槽位，缺失或候选链耗尽时回退普通档（不拿普通图冒充异色）
+const heroFormIcon = computed(() => {
+  if (!item.value) return '';
+  if (form.value === 'ys') {
+    const opts = { widths: [200, 120, 100, 80], fallback: '' };
+    if (!exhausted(item.value, 'qiboWiki', 'iconYs', opts)) {
+      const ys = srcOf(item.value, 'qiboWiki', 'iconYs', opts);
+      if (ys) return ys;
+    }
+  }
+  return heroIcon.value;
+});
+const heroDisplayName = computed(() => (item.value && form.value === 'ys' ? `异色${item.value.name}` : item.value && item.value.name));
+// 切换条目（分享链接/相关推荐跳转复用页面）时形态回到普通档
+watch(id, () => {
+  form.value = 'normal';
+  shinyOn.value = false;
+});
 
 // ---- CBT3 编号口径（与列表页同源）：名称 → wikiId，关联战斗数据；同名特殊形态规则与 list.vue 一致 ----
 const duplicateNames = qiboIndex.reduce((counts, entry) => ({ ...counts, [entry.name]: (counts[entry.name] || 0) + 1 }), {});
@@ -684,7 +730,7 @@ function goFamily(node) {
     uni.showToast({ title: `${node.n} 暂无详情数据`, icon: 'none' });
     return;
   }
-  uni.redirectTo({ url: '/pkg-qibo/detail?id=' + target.id });
+  goDetail('/pkg-qibo/detail?id=' + target.id);
 }
 
 // ---- 星临图志 ----
@@ -737,13 +783,14 @@ function toggleCollectedState() {
   uni.showToast({ title: on ? '已标记收集' : '已取消收集', icon: 'none' });
 }
 function onHeroError() {
-  onError(item.value, 'icon');
+  onError(item.value, form.value === 'ys' ? 'iconYs' : 'icon');
 }
 function previewHero() {
-  if (!heroIcon.value) return;
-  uni.previewImage({ urls: [heroIcon.value] });
+  const url = heroFormIcon.value;
+  if (!url) return;
+  uni.previewImage({ urls: [url] });
 }
-const { srcOf, onError: nextImageSource, reset } = useImageSources();
+const { srcOf, onError: nextImageSource, exhausted, reset } = useImageSources();
 // 图片候选链降级：具名函数便于模板事件绑定静态检查识别
 function onError(entry, role) {
   nextImageSource(entry, role);
@@ -775,11 +822,10 @@ const related = computed(() => {
     .slice(0, 8);
 });
 function goRelated(rid) {
-  uni.redirectTo({ url: '/pkg-qibo/detail?id=' + rid });
+  goDetail('/pkg-qibo/detail?id=' + rid);
 }
 
 // 3.3 / L05：页脚口径统一为 CBT3 编号索引（与列表页 204 一致，不再引用 catalog.notice 的 BWIKI 原始计数）
-const sourceNote = `资料来自 BWIKI 收录与公开 CBT3 编号索引 · 图鉴共 ${qiboIndex.length} 条 · 收录不等于官方核实 · 公测后以官方为准`;
 
 function reload() {
   catalog.value = getCatalog('qibo').data || { items: [], notice: '' }
@@ -801,14 +847,15 @@ let unsubscribe = null;
 onLoad((options) => {
   id.value = (options && options.id) || '';
   reload();
-  if (!item.value) uni.setNavigationBarTitle({ title: '奇波不存在' });
+  if (!item.value) uni.setNavigationBarTitle({ title: '奇波小助手' });
 });
 unsubscribe = onCatalogUpdate(reload);
 onUnload(() => unsubscribe && unsubscribe());
-onShareAppMessage(() => ({
-  title: `奇波图鉴 · ${item.value ? item.value.name : '奇波小助手'}`,
-  path: `/pkg-qibo/detail?id=${id.value}`
-}));
+onShareAppMessage(() => shareCard(
+  `奇波图鉴 · ${item.value ? item.value.name : '奇波小助手'}`,
+  `/pkg-qibo/detail?id=${id.value}`,
+  heroIcon.value
+));
 </script>
 
 <style>
@@ -1205,11 +1252,17 @@ onShareAppMessage(() => ({
 .gene-desc:last-child {
   border-bottom: none;
 }
+/* 基因技能图标（2026-11-24）：对齐角色详情技能卡的大图标结构；
+   素材为白色剪影（游戏内深底 UI 用途），配深色半透明底衬托 */
 .gene-desc__icon {
-  width: 40rpx;
-  height: 40rpx;
+  width: 72rpx;
+  height: 72rpx;
   flex: none;
   margin-top: 2rpx;
+  padding: 8rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: rgba(10, 14, 38, 0.45);
 }
 .gene-desc__body {
   flex: 1;
@@ -1668,23 +1721,24 @@ onShareAppMessage(() => ({
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5rpx;
+  gap: 8rpx;
   max-width: 100%;
-  height: 48rpx;
-  padding: 0 16rpx;
+  height: 56rpx;
+  padding: 0 18rpx;
   box-sizing: border-box;
   border-radius: 999rpx;
   /* 更小更轻：极淡白底、无边框；margin-right:auto 与右侧按钮拉开左右分组 */
   background: rgba(255, 255, 255, 0.15);
   color: #fff;
-  font-size: 18rpx;
+  font-size: 22rpx;
   font-weight: 600;
   white-space: nowrap;
   margin-right: auto;
 }
+/* 属性图标放大（2026-11-24）：22rpx → 34rpx，与徽章等比 */
 .qd .head__element-icon {
-  width: 22rpx;
-  height: 22rpx;
+  width: 34rpx;
+  height: 34rpx;
 }
 .qd .head__actions {
   display: flex;
@@ -1818,6 +1872,107 @@ onShareAppMessage(() => ({
 .qd .head__chip {
   background: rgba(10, 14, 38, 0.38);
   backdrop-filter: blur(4px);
+}
+/* ---- 形态切换与闪光光效（2026-11-24）---- */
+/* 普通/异色分段 + 闪光开关：沿用毛玻璃胶囊语言 */
+.qd .head__forms {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+.qd .head__seg {
+  display: inline-flex;
+  padding: 4rpx;
+  border-radius: 999rpx;
+  background: rgba(10, 14, 38, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(4px);
+}
+.qd .head__seg-tab {
+  padding: 8rpx 28rpx;
+  border-radius: 999rpx;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 22rpx;
+  line-height: 1;
+}
+.qd .head__seg-tab--on {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c2440;
+  font-weight: 600;
+}
+.qd .head__shiny-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  height: 52rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: rgba(10, 14, 38, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(4px);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 22rpx;
+}
+.qd .head__shiny-pill--on {
+  background: rgba(255, 214, 90, 0.22);
+  border-color: rgba(255, 214, 90, 0.75);
+  color: #ffe28a;
+}
+/* 闪光光效：holo 流光扫过 + 星芒闪烁；叠加层 pointer-events:none，点击穿透给 hero 预览 */
+.qd .head__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 28%,
+    rgba(255, 255, 255, 0.16) 42%,
+    rgba(255, 209, 255, 0.2) 50%,
+    rgba(161, 196, 253, 0.18) 58%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  background-size: 300% 100%;
+  animation: qd-shine-sweep 3.6s linear infinite;
+  mix-blend-mode: screen;
+}
+@keyframes qd-shine-sweep {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+.qd .head__glow {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.2;
+  animation: qd-shine-twinkle 2.2s ease-in-out infinite;
+}
+.qd .head__glow--1 {
+  left: 4%;
+  top: 10%;
+  width: 140rpx;
+  height: 144rpx;
+}
+.qd .head__glow--2 {
+  right: 8%;
+  top: 34%;
+  width: 96rpx;
+  height: 76rpx;
+  animation-delay: 0.7s;
+}
+.qd .head__glow--3 {
+  left: 26%;
+  bottom: 18%;
+  width: 110rpx;
+  height: 110rpx;
+  animation-delay: 1.4s;
+}
+@keyframes qd-shine-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.82) rotate(0deg); }
+  50% { opacity: 0.95; transform: scale(1.08) rotate(18deg); }
+}
+/* 星彩个体徽章 */
+.qd .head__chip--star {
+  color: #ffe28a;
 }
 .qd .head__zoom {
   flex: none;

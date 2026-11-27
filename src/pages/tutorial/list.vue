@@ -9,6 +9,7 @@
 
 <script setup>
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 
-onShareAppMessage(() => ({ title: '教程合集 · 奇波小助手', path: '/pages/tutorial/list' }));
+onShareAppMessage(shareCard('教程合集 · 奇波小助手', '/pages/tutorial/list'));
 </script>

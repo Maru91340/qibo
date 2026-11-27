@@ -64,6 +64,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
 import { onShareAppMessage, onUnload } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 
 const category = ref('全部');
@@ -101,7 +102,7 @@ reload();
 const unsubscribe = onCatalogUpdate(reload);
 onUnload(() => unsubscribe && unsubscribe());
 
-onShareAppMessage(() => ({ title: '战斗词条 · 奇波小助手', path: '/pages/affix/affix' }));
+onShareAppMessage(shareCard('战斗词条 · 奇波小助手', '/pages/affix/affix'));
 </script>
 
 <style>

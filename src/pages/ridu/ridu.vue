@@ -8,7 +8,7 @@
         <view class="page-hero__meta">
           <text class="page-hero__tag">{{ cards.length }} 个分类</text>
           <text class="page-hero__tag">{{ total }} 篇资料</text>
-          <text class="page-hero__tag">公测后补全</text>
+          <text class="page-hero__tag">资料整理中</text>
         </view>
       </view>
     </view>
@@ -51,7 +51,7 @@
         <view class="ridu-row__text">
           <view class="ridu-row__title">
             <text>{{ item.title }}</text>
-            <text v-if="!item.verified" class="ct-tag ct-tag--warn">待核实</text>
+            <text v-if="!item.verified" class="ct-tag ct-tag--warn">待补充</text>
           </view>
           <view class="ridu-row__desc">{{ item.summary }}</view>
         </view>
@@ -59,7 +59,7 @@
       </view>
     </view>
 
-    <view class="ct-source">「日渡尘影」当前复用剧情读物数据；官方独立分类与条目待公测后补充。</view>
+    <view class="ct-source">「日渡尘影」当前复用剧情读物数据，独立分类与条目持续补充。</view>
   </view>
 </template>
 
@@ -69,6 +69,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getContentCollection, riduCategories } from '@/data/content.js';
 import { tint } from '@/utils/format.js';
 
@@ -97,7 +98,7 @@ function goDetail(item) {
   uni.navigateTo({ url: `/pages/story/detail?id=${item.id}` });
 }
 
-onShareAppMessage(() => ({ title: '日渡尘影 · 奇波小助手', path: '/pages/ridu/ridu' }));
+onShareAppMessage(shareCard('日渡尘影 · 奇波小助手', '/pages/ridu/ridu'));
 </script>
 
 <style>

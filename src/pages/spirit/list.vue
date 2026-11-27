@@ -13,7 +13,7 @@
         />
         <text v-if="keyword" class="sl-search__clear" hover-class="tap-hover" @tap="clearKeyword">×</text>
       </view>
-      <!-- 方案一：筛选收纳为两个下拉触发器（职业/星级），选项进底部弹窗 -->
+      <!-- 方案一：筛选收纳为两个下拉触发器（职业/稀有度），选项进底部弹窗 -->
       <view class="sl-filter-row">
         <view
           class="sl-filter-chip"
@@ -27,12 +27,12 @@
         </view>
         <view
           class="sl-filter-chip"
-          :class="{ 'sl-filter-chip--on': !!activeStar }"
+          :class="{ 'sl-filter-chip--on': !!activeRarity }"
           hover-class="tap-hover"
-          @tap="openSheet('star')"
+          @tap="openSheet('rarity')"
         >
-          <text class="sl-filter-chip__label">星级</text>
-          <text class="sl-filter-chip__value">{{ activeStar ? `${activeStar}星` : '全部' }}</text>
+          <text class="sl-filter-chip__label">稀有度</text>
+          <text class="sl-filter-chip__value">{{ activeRarity || '全部' }}</text>
           <text class="sl-filter-chip__arrow">▾</text>
         </view>
       </view>
@@ -43,7 +43,7 @@
       <view class="sl-sheet-backdrop" @tap="sheetOpen = false" @touchmove.stop.prevent />
       <view class="sl-sheet" @tap.stop>
         <view class="sl-sheet__head">
-          <text class="sl-sheet__title">{{ sheetMode === 'prof' ? '选择职业' : '选择星级' }}</text>
+          <text class="sl-sheet__title">{{ sheetMode === 'prof' ? '选择职业' : '选择稀有度' }}</text>
           <text class="sl-sheet__close" hover-class="tap-hover" @tap="sheetOpen = false">×</text>
         </view>
         <view class="sl-sheet__options">
@@ -89,7 +89,7 @@
         <view class="entry-card__body">
           <view class="entry-card__title">
             <text>{{ entry.name }}</text>
-            <text v-if="starsOf(entry)" class="mini-tag" :class="`mini-tag--s${starsOf(entry)}`">{{ starsOf(entry) }}星</text>
+            <text v-if="rarityOf(entry)" class="rarity-badge" :class="'rarity-badge--' + tierOf(rarityOf(entry))">{{ rarityOf(entry) }}</text>
             <text v-if="profOf(entry)" class="mini-tag mini-tag--ghost">{{ profOf(entry) }}</text>
           </view>
           <view class="entry-card__desc">{{ entry.desc || entry.summary }}</view>
@@ -103,7 +103,6 @@
       <view v-if="keyword" class="sl-empty__reset" hover-class="tap-hover" @tap="keyword = ''">清除搜索</view>
     </view>
 
-    <view class="footnote">资料来自 BWIKI 收录与公开 CBT3 数据 · 收录不等于官方核实 · 公测后以官方为准</view>
   </view>
 </template>
 
@@ -111,7 +110,8 @@
 import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
-import { onShow, onUnload, onShareAppMessage } from '@dcloudio/uni-app';
+import { onShow, onUnload, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { soulOf, soulIcon } from '@/data/soul-essence.js';
 import { useImageSources } from '@/utils/image-source.js';
@@ -123,7 +123,7 @@ const keyword = ref('');
 const appliedKeyword = ref('');
 let keywordTimer = null;
 const activeProf = ref('');
-const activeStar = ref(0);
+const activeRarity = ref('');
 const sheetOpen = ref(false);
 const sheetMode = ref('prof');
 
@@ -141,37 +141,53 @@ const profOptions = computed(() => {
   items.value.forEach((entry) => { const prof = profOf(entry); if (prof) set.add(prof); });
   return [...set];
 });
-const starOptions = [
-  { key: 3, label: '3星' },
-  { key: 4, label: '4星' },
-  { key: 5, label: '5星' }
-];
 
 function profOf(entry) {
   const soulEntry = soulOf(entry.name);
   return (soulEntry && soulEntry.prof) || entry.category || '';
 }
+// 稀有度体系与角色图鉴统一：数据内 stars 3/4/5 映射 R / SR / SSR（云端/旧数据兼容）
+const RARITY_TIERS = [
+  { key: 'SSR', stars: 5, rank: 0 },
+  { key: 'SR', stars: 4, rank: 1 },
+  { key: 'R', stars: 3, rank: 2 }
+];
+const starTier = { 5: 'SSR', 4: 'SR', 3: 'R' };
+const raritySheetOptions = RARITY_TIERS.map((tier) => ({ key: tier.key, label: tier.key }));
+
 function starsOf(entry) {
   const soulEntry = soulOf(entry.name);
   return (soulEntry && soulEntry.stars) || 0;
+}
+function rarityOf(entry) {
+  return starTier[starsOf(entry)] || '';
 }
 // 图标第一候选走统一链（wiki 本地/云原图，索引 75/75 命中）；灵子 CDN 与数据 icon 作回退档。
 function legacyIconOf(entry) {
   const soulEntry = soulOf(entry.name);
   return (soulEntry && soulEntry.icon) ? soulIcon(soulEntry.icon) : entry.icon || '';
 }
-// 稀有度色：3星蓝 / 4星紫 / 5星金（卡片图标座与星标同色系）
-const RARITY_COLORS = { 3: '#4a8df0', 4: '#9b6cff', 5: '#f2b50c' };
+function tierOf(rarity) {
+  return String(rarity || '').toLowerCase();
+}
+// 图标座稀有度色：R 蓝 / SR 紫 / SSR 金（与稀有度徽章同色系）
+const RARITY_COLORS = { SSR: '#e9a93b', SR: '#8a6cff', R: '#4a8df0' };
 function rarityColorOf(entry) {
-  return RARITY_COLORS[starsOf(entry)] || '#7f5bff';
+  return RARITY_COLORS[rarityOf(entry)] || '#7f5bff';
 }
 
-const list = computed(() => items.value.filter((entry) => {
+// 默认排序：SSR 置顶，其次 SR / R；同稀有度内保持数据原序
+function rarityRank(entry) {
+  const tier = RARITY_TIERS.find((item) => item.key === rarityOf(entry));
+  return tier ? tier.rank : RARITY_TIERS.length;
+}
+const filteredList = computed(() => items.value.filter((entry) => {
   if (appliedKeyword.value && !String(entry.name || '').includes(appliedKeyword.value)) return false;
   if (activeProf.value && profOf(entry) !== activeProf.value) return false;
-  if (activeStar.value && starsOf(entry) !== activeStar.value) return false;
+  if (activeRarity.value && rarityOf(entry) !== activeRarity.value) return false;
   return true;
 }));
+const list = computed(() => filteredList.value.slice().sort((a, b) => rarityRank(a) - rarityRank(b)));
 
 // 输入防抖与奇波/角色列表一致（规范 03）：停止输入 250ms 后才应用关键字
 function onKeywordChange(event) {
@@ -210,13 +226,13 @@ const sheetOptions = computed(() => {
     return options;
   }
   return [
-    { key: 0, label: '全部星级', active: !activeStar.value },
-    ...starOptions.map((star) => ({ key: star.key, label: star.label, active: activeStar.value === star.key }))
+    { key: '', label: '全部稀有度', active: !activeRarity.value },
+    ...raritySheetOptions.map((tier) => ({ key: tier.key, label: tier.label, active: activeRarity.value === tier.key }))
   ];
 });
 function pickOption(option) {
   if (sheetMode.value === 'prof') activeProf.value = option.key;
-  else activeStar.value = option.key;
+  else activeRarity.value = option.key;
   sheetOpen.value = false;
 }
 function goDetail(id) {
@@ -226,7 +242,8 @@ function goDetail(id) {
 onUnload(() => {
   if (keywordTimer) clearTimeout(keywordTimer);
 });
-onShareAppMessage(() => ({ title: '灵子图鉴 · 奇波小助手', path: '/pages/spirit/list' }));
+onShareAppMessage(shareCard('灵子图鉴 · 奇波小助手', '/pages/spirit/list'));
+onShareTimeline(() => ({ title: '灵子图鉴 · 奇波小助手' }));
 </script>
 
 <style>
@@ -254,7 +271,7 @@ onShareAppMessage(() => ({ title: '灵子图鉴 · 奇波小助手', path: '/pag
 .sl-search__icon { font-size: 30rpx; color: var(--ink-3); }
 .sl-search__field { flex: 1; min-width: 0; height: 40px; font-size: 26rpx; color: var(--ink); }
 .sl-search__clear { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: -12rpx; font-size: 32rpx; color: var(--ink-3); }
-/* 方案一：筛选收纳为两个下拉触发器（职业/星级），选项进底部弹窗 */
+/* 方案一：筛选收纳为两个下拉触发器（职业/稀有度），选项进底部弹窗 */
 .sl-filter-row {
   display: flex;
   align-items: center;
@@ -371,7 +388,7 @@ onShareAppMessage(() => ({ title: '灵子图鉴 · 奇波小助手', path: '/pag
   font-weight: 800;
 }
 .entry-card__body { flex: 1; min-width: 0; padding: 16rpx 20rpx; display: flex; flex-direction: column; justify-content: center; }
-/* 强化标题：加粗加大；名称占剩余宽度超长省略，星级/职业标签同行右置垂直居中 */
+/* 强化标题：加粗加大；名称占剩余宽度超长省略，稀有度/职业标签同行右置垂直居中 */
 .entry-card__title { display: flex; align-items: center; gap: 8rpx; min-width: 0; font-size: 30rpx; font-weight: 800; color: var(--ink); }
 .entry-card__title > text:first-child {
   flex: 1;
@@ -392,14 +409,8 @@ onShareAppMessage(() => ({ title: '灵子图鉴 · 奇波小助手', path: '/pag
   line-height: 1.5;
 }
 .mini-tag { padding: 2rpx 12rpx; border-radius: 8rpx; font-size: 20rpx; font-weight: 600; }
-.mini-tag--s3 { background: rgba(74, 141, 240, 0.14); color: #2f6bcc; }
-.mini-tag--s4 { background: rgba(138, 108, 255, 0.14); color: #7a4fe8; }
-.mini-tag--s5 { background: rgba(242, 176, 12, 0.16); color: #a06b00; }
 .mini-tag--ghost { background: var(--soft); color: var(--ink-2); font-weight: 400; }
 .sl-empty__reset { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12rpx; padding: 0 32rpx; border-radius: 22px; background: var(--brand-soft); color: var(--brand-deep); font-size: 26rpx; }
-.theme-dark .mini-tag--s3 { background: rgba(74, 141, 240, 0.2); color: #8ab6ff; }
-.theme-dark .mini-tag--s4 { background: rgba(138, 108, 255, 0.22); color: #c3aeff; }
-.theme-dark .mini-tag--s5 { background: rgba(242, 176, 12, 0.2); color: #ffcf7a; }
 
 /* #ifdef H5 */
 /* 隐藏页面纵向滚动条（H5 预览观感；条件编译仅 H5 生效，微信端不受影响） */

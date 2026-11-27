@@ -77,7 +77,7 @@
         <view class="content-card__body">
           <view class="content-card__title">
             <text>{{ item.title }}</text>
-            <text v-if="!item.verified" class="ct-tag ct-tag--warn">待核实</text>
+            <text v-if="!item.verified" class="ct-tag ct-tag--warn">待补充</text>
           </view>
           <view class="content-card__desc">{{ item.summary }}</view>
           <view class="content-card__foot">

@@ -1,7 +1,7 @@
 <template>
   <tool-shell
     title="角色对比"
-    sub="选择两名角色，先看元素、定位与配队思路；技能倍率与基础数值公测后补充。"
+    sub="选择两名角色，先看元素、定位与配队思路。"
     :tags="['已收录 ' + compareCharacters.length + ' 名', '示例条目', '本地不保存']"
     hero="linear-gradient(135deg, #1f3d9e 0%, #7f5bff 55%, #ff8a3d 100%)"
   >
@@ -23,7 +23,7 @@
           <template v-if="leftItem">
             <text class="tool-slot__name">{{ leftItem.name }}</text>
             <text class="tool-slot__meta">{{ elementLabel(leftItem.element) }} · {{ leftItem.role }} · {{ leftItem.rarity }}</text>
-            <text v-if="!leftItem.verified" class="ct-tag ct-tag--warn">待核实</text>
+            <text v-if="!leftItem.verified" class="ct-tag ct-tag--warn">待补充</text>
           </template>
           <text v-else class="tool-slot__ph">点击下方角色填入</text>
         </view>
@@ -39,7 +39,7 @@
           <template v-if="rightItem">
             <text class="tool-slot__name">{{ rightItem.name }}</text>
             <text class="tool-slot__meta">{{ elementLabel(rightItem.element) }} · {{ rightItem.role }} · {{ rightItem.rarity }}</text>
-            <text v-if="!rightItem.verified" class="ct-tag ct-tag--warn">待核实</text>
+            <text v-if="!rightItem.verified" class="ct-tag ct-tag--warn">待补充</text>
           </template>
           <text v-else class="tool-slot__ph">点击下方角色填入</text>
         </view>
@@ -97,7 +97,7 @@
     <view v-if="leftItem && rightItem" class="tool-panel">
       <view class="tool-panel__head">
         <text class="tool-panel__title">面板对比</text>
-        <text class="tool-panel__hint">满级基础值 · 公测后填入</text>
+        <text class="tool-panel__hint">满级基础值</text>
       </view>
       <view v-for="row in panelCompareRows" :key="row.key" class="pnl-row">
         <text class="pnl-row__val">{{ row.left ?? '—' }}</text>
@@ -113,7 +113,7 @@
       <view class="pnl-legend">
         <text>● {{ leftItem.name }}</text>
         <text>● {{ rightItem.name }}</text>
-        <text class="pnl-legend__hint">绿色为该项更高 · 数值公测后开放</text>
+        <text class="pnl-legend__hint">绿色为该项更高</text>
       </view>
     </view>
   </tool-shell>
@@ -122,6 +122,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { elements } from '@/data/element.js';
 import { compareCharacters, compareDimensions, panelCompareRows } from '@/data/tools.js';
 
@@ -141,14 +142,14 @@ const leftItem = computed(() => compareCharacters.find((item) => item.id === sel
 const rightItem = computed(() => compareCharacters.find((item) => item.id === selected.value.right));
 
 function elementLabel(key) {
-  return elementMap[key] || '待核实';
+  return elementMap[key] || '待补充';
 }
 
 function dimensionValue(item, key) {
-  if (!item) return '待核实';
+  if (!item) return '待补充';
   if (key === 'element') return elementLabel(item.element);
   if (key === 'weapon' || key === 'camp') return item[key] || '—';
-  if (key === 'teams') return item.teams.length ? item.teams.join('、') : '待核实';
+  if (key === 'teams') return item.teams.length ? item.teams.join('、') : '待补充';
   return item[key] || '—';
 }
 
@@ -169,7 +170,7 @@ function reset() {
   activeSlot.value = 'left';
 }
 
-onShareAppMessage(() => ({ title: '角色对比 · 奇波小助手', path: '/pages/compare/compare' }));
+onShareAppMessage(shareCard('角色对比 · 奇波小助手', '/pages/compare/compare'));
 
 const panelCompareRowsRef = panelCompareRows;
 function barWidth(val) {

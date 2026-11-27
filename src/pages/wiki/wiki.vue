@@ -19,7 +19,7 @@
         <input
           class="ct-search__input"
           :value="keyword"
-          placeholder="搜问题、关键词，例如 灵子、待核实"
+          placeholder="搜问题、关键词，例如 灵子、星辉"
           confirm-type="search"
           placeholder-class="ct-search__ph"
           @input="onKeywordInput"
@@ -72,7 +72,7 @@
       </view>
     </view>
 
-    <view class="ct-source">百科内容为站内整理，涉及数值与剧情的部分以官方信息为准；带「待核实」的数据不要直接引用。</view>
+    <view class="ct-source">百科内容为站内整理，涉及数值与剧情的部分以游戏内实际为准。</view>
   </view>
 </template>
 
@@ -82,6 +82,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { wikiFaqs } from '@/data/content.js';
 
 const items = wikiFaqs;
@@ -116,7 +117,7 @@ function goSearch() {
   uni.navigateTo({ url: '/pages/search/search' });
 }
 
-onShareAppMessage(() => ({ title: '奇波百科 · 奇波小助手', path: '/pages/wiki/wiki' }));
+onShareAppMessage(shareCard('奇波百科 · 奇波小助手', '/pages/wiki/wiki'));
 </script>
 
 <style>

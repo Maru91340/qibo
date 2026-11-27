@@ -16,7 +16,9 @@
         :class="{ 'element-pill--active': option.key === current }"
         @tap="current = option.key"
       >
-        <view class="element-pill__dot" :style="{ background: option.color }">{{ option.name }}</view>
+        <!-- 与奇波图鉴页同款：属性图标 + 属性名（无图标时彩色首字兜底） -->
+        <image v-if="elementIcons[option.key]" class="element-pill__icon" :src="elementIcons[option.key]" mode="aspectFit" />
+        <view v-else class="element-pill__dot" :style="{ background: option.color }">{{ option.name }}</view>
         <text>{{ option.label }}</text>
       </view>
     </view>
@@ -30,28 +32,30 @@
         <view class="rel__col">
           <text class="rel__label">克制</text>
           <view class="rel__list">
-            <text
+            <view
               v-for="item in strongList"
               :key="item.key"
               class="rel__item"
               :style="{ background: item.tint, color: item.color }"
             >
-              {{ item.label }}
-            </text>
+              <image v-if="elementIcons[item.key]" class="rel__item__icon" :src="elementIcons[item.key]" mode="aspectFit" />
+              <text>{{ item.label }}</text>
+            </view>
             <text v-if="!strongList.length" class="rel__item rel__item--none">无</text>
           </view>
         </view>
         <view class="rel__col">
           <text class="rel__label">被克制</text>
           <view class="rel__list">
-            <text
+            <view
               v-for="item in weakList"
               :key="item.key"
               class="rel__item"
               :style="{ background: item.tint, color: item.color }"
             >
-              {{ item.label }}
-            </text>
+              <image v-if="elementIcons[item.key]" class="rel__item__icon" :src="elementIcons[item.key]" mode="aspectFit" />
+              <text>{{ item.label }}</text>
+            </view>
             <text v-if="!weakList.length" class="rel__item rel__item--none">无</text>
           </view>
         </view>
@@ -103,7 +107,7 @@
 
     <view class="panel card">
       <view class="panel__title">双属性克制查询</view>
-      <view class="panel__desc">选择攻击方的两个元素，查看对九系防守方的叠加倍率（数据来自 BWIKI 官方双属性表）。</view>
+      <view class="panel__desc">选择攻击方的两个元素，查看对九系防守方的叠加倍率（官方双属性表口径）。</view>
       <view class="dual-picker">
         <text class="dual-picker__label">攻击位一</text>
         <view class="dual-picker__chips">
@@ -147,7 +151,7 @@
 
     <view class="panel card">
       <view class="panel__title">战斗职业（5 类）</view>
-      <view class="panel__desc panel__desc--first">每个角色拥有 1 个职业定位；口径来自 BWIKI，公测以官方为准。</view>
+      <view class="panel__desc panel__desc--first">每个角色拥有 1 个职业定位，口径以游戏内实际为准。</view>
       <view v-for="role in combatRoles" :key="role.key" class="role-line">
         <text class="role-line__name">{{ role.name }}</text>
         <text class="role-line__desc">{{ role.desc }}</text>
@@ -166,9 +170,11 @@ import { computed, ref, watch } from 'vue';
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { createElementToolkit, dualCounters, STRONG_RATIO, WEAK_RATIO, combatRoles } from '@/data/element.js';
+import { ELEMENT_ICONS } from '@/data/element-icons.js';
 import { load, summarize } from '@/utils/team.js';
 
 const toolkit = ref(createElementToolkit(getCatalog('element').data));
+const elementIcons = ELEMENT_ICONS;
 
 const nineElements = computed(() => toolkit.value.elements.filter((e) => e.key !== 'unknown'));
 const dualA = ref('flame');
@@ -287,10 +293,26 @@ onUnload(() => unsubscribe && unsubscribe());
 }
 
 .rel__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
   padding: 10rpx 22rpx;
   border-radius: 999rpx;
   font-size: 24rpx;
   font-weight: 600;
+}
+
+/* 属性图标（与奇波图鉴页同源素材） */
+.element-pill__icon {
+  width: 44rpx;
+  height: 44rpx;
+  flex: none;
+}
+
+.rel__item__icon {
+  width: 30rpx;
+  height: 30rpx;
+  flex: none;
 }
 
 .rel__item--none {

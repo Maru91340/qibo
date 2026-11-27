@@ -46,6 +46,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getCatalog } from '@/services/content.js';
 import { createElementToolkit } from '@/data/element.js';
 import { decorateWithElement } from '@/utils/query.js';
@@ -77,7 +78,7 @@ function goQibo(id) {
   uni.navigateTo({ url: `/pkg-qibo/detail?id=${id}` });
 }
 
-onShareAppMessage(() => ({ title: '家园派驻指南 · 奇波小助手', path: '/pages/station/station' }));
+onShareAppMessage(shareCard('家园派驻指南 · 奇波小助手', '/pages/station/station'));
 </script>
 
 <style>

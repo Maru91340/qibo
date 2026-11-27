@@ -344,8 +344,8 @@ const SOURCES = [
     props: ['名称', '稀有度', '星数', '筛选类型', '图片'],
     categoryField: '筛选类型',
     tagFields: ['星数'],
-    // P1-5 扩采：BWIKI 物品 1115 条，本轮 500→900（主包体积分阶段验证）
-    limit: 900
+    // P1-5 扩采：BWIKI 物品当前 1115 条，预留少量增长空间。
+    limit: 1200
   },
   {
     // P1-1 改造：BWIKI 无「敌人」分类（原计划阻塞），改采「书籍」57 条作为阅读物数据源
@@ -664,6 +664,11 @@ async function main() {
               let stype = '';
               const tm = desc.match(/^【([^】]{1,6})】/);
               if (tm) { stype = tm[1]; desc = desc.replace(/^【[^】]{1,6}】/, '').trim(); }
+              // 无前缀时按槽位推断（角色第 3 个技能=星决技，被动技能N=星赐，如源千代）
+              if (!stype && source.type === 'charWiki') {
+                if (/^被动技能/.test(m[1])) stype = '星赐';
+                else if (skills.length === 2) stype = '星决技';
+              }
               if (desc) skills.push({ name: m[1], type: stype || '技能', desc: desc.slice(0, 118) });
             }
             if (skills.length) {

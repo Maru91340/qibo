@@ -11,7 +11,9 @@ const deployRoot = join(projectRoot, 'dist/cloudfunctions');
 const SHARED_FILES = readdirSync(sharedRoot).filter((file) => file.endsWith('.js'));
 const FUNCTIONS = [
   { name: 'getCatalog', needsSeed: false },
-  { name: 'seedCatalog', needsSeed: true }
+  { name: 'seedCatalog', needsSeed: true },
+  { name: 'getHomeConfig', needsSeed: false },
+  { name: 'ocrGacha', needsSeed: false }
 ];
 
 if (!existsSync(join(weixinRoot, 'app.json'))) throw new Error(`构建产物不存在：${weixinRoot}，请先执行 uni build -p mp-weixin`);

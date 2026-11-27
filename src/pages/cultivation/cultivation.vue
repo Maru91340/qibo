@@ -1,7 +1,7 @@
 <template>
   <tool-shell
     title="养成计算"
-    sub="选择目标阶段并勾选要准备的材料类别；具体消耗数量公测后开放，先记录你的准备进度。"
+    sub="选择目标阶段并勾选要准备的材料类别，记录你的准备进度。"
     :tags="['4 个阶段', '本机记录', '数量待定']"
     hero="linear-gradient(135deg, #1f3d9e 0%, #0aa06e 55%, #7f5bff 100%)"
   >
@@ -63,7 +63,7 @@
           <text class="cult-card__label">材料种类（估）</text>
         </view>
       </view>
-      <text class="panel__desc">估算说明：官方曲线未公开，锚点取自竞品实机（Lv1→60·6阶=13.7万经验/12.4万尤尼；满养成 Lv1→100·12阶=82.9万经验/16.6万尤尼），区间内线性插值，公测后校正。</text>
+      <text class="panel__desc">估算说明：锚点取自公开实机数据（Lv1→60·6阶=13.7万经验/12.4万尤尼；满养成 Lv1→100·12阶=82.9万经验/16.6万尤尼），区间内线性插值。</text>
     </view>
 
     <view class="tool-panel">
@@ -124,7 +124,7 @@
         <view class="tool-check__box" :class="{ 'tool-check__box--on': isChecked(material) }">{{ isChecked(material) ? '✓' : '' }}</view>
         <view class="tool-check__text">
           <view class="tool-check__title">{{ material }}</view>
-          <view class="tool-check__desc">类别待核实 · 数量公测后开放</view>
+          <view class="tool-check__desc">类别与数量持续核对中</view>
         </view>
         <text class="ct-tag" :class="isChecked(material) ? 'ct-tag--ok' : 'ct-tag--ghost'">{{ isChecked(material) ? '已备' : '待补' }}</text>
       </view>
@@ -150,11 +150,11 @@
 
       <view class="tool-result__row">
         <text class="tool-result__key">经验材料消耗</text>
-        <text class="tool-result__value tool-result__value--pending">公测后开放</text>
+        <text class="tool-result__value tool-result__value--pending">整理中</text>
       </view>
       <view class="tool-result__row">
         <text class="tool-result__key">突破 / 技能消耗</text>
-        <text class="tool-result__value tool-result__value--pending">公测后开放</text>
+        <text class="tool-result__value tool-result__value--pending">整理中</text>
       </view>
     </view>
   </tool-shell>
@@ -163,6 +163,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { cultivationStages, charNameList } from '@/data/tools.js';
 
 const STORAGE_KEY = 'qbxzs:cultivation';
@@ -184,7 +185,7 @@ const checkedCount = computed(() => stage.value.materials.filter((item) => check
 const percent = computed(() => Math.round((checkedCount.value / stage.value.materials.length) * 100));
 
 const statusText = computed(() => {
-  if (percent.value === 100) return '本阶段材料类别已全部勾选；具体数量待公测后核对。';
+  if (percent.value === 100) return '本阶段材料类别已全部勾选。';
   return `还差 ${stage.value.materials.length - checkedCount.value} 类材料，完成度 ${percent.value}%。`;
 });
 
@@ -220,7 +221,7 @@ function resetStage() {
   uni.showToast({ title: '已清空本阶段', icon: 'none' });
 }
 
-onShareAppMessage(() => ({ title: '养成计算 · 奇波小助手', path: '/pages/cultivation/cultivation' }));
+onShareAppMessage(shareCard('养成计算 · 奇波小助手', '/pages/cultivation/cultivation'));
 
 // 养成清单计算（锚点线性估算，锚点来自竞品实机）
 const charNames = ref(charNameList);

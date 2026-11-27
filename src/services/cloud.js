@@ -83,8 +83,36 @@ export function resolveCloudFileURL(fileID) {
   return promise;
 }
 
-export async function callCloudFunction(name, data = {}, timeout = 20000) {
-  if (!await initCloud()) throw new Error('云端内容服务未配置，使用内置资料');
+// 上传本地临时文件到共享云环境云存储（跨账号 Cloud 实例，不能用 wx.cloud.uploadFile 默认环境）；返回 fileID。
+export function uploadCloudFile(filePath, cloudPath) {
+  return new Promise((resolve, reject) => {
+    // #ifdef MP-WEIXIN
+    if (!isCloudAvailable()) {
+      reject(new Error('当前平台不支持微信云开发'));
+      return;
+    }
+    initCloud()
+      .then((ok) => {
+        if (!ok) {
+          reject(new Error('云开发未初始化'));
+          return;
+        }
+        cloud.uploadFile({
+          cloudPath,
+          filePath,
+          success: (res) => resolve(res.fileID),
+          fail: (err) => reject(new Error((err && err.errMsg) || '上传失败'))
+        });
+      })
+      .catch(reject);
+    // #endif
+    // #ifndef MP-WEIXIN
+    reject(new Error('当前平台不支持微信云开发'));
+    // #endif
+  });
+}
+
+export async function callCloudFunction(name, data = {}, timeout = 20000) {  if (!await initCloud()) throw new Error('云端内容服务未配置，使用内置资料');
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (error, value) => {

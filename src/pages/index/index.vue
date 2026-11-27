@@ -45,8 +45,9 @@
     <!-- 6.3 / N03：横滑分页金刚区（对标竞品，用户决策恢复分页横滑）。
          旧版 8 宫格 + 「实用工具」页内展开 + 「更多分类」标签墙共 30+ 入口堆在一页，
          展开近一屏且命名互相矛盾；H05「不分页」结论的前提（只有 8 个入口）已不成立。
-         现在每页 4×2 = 8 格 × 5 页承载全部 38 个板块：首页长度恒定，页序即优先级
-         （常用 → 图鉴 → 工具 → 内容 → 服务），标题随页切换，指示条提示可滑。 -->
+         现在每页 4×2 = 8 格 × 5 页承载全部板块，按内容性质分组：页序即优先级
+         （核心图鉴 → 收集图鉴 → 编成与工具 → 攻略与探索 → 福利与设置），
+         标题随页切换，指示条提示可滑；「搜索」只走顶部搜索栏。 -->
     <view v-if="navPages.length" class="navcard">
       <view class="navcard__head">
         <text class="navcard__title">{{ navPages[navPage].title }}</text>
@@ -65,7 +66,7 @@
               :key="cell.key"
               class="nav-cell"
               hover-class="tap-hover"
-              @tap="go(cell.path)"
+              @tap="onCellTap(cell)"
             >
               <view class="nav-cell__tile">
                 <image
@@ -76,6 +77,11 @@
                 />
                 <text v-else class="nav-cell__emoji">{{ cell.emoji }}</text>
                 <text v-if="!cell.ready" class="nav-cell__wip">建设中</text>
+                <text
+                  v-if="cell.badge"
+                  class="nav-cell__badge"
+                  :class="{ 'nav-cell__badge--hot': cell.badge === 'Hot' }"
+                >{{ cell.badge }}</text>
               </view>
               <text class="nav-cell__title">{{ cell.title }}</text>
             </view>
@@ -97,6 +103,7 @@
     <view class="feature">
       <view class="feature__head">
         <text class="feature__title">角色图鉴预览</text>
+        <text class="feature__src">数据来源：BWIKI 玩家社区</text>
         <text class="feature__more" hover-class="tap-hover" @tap="go('/pages/character/list')">查看全部 ›</text>
       </view>
       <view class="feature__row">
@@ -127,6 +134,7 @@
     <view class="feature">
       <view class="feature__head">
         <text class="feature__title">奇波图鉴预览</text>
+        <text class="feature__src">数据来源：BWIKI 玩家社区</text>
         <text class="feature__more" hover-class="tap-hover" @tap="go('/pages/qibo/list')">查看全部 ›</text>
       </view>
       <view class="feature__row">
@@ -153,17 +161,27 @@
       </view>
     </view>
 
-    <!-- 6.6：数据口径说明薄条保留，入口仍指向「奇波百科」 -->
-    <view class="cx-notice" hover-class="tap-hover" @tap="go('/pages/wiki/wiki')">
-      <text class="cx-notice__icon">📢</text>
-      <text class="cx-notice__text">{{ notice }}</text>
+    <!-- 玩家交流群卡片：云控显示（getHomeConfig.qqGroup.enabled）。
+         审核版本云函数开关关闭 → 本区块不渲染；过审后改云函数配置重新部署即显示，无需发版。
+         定位为「玩家交流群」，与页脚第三方声明一致，避免任何官方暗示。 -->
+    <view v-if="qqGroup" class="qq-card">
+      <view class="qq-card__head">
+        <text class="qq-card__title">{{ qqGroup.title }}</text>
+        <text class="qq-card__tag">QQ</text>
+      </view>
+      <text class="qq-card__desc">{{ qqGroup.desc }}</text>
+      <view class="qq-card__row" hover-class="tap-hover" @tap="copyGroup">
+        <text class="qq-card__num">群号 {{ qqGroup.number }}</text>
+        <text class="qq-card__btn">复制群号</text>
+      </view>
     </view>
 
-    <!-- 页脚：游戏名 + 适龄提示固定文案（小号灰字；版本号与同步状态已按产品要求移除） -->
+    <!-- 页脚：第三方声明（审核整改：原官方格式落款「游戏名+适龄提示+抵制不良游戏」整体移除，
+         换成第三方工具声明与数据来源标注，避免「混淆官方服务」判定） -->
     <view class="footnote">
-      <text class="footnote__line">{{ GAME_NAME }}</text>
-      <text class="footnote__line">适龄提示：本应用适合16周岁以上玩家</text>
-      <text class="footnote__line">抵制不良游戏，拒绝盗版游戏</text>
+      <text class="footnote__line">{{ GAME_NAME }} · 玩家图鉴工具</text>
+      <text class="footnote__line">本小程序为第三方玩家工具，与官方无关联，信息以官方发布为准</text>
+      <text class="footnote__line">图鉴数据整理自 BWIKI 玩家社区，图片版权归原作者所有</text>
     </view>
   </view>
 </template>
@@ -173,13 +191,14 @@ import { useTheme } from '@/utils/theme.js';
 
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
-import { onLoad, onShow, onUnload, onShareAppMessage } from '@dcloudio/uni-app';
+import { onLoad, onShow, onUnload, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { GAME_NAME } from '@/config/app.js';
-import { keyVisualSources } from '@/data/site-images.js';
 import { useImageSources } from '@/utils/image-source.js';
 import { officialItems } from '@/utils/catalog-view.js';
 import { eventState } from '@/utils/release-event.js';
+import { fetchHomeConfig } from '@/services/home-config.js';
 
 // 4.8 / H10（沿用）：事件配置与三态判定集中在 utils/release-event.js，活动变更只改那一处；
 // 时间源为响应式 nowTs，进入首页 / 返回首页 / 应用切回前台时刷新，跨天不停留在旧文案。
@@ -198,17 +217,23 @@ const countdownText = computed(() => {
 
 const sections = ref([]);
 const keyword = ref('');
-const notice = ref('');
-
-// 4.2 / H02（沿用）：主视觉走候选链：缩略图直链 → 站点按需生成 302；全部失败退回文字底 + 重试，布局不变
-const VISUAL_SOURCES = keyVisualSources();
+// 审核整改（2026-11-24）：首页主视觉不再使用 BWIKI/官方 KV 原图（触发「混淆官方服务」3.2 判定），
+// 改用 AI 原创插画（static/home-hero.jpg，无版权风险）；倒计时胶囊与标题文字保留。
+// 候选链结构沿用：本地图加载失败退回文字底 + 重试，布局不变。
+const VISUAL_SOURCES = ['/static/home-hero.jpg'];
+// 首页顶部 banner 云控（getHomeConfig.banner，2026-11-25）：微信端把云函数下发的
+// cloud:// fileID 插到候选链最前（image 组件直显云存储）；H5 不支持 cloud://，
+// 经条件编译跳过。云函数未启用/拉取失败时 cloudBanner 为空串，候选链退回内置本地图。
+const cloudBanner = ref('');
+const visualSources = computed(() => (cloudBanner.value ? [cloudBanner.value, ...VISUAL_SOURCES] : VISUAL_SOURCES));
 const visualStage = ref(0);
-const visualSrc = computed(() => (visualStage.value < VISUAL_SOURCES.length ? VISUAL_SOURCES[visualStage.value] : ''));
+const visualSrc = computed(() => (visualStage.value < visualSources.value.length ? visualSources.value[visualStage.value] : ''));
 
-// 4.1 / H01（沿用）：固定 4 个资料与图片都已核对的真实对象；不伪造「最近浏览 / 热门」
+// 4.1 / H01（沿用）：首页速查固定 4 个真实对象；云端 seed 可通过 meta.featured 覆盖展示对象（无需发版），
+// 内置 FEATURED_IDS 仅作为云端未配置时的兜底；不伪造「最近浏览 / 热门」。
 const FEATURED_IDS = {
-  character: ['ch-40c2fea853', 'ch-96c1a22a99', 'ch-010d1b5dcb', 'ch-21a34ef5b7'],
-  qibo: ['qi-51400da50c', 'qi-7e8470e08b', 'qi-94cfa8e913', 'qi-da92fad19b']
+  character: ['ch-8db7bf35e4', 'ch-68ec2c8003', 'ch-bdd96f1dfe', 'ch-8fa0024ae7'],
+  qibo: ['qi-80614efc75', 'qi-0ae9bb6162', 'qi-ccfacbc32b', 'qi-366c59a9cd']
 };
 const featuredCharacters = ref([]);
 const featuredQibo = ref([]);
@@ -225,8 +250,9 @@ function retry(item, role) {
   images.retry(item, role);
 }
 
-// 6.3 / N03：横滑金刚区分页配置。页序即优先级，全部 38 个板块按使用频率归入 5 页；
-// 入口短名控制在小宫格 4 字以内，缺数据的板块自动跳过，页结构保持稳定。
+// 6.3 / N03：横滑金刚区分页配置。按内容性质归入 5 页，页序即优先级；
+// 抽卡模拟（无路由占位，点击弹窗）置顶第一页首位，兑换码收尾；敌人/副本移入「其他」页。
+// 「搜索」不设宫格入口：顶部搜索栏是唯一入口，避免重复。
 const NAV_SHORT_TITLES = {
   qibo: '奇波', character: '角色', spirit: '灵子', item: '物品', equipment: '装备',
   element: '元素克制', team: '队伍编成', evolution: '进化图谱',
@@ -235,26 +261,32 @@ const NAV_SHORT_TITLES = {
   search: '搜索', affix: '战斗词条', station: '家园派驻', favorites: '我的收藏',
   compare: '角色对比', cultivation: '养成计算', pity: '保底计算', simulator: '星结模拟',
   beast: '凶兽生态', tutorial: '教程合集', guide: '玩法指南', versus: '奇波对决',
-  story: '剧情读物', ridu: '日渡尘影', wallpaper: '壁纸画廊', codes: '福利码',
+  story: '剧情读物', ridu: '日渡尘影', wallpaper: '壁纸画廊', codes: '兑换码',
   rebate: '充值返利', explore: '地图探索', subscribe: '订阅偏好', wiki: '奇波百科',
   settings: '设置'
 };
 const NAV_PAGES = [
-  { key: 'main', title: '常用功能', itemKeys: ['qibo', 'character', 'spirit', 'item', 'equipment', 'enemy', 'building', 'dungeon'] },
-  { key: 'catalog', title: '更多图鉴', itemKeys: ['material', 'food', 'fishing', 'achievement', 'region', 'evolution'] },
-  { key: 'tool', title: '查询与工具', itemKeys: ['search', 'affix', 'compare', 'cultivation', 'pity', 'simulator', 'element', 'team'] },
-  { key: 'content', title: '攻略与内容', itemKeys: ['beast', 'tutorial', 'guide', 'versus', 'story', 'ridu', 'wallpaper', 'codes'] },
-  { key: 'service', title: '服务与设置', itemKeys: ['rebate', 'station', 'explore', 'subscribe', 'wiki', 'settings'] }
+  { key: 'main', title: '热门', itemKeys: ['qibo', 'character', 'spirit', 'equipment', 'item', 'codes'] },
+  { key: 'collect', title: '资料', itemKeys: ['material', 'food', 'fishing', 'achievement', 'evolution', 'region', 'ridu', 'story'] },
+  { key: 'tool', title: '工具', itemKeys: ['team', 'element', 'compare', 'cultivation', 'pity', 'simulator', 'affix', 'favorites'] },
+  { key: 'content', title: '攻略', itemKeys: ['guide', 'tutorial', 'beast', 'versus', 'explore', 'station', 'wiki', 'wallpaper'] },
+  { key: 'service', title: '其他', itemKeys: ['enemy', 'dungeon', 'rebate', 'subscribe', 'settings'] }
 ];
+// 宫格右上角角标：兑换码 → New（本期上新）；抽卡模拟 / 抽卡分析 → Hot
+const NAV_BADGES = { codes: 'New', gacha: 'Hot', gachaOcr: 'Hot' };
+// 抽卡模拟：入口指向 pkg-gacha 分包（design/gacha-flow.html 迁移，2026-11-26 起）
+// 图标用 src/static/icons/gacha.png（星核图，2026-11-27 恢复；此前 icon 被清空回退成 emoji 🎰）
+const GACHA_CELL = { key: 'gacha', title: '抽卡模拟', emoji: '🎰', icon: '/static/icons/gacha.png', path: '/pkg-gacha/index', ready: true };
+// 抽卡分析（2026-11-27）：入口指向 pkg-gacha/analysis 分包，复用云端 OCR 识别历史记录截图
+// 图标用历史回溯（时钟+回溯箭头），与抽卡模拟同为 Hot
+const GACHA_OCR_CELL = { key: 'gachaOcr', title: '抽卡分析', emoji: '📷', icon: '/static/icons/gachaOcr.png', path: '/pkg-gacha/analysis', ready: true };
 const navPage = ref(0);
 const navPages = computed(() => {
   const byKey = {};
   sections.value.forEach((item) => { byKey[item.key] = item; });
   return NAV_PAGES
-    .map((page) => ({
-      key: page.key,
-      title: page.title,
-      cells: page.itemKeys
+    .map((page) => {
+      const cells = page.itemKeys
         .map((key) => byKey[key])
         .filter(Boolean)
         .map((item) => ({
@@ -263,9 +295,19 @@ const navPages = computed(() => {
           emoji: item.emoji,
           icon: SECTION_ICONS[item.key] || '',
           path: item.path,
-          ready: item.ready !== false
-        }))
-    }))
+          ready: item.ready !== false,
+          badge: NAV_BADGES[item.key] || ''
+        }));
+      // 抽卡模拟没有 meta 数据，作为固定占位居第一页首位
+      if (page.key === 'main') {
+        cells.unshift(Object.assign({}, GACHA_CELL, { badge: NAV_BADGES.gacha }));
+        // 抽卡分析替换原热门页的「家园建筑」位置（codes 前），带 Hot 角标
+        const gachaOcrCell = Object.assign({}, GACHA_OCR_CELL, { badge: NAV_BADGES.gachaOcr });
+        const codesIndex = cells.findIndex((c) => c.key === 'codes');
+        cells.splice(codesIndex >= 0 ? codesIndex : cells.length, 0, gachaOcrCell);
+      }
+      return { key: page.key, title: page.title, cells };
+    })
     .filter((page) => page.cells.length);
 });
 function onNavChange(event) {
@@ -297,10 +339,11 @@ const SECTION_EMOJI = {
 };
 
 
-// 速查对象与列表页同口径：先剔除演示条目与同名重复，再按固定 id 取，缺数据时不伪造补位
-function pickFeatured(type, ids) {
+// 速查对象与列表页同口径：先剔除演示条目与同名重复，再按云端配置（或内置兜底）的固定 id 取，缺数据时不伪造补位
+function pickFeatured(type, ids, fallbackIds) {
   const items = officialItems((getCatalog(type).data || {}).items || []);
-  return ids.map((id) => items.find((item) => item.id === id)).filter(Boolean).slice(0, 4);
+  const wanted = ids.length ? ids : (fallbackIds || []);
+  return wanted.map((id) => items.find((item) => item.id === id)).filter(Boolean).slice(0, 4);
 }
 
 function loadMeta() {
@@ -308,9 +351,16 @@ function loadMeta() {
   sections.value = (meta.sections || []).map((item) =>
     Object.assign({}, item, { emoji: SECTION_EMOJI[item.key] || '✦', ready: item.ready !== false })
   );
-  featuredCharacters.value = pickFeatured('character', FEATURED_IDS.character);
-  featuredQibo.value = pickFeatured('qibo', FEATURED_IDS.qibo);
-  notice.value = meta.notice || '';
+  // 首页速查对象：云端 meta.featured 优先（发布新 seed 即可更换展示，无需客户端发版），缺失时用内置兜底
+  featuredCharacters.value = pickFeatured('character', featuredIds(meta, 'character'), FEATURED_IDS.character);
+  featuredQibo.value = pickFeatured('qibo', featuredIds(meta, 'qibo'), FEATURED_IDS.qibo);
+}
+
+// 读取云端配置的速查 id 列表（仅收 4 个以内、格式合法的 id），不合法回落内置兜底
+function featuredIds(meta, key) {
+  const ids = (meta.featured && meta.featured[key]) || [];
+  const valid = ids.filter((id) => typeof id === 'string' && /^[\w-]{6,40}$/.test(id)).slice(0, 4);
+  return valid;
 }
 
 // 4.2（沿用）：主视觉候选链逐档降级；全部失败显示同尺寸事件文字底，不改变布局
@@ -346,11 +396,40 @@ function go(path) {
   if (path) uni.navigateTo({ url: path });
 }
 
+// 宫格点击统一入口：有 path 直接跳转；无 path 的占位入口弹「敬请期待」
+// 抽卡分析入口在「热门」页指向 /pkg-gacha/analysis，OCR 逻辑迁至该分包页面。
+function onCellTap(cell) {
+  if (!cell.path) {
+    uni.showModal({
+      title: cell.title || '敬请期待',
+      content: '敬请期待，功能正在开发中~',
+      showCancel: false,
+      confirmText: '好的'
+    });
+    return;
+  }
+  go(cell.path);
+}
+
 let unsubscribe = null;
 let offAppShow = null;
+// 云控运营配置（玩家交流群入口）：onLoad 拉取一次即可，enabled=false 或拉取失败时保持 null 不渲染。
+const qqGroup = ref(null);
+function copyGroup() {
+  uni.setClipboardData({
+    data: qqGroup.value.number,
+    success: () => uni.showToast({ title: '已复制，去QQ搜索加群', icon: 'none' })
+  });
+}
 onLoad(() => {
   loadMeta();
   refreshNow();
+  fetchHomeConfig().then((config) => {
+    qqGroup.value = config.qqGroup;
+    // #ifdef MP-WEIXIN
+    cloudBanner.value = config.banner ? config.banner.fileID : '';
+    // #endif
+  });
   // 4.8（沿用）：应用从后台切回前台也重算；H5 端若无该 API 则只靠页面 onShow
   if (typeof uni.onAppShow === 'function' && typeof uni.offAppShow === 'function') {
     uni.onAppShow(refreshNow);
@@ -359,7 +438,8 @@ onLoad(() => {
 });
 // 4.8（沿用）：进入首页 / 从详情页返回时重新计算事件状态，跨天不再显示旧倒计时
 onShow(refreshNow);
-onShareAppMessage(() => ({ title: '奇波小助手 · 奇波/角色图鉴与队伍编成', path: '/pages/index/index' }));
+onShareAppMessage(shareCard('奇波小助手 · 奇波/角色图鉴与队伍编成', '/pages/index/index'));
+onShareTimeline(() => ({ title: '奇波小助手 · 奇波/角色图鉴与队伍编成' }));
 unsubscribe = onCatalogUpdate(loadMeta);
 onUnload(() => {
   unsubscribe && unsubscribe();
@@ -380,9 +460,9 @@ onUnload(() => {
   margin-right: 0;
 }
 
-/* 6.1：查询入口置顶 */
+/* 6.1：查询入口置顶（与下方卡片统一 20rpx 间距） */
 .searchbar {
-  padding: 4rpx 0 16rpx;
+  padding: 4rpx 0 20rpx;
 }
 
 /* 6.2 / N02：主视觉 + 公测信息合一卡。媒体区固定 16:9、aspectFit 完整展示；
@@ -445,27 +525,33 @@ onUnload(() => {
   pointer-events: none;
 }
 
-/* 6.2：倒计时胶囊。白底高对比，公测后切「已开启」仍可常驻（回访动机） */
+/* 6.2：倒计时胶囊。白底高对比 + 悬浮阴影与细描边；内边距统一 20rpx 对齐信息区 */
 .home-hero__chip {
   position: absolute;
-  top: 16rpx;
-  left: 16rpx;
+  top: 20rpx;
+  left: 20rpx;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
   padding: 8rpx 20rpx;
   border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4rpx 14rpx rgba(10, 14, 38, 0.22), inset 0 0 0 1rpx rgba(255, 255, 255, 0.6);
 }
 
 .home-hero__chip-text {
-  font-size: 24rpx;
+  font-size: 22rpx;
   font-weight: 700;
   color: var(--hero-chip-ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5rpx;
 }
 
 .home-hero__info {
   position: absolute;
   left: 20rpx;
   right: 168rpx;
-  bottom: 16rpx;
+  bottom: 20rpx;
   display: flex;
   flex-direction: column;
   gap: 8rpx;
@@ -479,7 +565,7 @@ onUnload(() => {
 
 .home-hero__cta {
   position: absolute;
-  right: 16rpx;
+  right: 20rpx;
   bottom: 20rpx;
   padding: 8rpx 20rpx;
   border-radius: 999rpx;
@@ -577,6 +663,24 @@ onUnload(() => {
   font-size: 20rpx;
 }
 
+/* 宫格右上角角标：New=品红上新 / Hot=橙红预热；定位口径同「建设中」角标 */
+.nav-cell__badge {
+  position: absolute;
+  top: -12rpx;
+  right: -20rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: #ff5b7f;
+  color: #ffffff;
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 0.5rpx;
+}
+
+.nav-cell__badge--hot {
+  background: linear-gradient(135deg, #ff8a3d 0%, #ff4d4d 100%);
+}
+
 .nav-cell__title {
   max-width: 100%;
   padding: 0 4rpx;
@@ -626,6 +730,14 @@ onUnload(() => {
   font-size: 30rpx;
   font-weight: 600;
   color: var(--ink);
+}
+
+/* 审核整改：图鉴区第三方来源标注，小号灰字，夹在标题与「查看全部」之间 */
+.feature__src {
+  flex: 1;
+  text-align: center;
+  font-size: 20rpx;
+  color: var(--ink-3);
 }
 
 .feature__more {
@@ -690,22 +802,75 @@ onUnload(() => {
   font-size: 24rpx;
 }
 
-/* 页脚：适龄提示固定两行，小号灰字 */
+/* 玩家交流群卡片：云控显示，复用 navcard 的表面变量保证深浅主题一致 */
+.home .qq-card {
+  margin-top: 20rpx;
+  padding: 24rpx 26rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+}
+
+.home .qq-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 10rpx;
+}
+
+.home .qq-card__title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.home .qq-card__tag {
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: var(--ink-2);
+  background: var(--soft, rgba(47, 107, 255, 0.08));
+}
+
+.home .qq-card__desc {
+  display: block;
+  font-size: 26rpx;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.home .qq-card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18rpx;
+  padding: 16rpx 22rpx;
+  border-radius: 14rpx;
+  background: var(--soft, rgba(47, 107, 255, 0.08));
+}
+
+.home .qq-card__num {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.home .qq-card__btn {
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  color: #fff;
+  background: #2f6bff;
+}
+
+/* 页脚：第三方声明三行，小号灰字 */
 .home .footnote {
   display: flex;
   flex-direction: column;
   gap: 4rpx;
   color: var(--ink-3);
   font-size: 20rpx;
-}
-
-/* 公告行：与上方奇波图鉴预览拉开距离 */
-.home .cx-notice {
-  margin-top: 20rpx;
-}
-
-.home .cx-notice__text {
-  font-size: 26rpx;
 }
 
 /* 7.1 / D01：首页深色主题不是机械反色，而是三层深海蓝黑表面：
@@ -759,12 +924,6 @@ onUnload(() => {
 .home.theme-dark .feature__frame {
   border-color: #303b52;
   background: linear-gradient(160deg, #242f44 0%, #1d2637 100%);
-  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.03);
-}
-
-.home.theme-dark .cx-notice {
-  border-color: #31405d;
-  background: linear-gradient(135deg, #202e48 0%, #1d283c 100%);
   box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.03);
 }
 

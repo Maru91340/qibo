@@ -1,7 +1,7 @@
 <template>
   <view class="page se" :class="{ 'theme-dark': isDark }">
     <template v-if="item">
-      <!-- 头部：稀有度色实底 hero + 星级 + 职业 + B/S 版图标 -->
+      <!-- 头部：稀有度色实底 hero + 稀有度徽章 + 职业 + B/S 版图标 -->
       <view class="head hero-se" :style="{ '--rarity-color': rarityColor }">
         <view class="hero-se__inner">
           <view class="se-gallery">
@@ -34,11 +34,10 @@
           <view class="hero-se__meta">
             <view class="se-name">
               <text class="se-name__text">{{ item.name }}</text>
+              <text v-if="rarity" class="rarity-badge" :class="'rarity-badge--' + tier">{{ rarity }}</text>
             </view>
-            <view class="se-stars" :class="`se-stars--${stars || 3}`">
-              <text v-for="n in stars || 0" :key="n" class="se-stars__star">★</text>
-              <text v-if="stars" class="se-stars__text">{{ stars }}星</text>
-              <text v-else class="se-stars__text">{{ item.rarity || '灵子' }}</text>
+            <view v-if="!rarity" class="se-stars">
+              <text class="se-stars__text">{{ item.rarity || '灵子' }}</text>
             </view>
             <view class="se-chips">
               <view v-if="prof" class="se-chip se-chip--strong">{{ prof }}</view>
@@ -93,7 +92,7 @@
             </view>
           </view>
         </view>
-        <view v-if="!attrRows.length" class="panel__desc">CBT3 属性数据整理中 · 公测后开放。</view>
+        <view v-if="!attrRows.length" class="panel__desc">属性数据整理中。</view>
         <view class="kv se-kv">
           <view v-if="soul && soul.tpl" class="kv__row">
             <text class="kv__key">属性模板</text>
@@ -159,10 +158,23 @@
             </view>
           </view>
         </view>
-        <view class="skill__note">三测数值 · 公测以官方为准</view>
+        <view class="skill__note">三测数值</view>
       </view>
       <view v-else class="panel card">
-        <view class="panel__desc">技能数据整理中 · 公测后开放。</view>
+        <view class="panel__desc">技能数据整理中。</view>
+      </view>
+
+      <!-- 推荐携带角色（反向跳转角色详情） -->
+      <view v-if="recChars.length" class="panel card">
+        <view class="panel__title">推荐携带角色</view>
+        <view class="rec-chars">
+          <view v-for="ch in recChars" :key="ch.id" class="rec-chip" hover-class="rec-chip--hover" @tap="goCharacter(ch.id)">
+            <image v-if="ch.icon" class="rec-chip__icon" :src="ch.icon" mode="aspectFit" />
+            <text v-else class="rec-chip__icon rec-chip__icon--glyph">{{ ch.name.slice(0, 1) }}</text>
+            <text class="rec-chip__name">{{ ch.name }}</text>
+            <text class="rec-chip__go">›</text>
+          </view>
+        </view>
       </view>
 
       <!-- BWIKI 特性文本兜底 -->
@@ -218,9 +230,8 @@
         </scroll-view>
       </view>
 
-      <view class="footnote">{{ sourceNote }}</view>
     </template>
-    <view class="cx-empty"><view class="cx-empty__icon">💠</view><view class="cx-empty__text">未找到该灵子</view></view>
+    <view v-else class="cx-empty"><view class="cx-empty__icon">💠</view><view class="cx-empty__text">未找到该灵子</view></view>
   </view>
 </template>
 
@@ -232,8 +243,11 @@ import { isFav, toggleFav } from '@/utils/favorites.js';
 const { isDark } = useTheme();
 import { computed, ref, watch } from 'vue';
 import { onLoad, onUnload, onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { soulOf, soulIcon, expForStars, expandSoulLevels, statAt } from '@/data/soul-essence.js';
+import { goDetail } from '@/utils/nav.js';
+import { recReverseIndex } from '@/utils/character-recs.js';
 
 const id = ref('');
 const catalog = ref({ items: [] });
@@ -242,13 +256,16 @@ const item = computed(() => ((catalog.value.items || []).filter((entry) => entry
 const soul = computed(() => (item.value ? soulOf(item.value.name) : null));
 
 // ---- 头部字段 ----
+// 稀有度体系与角色图鉴统一：数据内 stars 3/4/5 映射 R / SR / SSR（徽章样式见 theme.css .rarity-badge）
 const stars = computed(() => (soul.value && soul.value.stars) || 0);
+const starTier = { 5: 'SSR', 4: 'SR', 3: 'R' };
+const rarity = computed(() => starTier[stars.value] || '');
 const prof = computed(() => (soul.value && soul.value.prof) || (item.value && item.value.category) || '');
 const desc = computed(() => (soul.value && soul.value.desc) || (item.value && item.value.desc) || '');
 const variants = computed(() => (soul.value && soul.value.vars) || []);
-// 稀有度主色：3星蓝 / 4星紫 / 5星金
-const RARITY_COLORS = { 3: '#4a8df0', 4: '#9b6cff', 5: '#f2b50c' };
-const rarityColor = computed(() => RARITY_COLORS[stars.value] || '#7f5bff');
+// 稀有度主色：R 蓝 / SR 紫 / SSR 金（hero 底色与技能头像同色系）
+const RARITY_COLORS = { SSR: '#e9a93b', SR: '#8a6cff', R: '#4a8df0' };
+const rarityColor = computed(() => RARITY_COLORS[rarity.value] || '#7f5bff');
 
 // ---- 基础属性：Lv 里程碑切换，四维随等级变化 ----
 const LEVEL_STEPS = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
@@ -324,10 +341,24 @@ function relIcon(entry) {
   return soulEntry && soulEntry.icon ? soulIcon(soulEntry.icon) : entry.icon || '';
 }
 function goRelated(rid) {
-  uni.redirectTo({ url: '/pages/spirit/detail?id=' + rid });
+  goDetail('/pages/spirit/detail?id=' + rid);
 }
 
-const sourceNote = '资料来自 BWIKI 收录与公开 CBT3 数据 · 收录不等于官方核实 · 公测后以官方为准';
+// —— 反向推荐：推荐携带角色（构建期索引，见 utils/character-recs.js）——
+const recCharName = (value) => String(value || '').replace(/\s/g, '');
+const recChars = computed(() => {
+  const it = item.value;
+  if (!it || !it.name) return [];
+  const characters = ((getCatalog('character').data || {}).items || []);
+  return (recReverseIndex().spirit.get(recCharName(it.name)) || [])
+    .map((name) => characters.find((entry) => recCharName(entry.name) === recCharName(name)))
+    .filter((entry) => entry && entry.id)
+    .map((entry) => ({ id: entry.id, name: entry.name, icon: entry.icon || '' }));
+});
+function goCharacter(cid) {
+  goDetail('/pkg-character/detail?id=' + cid);
+}
+
 
 function reload() {
   catalog.value = getCatalog('spirit').data || { items: [] };
@@ -339,14 +370,15 @@ let unsubscribe = null;
 onLoad((options) => {
   id.value = (options && options.id) || '';
   reload();
-  if (!item.value) uni.setNavigationBarTitle({ title: '灵子不存在' });
+  if (!item.value) uni.setNavigationBarTitle({ title: '奇波小助手' });
 });
 unsubscribe = onCatalogUpdate(reload);
 onUnload(() => unsubscribe && unsubscribe());
-onShareAppMessage(() => ({
-  title: item.value ? `${item.value.name} · 灵子图鉴` : '灵子图鉴',
-  path: '/pages/spirit/detail?id=' + id.value
-}));
+onShareAppMessage(() => shareCard(
+  item.value ? `${item.value.name} · 灵子图鉴` : '灵子图鉴',
+  '/pages/spirit/detail?id=' + id.value,
+  (variants.value[0] && soulIcon(variants.value[0].ic)) || ''
+));
 </script>
 
 <style>
@@ -418,17 +450,19 @@ onShareAppMessage(() => ({
   font-weight: 800;
   overflow-wrap: anywhere;
 }
+/* 名字行带稀有度徽章（与角色详情同语言；徽章样式来自 theme.css .rarity-badge--ssr/sr/r） */
+.se-name {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+  flex-wrap: wrap;
+}
 .se-stars {
   display: flex;
   align-items: center;
   gap: 4rpx;
   margin-top: 8rpx;
-}
-.se-stars__star {
-  font-size: 26rpx;
-}
-.se-stars--4 .se-stars__star, .se-stars--5 .se-stars__star {
-  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.3);
 }
 .se-stars__text {
   margin-left: 6rpx;
@@ -769,5 +803,47 @@ onShareAppMessage(() => ({
 }
 .se-kv {
   margin-top: 14rpx;
+}
+/* 推荐携带角色：角色 chip，点击跳角色详情 */
+.rec-chars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-top: 16rpx;
+}
+.rec-chip {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 10rpx 18rpx;
+  border: 1rpx solid var(--line, #e5e2d8);
+  border-radius: 999rpx;
+  background: var(--soft, #f7f5ee);
+}
+.rec-chip--hover {
+  transform: scale(0.97);
+  opacity: 0.85;
+}
+.rec-chip__icon {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: var(--soft, #f7f5ee);
+}
+.rec-chip__icon--glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-2, #666);
+  font-size: 22rpx;
+}
+.rec-chip__name {
+  color: var(--ink);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.rec-chip__go {
+  color: var(--ink-3, #98a);
+  font-size: 26rpx;
 }
 </style>

@@ -137,6 +137,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
 import { onLoad, onShow, onUnload, onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { createElementToolkit } from '@/data/element.js';
 import { formatTime } from '@/utils/format.js';
@@ -333,7 +334,7 @@ onLoad(refresh);
 onShow(refresh);
 unsubscribe = onCatalogUpdate(refresh);
 onUnload(() => unsubscribe && unsubscribe());
-onShareAppMessage(() => ({ title: `我的队伍：${team.value.name} · 奇波小助手`, path: '/pages/index/index' }));
+onShareAppMessage(() => shareCard(`我的队伍：${team.value.name} · 奇波小助手`, '/pages/index/index'));
 </script>
 
 <style>

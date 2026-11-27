@@ -1,8 +1,8 @@
 <template>
   <tool-shell
     title="充值返利"
-    sub="记录计划累计充值的金额，对照示例档位查看自己处于哪一档；返利比例与发放规则公测后开放。"
-    :tags="['示例档位', '本地记录', '规则待核实']"
+    sub="记录计划累计充值的金额，对照示例档位查看自己处于哪一档。"
+    :tags="['示例档位', '本地记录']"
     hero="linear-gradient(135deg, #4a2a10 0%, #b96a00 55%, #f2b50c 100%)"
     note="档位金额为交互示例，返利比例、发放形式与上限均未公开；本页不提供任何充值建议，也不会发起支付。"
   >
@@ -101,7 +101,7 @@
       </view>
       <view class="tool-result__row">
         <text class="tool-result__key">发放形式 / 上限</text>
-        <text class="tool-result__value tool-result__value--pending">待核实</text>
+        <text class="tool-result__value tool-result__value--pending">待补充</text>
       </view>
     </view>
     <view class="tool-panel">
@@ -119,6 +119,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { rebateQuickAmounts, rebateRules, calcRebate } from '@/data/tools.js';
 
 const STORAGE_KEY = 'qbxzs:rebate';
@@ -141,7 +142,7 @@ const tierText = computed(() => {
   if (!amount.value) return '输入金额或点选快捷档位，查看星虹返利估算。';
   return amount.value <= 2000
     ? '2,000 元以内按 200% 返星虹。'
-    : '2,000 元以内按 200%，超出部分按 150% 估算（125% 档位分界待核实）。';
+    : '2,000 元以内按 200%，超出部分按 150% 估算。';
 });
 
 function save(value) {
@@ -167,5 +168,5 @@ function reset() {
   uni.showToast({ title: '已清零', icon: 'none' });
 }
 
-onShareAppMessage(() => ({ title: '充值返利 · 奇波小助手', path: '/pages/rebate/rebate' }));
+onShareAppMessage(shareCard('充值返利 · 奇波小助手', '/pages/rebate/rebate'));
 </script>

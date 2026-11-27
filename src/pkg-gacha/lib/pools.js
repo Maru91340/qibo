@@ -12,7 +12,8 @@
       '米砂':'107002', '末音':'109001', '法兰塔':'111001', '璐璐卡':'108002', '夏儿':'109002',
       '阿比':'107003', '红宝石':'103002', '兰香子':'101014', '姬瑟贝露':'112001', '佩佩':'101008',
       '诺诺':'199003', '忒拉拉':'108001', '西芙莉雅':'107001', '米蒂':'108003', '芃芃':'101007',
-      '卡塔露':'108005', '枫糖':'199008', '艾妮丝':'112002', '涂山小玉':'101010'
+      '卡塔露':'108005', '枫糖':'199008', '艾妮丝':'112002', '寒悠悠':'101003', '莉莉':'102001',
+      '涂山小玉':'101010'
     };
     export const ART_SOUL = {
       '一梦千约':'101014_083', '一点都不痛':'112002_175', '五谷丰登':'0_034', '今日风平浪静':'1_252',
@@ -39,13 +40,13 @@
     export const LUCK = { legend:{ label:'天选' }, lucky:{ label:'欧皇' } };
     export const UP_FOUR_ART = { '枫糖':'gacha-assets/fengtang.png', '艾妮丝':'gacha-assets/ainisi.png' };
     export const POOLS = [
-      { id:'peach', group:'limited-role', name:'桃笺为契', type:'角色限定 · 弦定观测', symbol:'桃', accent:'#98718e', soft:'#f1e7ed', cap:90, kind:'角色', up:'涂山小玉', upFour:['枫糖', '艾妮丝'], desc:'循着星光，邂逅命运中的相遇。', theme:'涂山小玉 · 角色 UP', themeTitle:'弦定之约', themeCaption:'执扇乘春 · 与你相遇', artPos:'31% 102%', artSize:'auto 90%', art:'gacha-assets/tushan-xiaoyu-full.png', artMode:'contain', face:'gacha-assets/tushan-xiaoyu-portrait.png', thumb:'/pkg-gacha/static/peach-thumb.jpg', scene:'/pkg-gacha/static/peach-scene.jpg', cover:{ bg:'gacha-assets/soul/bg-huazhiwu.png' } },
-      { id:'silk', group:'limited-soul', name:'绯影入怀', type:'灵子限定 · 羁点观测', symbol:'绯', accent:'#837099', soft:'#ece8f2', cap:80, kind:'灵子', up:'花之舞', upFour:['折纸寄情', '未来之星', '一点都不痛'], desc:'于星光交汇之处，唤醒灵子的回响。', theme:'花之舞 · 灵子 UP', themeTitle:'羁点之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huazhiwu.png', cover:{ bg:'gacha-assets/soul/bg-huazhiwu.png', x:'45%', y:'50%', cards:[{ src:'gacha-assets/soul/card-huazhiwu.png', w:27, x:0, y:0, r:-4, z:7, main:true }] } },
+      { id:'peach', group:'limited-role', name:'桃笺为契', type:'角色限定 · 弦定观测', symbol:'桃', accent:'#98718e', soft:'#f1e7ed', tint:'linear-gradient(112deg, #98718e66, #98718e21 40%, #fdfcf966)', cap:90, kind:'角色', up:'涂山小玉', upFour:['枫糖', '艾妮丝'], desc:'循着星光，邂逅命运中的相遇。', theme:'涂山小玉 · 角色 UP', themeTitle:'弦定之约', themeCaption:'执扇乘春 · 与你相遇', artPos:'31% 102%', artSize:'auto 90%', art:'gacha-assets/tushan-xiaoyu-full.png', artMode:'contain', face:'gacha-assets/tushan-xiaoyu-portrait.png', thumb:'/pkg-gacha/static/peach-thumb.jpg', scene:'/pkg-gacha/static/peach-scene-clean.jpg', material:'/pkg-gacha/static/material-gold.png', cover:{ bg:'gacha-assets/soul/bg-huazhiwu.png' } },
+      { id:'silk', group:'limited-soul', name:'绯影入怀', type:'灵子限定 · 羁点观测', symbol:'绯', accent:'#837099', soft:'#ece8f2', tint:'linear-gradient(112deg, #83709966, #83709921 40%, #fdfcf966)', cap:80, kind:'灵子', up:'花之舞', upFour:['折纸寄情', '未来之星', '一点都不痛'], desc:'于星光交汇之处，唤醒灵子的回响。', theme:'花之舞 · 灵子 UP', themeTitle:'羁点之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huazhiwu.png', cover:{ bg:'gacha-assets/soul/bg-huazhiwu.png', x:'45%', y:'50%', cards:[{ src:'gacha-assets/soul/card-huazhiwu.png', w:27, x:0, y:0, r:-4, z:7, main:true }] }, material:'/pkg-gacha/static/material-observ.png', feature:{ name:'花之舞', role:'猛攻', card:'gacha-assets/soul/card-huazhiwu.png' } },
 
-      { id:'beginner', group:'beginner', name:'始源观测', type:'新手观测', symbol:'始', accent:'#648c81', soft:'#e6efeb', cap:30, kind:'角色', up:null, upFour:[], desc:'自此启程，与星原的伙伴一同前行。', theme:'始源之约 · 循星而来，与你相遇', themeTitle:'始源之约', themeCaption:'循星而来 · 与你相遇', art:'gacha-assets/beginner-cover.png', artMode:'cover', thumb:'gacha-assets/beginner-cover.png', limit:30 },
+      { id:'beginner', group:'beginner', name:'始源观测', type:'新手观测', symbol:'始', accent:'#648c81', soft:'#e6efeb', tint:'linear-gradient(112deg, #648c8166, #648c8121 40%, #fdfcf966)', cap:30, kind:'角色', up:null, upFour:[], desc:'自此启程，与星原的伙伴一同前行。', theme:'始源之约 · 循星而来，与你相遇', themeTitle:'始源之约', themeCaption:'循星而来 · 与你相遇', art:'gacha-assets/beginner-cover.png', artMode:'cover', thumb:'gacha-assets/beginner-cover.png', material:'/pkg-gacha/static/material-azure.png', limit:30, tenOnly:true, tenCost:8 },
 
-      { id:'standard-role', group:'standard-role', name:'恒常观测', type:'角色常驻', symbol:'恒', accent:'#6585a3', soft:'#e8eef4', cap:90, kind:'角色', up:null, upFour:[], desc:'在无垠星海，寻找属于你的回响。', theme:'恒常相伴 · 星原旅途的伙伴', themeTitle:'恒常相伴', themeCaption:'循星而来 · 与你相遇', artPos:'30% center', art:'gacha-assets/standard-cover.png', artMode:'cover', thumb:'gacha-assets/standard-cover.png' },
-      { id:'standard-soul', group:'standard-soul', name:'恒序观测', type:'灵子常驻', symbol:'序', accent:'#6d7e99', soft:'#e9edf3', cap:80, kind:'灵子', up:null, upFour:[], desc:'聆听无垠星海中的灵子之声。', theme:'灵子之约 · 与星光一同共鸣', themeTitle:'灵子之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huanling.png', cover:{ bg:'gacha-assets/soul/bg-huanling.png', x:'44%', y:'48%', cards:[
+      { id:'standard-role', group:'standard-role', name:'恒常观测', type:'角色常驻', symbol:'恒', accent:'#6585a3', soft:'#e8eef4', tint:'linear-gradient(112deg, #6585a366, #6585a321 40%, #fdfcf966)', cap:90, kind:'角色', up:null, upFour:[], desc:'在无垠星海，寻找属于你的回响。', theme:'恒常相伴 · 星原旅途的伙伴', themeTitle:'恒常相伴', themeCaption:'循星而来 · 与你相遇', artPos:'30% center', art:'gacha-assets/standard-cover.png', artMode:'cover', thumb:'gacha-assets/standard-cover.png', material:'/pkg-gacha/static/material-azure.png' },
+      { id:'standard-soul', group:'standard-soul', name:'恒序观测', type:'灵子常驻', symbol:'序', accent:'#6d7e99', soft:'#e9edf3', tint:'linear-gradient(112deg, #6d7e9966, #6d7e9921 40%, #fdfcf966)', cap:80, kind:'灵子', up:null, upFour:[], desc:'聆听无垠星海中的灵子之声。', theme:'灵子之约 · 与星光一同共鸣', themeTitle:'灵子之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huanling.png', material:'/pkg-gacha/static/material-azure.png', cover:{ bg:'gacha-assets/soul/bg-huanling.png', x:'44%', y:'48%', cards:[
         { src:'gacha-assets/soul/card-xiuxing.png', w:11.5, x:-20, y:-5.4, r:-37, z:3, o:.86, far:true },
         { src:'gacha-assets/soul/card-yuexia.png', w:13, x:-15.2, y:4.8, r:-26, z:4 },
         { src:'gacha-assets/soul/card-yimeng.png', w:16, x:-9, y:-4, r:-13, z:5 },
@@ -53,6 +54,6 @@
         { src:'gacha-assets/soul/card-xinsheng.png', w:16, x:10, y:4.4, r:12, z:5 },
         { src:'gacha-assets/soul/card-bikong.png', w:13, x:16.4, y:-4.6, r:25, z:4 },
         { src:'gacha-assets/soul/card-chedi.png', w:11.5, x:22, y:4.8, r:35, z:3, o:.86, far:true }
-      ] } }
+      ] }, feature:{ name:'唤灵', role:'赋予', card:'gacha-assets/soul/card-huanling.png' } }
 
     ];

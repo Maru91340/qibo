@@ -25,7 +25,15 @@ const validElement = {
 const elementKeys = elementKeySet(validElement);
 
 const validQibo = {
-  filters: { kinds: ['全部', '收藏型'], usages: ['全部', '探索'], rarities: ['全部', '稀有'] },
+  filters: {
+    kinds: ['全部', '收藏型'],
+    usages: ['全部', '探索'],
+    rarities: ['全部', '稀有'],
+    variants: [
+      { key: 'altColor', label: '异色' },
+      { key: 'shiny', label: '闪光' }
+    ]
+  },
   items: [
     {
       id: 'sencai-lingdie',
@@ -39,6 +47,8 @@ const validQibo = {
       stages: ['一阶', '二阶'],
       forms: ['星彩'],
       skills: ['骑乘解谜'],
+      altColor: true,
+      shiny: true,
       verified: true
     }
   ]
@@ -182,6 +192,36 @@ test('filters and items must describe the same option space', () => {
   const unsorted = JSON.parse(JSON.stringify(validQibo));
   unsorted.filters.kinds = ['收藏型', '全部'];
   expectInvalid(() => normalizeContent('qibo', unsorted, { elementKeys }), /must start with 全部/);
+});
+
+test('qibo variant flags normalize to booleans and variants whitelist holds', () => {
+  const normalized = normalizeContent('qibo', validQibo, { elementKeys });
+  assert.strictEqual(normalized.payload.items[0].altColor, true);
+  assert.strictEqual(normalized.payload.items[0].shiny, true);
+  assert.strictEqual(normalized.payload.items[0].starColor, false);
+  assert.deepStrictEqual(normalized.payload.filters.variants, [
+    { key: 'altColor', label: '异色' },
+    { key: 'shiny', label: '闪光' }
+  ]);
+
+  // 未声明 variants 时 filters 不携带该键，条目缺省仍输出 false
+  const legacy = JSON.parse(JSON.stringify(validQibo));
+  delete legacy.filters.variants;
+  const legacyNormalized = normalizeContent('qibo', legacy, { elementKeys });
+  assert.strictEqual('variants' in legacyNormalized.payload.filters, false);
+  assert.strictEqual(legacyNormalized.payload.items[0].altColor, true);
+
+  const unsupported = JSON.parse(JSON.stringify(validQibo));
+  unsupported.filters.variants.push({ key: 'rainbow', label: '彩虹' });
+  expectInvalid(() => normalizeContent('qibo', unsupported, { elementKeys }), /unsupported variant "rainbow"/);
+
+  const unflagged = JSON.parse(JSON.stringify(validQibo));
+  unflagged.filters.variants = [{ key: 'starColor', label: '星彩' }];
+  expectInvalid(() => normalizeContent('qibo', unflagged, { elementKeys }), /no item flags it/);
+
+  const duplicated = JSON.parse(JSON.stringify(validQibo));
+  duplicated.filters.variants.push({ key: 'altColor', label: '异色' });
+  expectInvalid(() => normalizeContent('qibo', duplicated, { elementKeys }), /duplicate key "altColor"/);
 });
 
 test('makeManifest refuses an incomplete catalog and merges partial updates', () => {

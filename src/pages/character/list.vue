@@ -1,32 +1,66 @@
 <template>
-  <page-meta :page-style="filterSheetOpen || sortSheetOpen ? 'overflow: hidden;' : ''" />
   <view class="page character-page" :class="{ 'theme-dark': isDark }">
     <view class="filter-bar card">
       <cx-input
         :value="keyword"
         shape="round"
-        placeholder="搜角色、定位、配队思路"
+        placeholder="搜索角色名称"
         @change="onKeywordChange"
         @submit="onKeywordConfirm"
         @clear="clearKeyword"
       />
+      <!-- 下拉筛选（2026-11-24）：弹窗改触发器下方下拉，点选即生效；排序固定稀有度从高到低，不再提供排序菜单 -->
       <view class="character-filter-quick">
-        <view class="character-filter-trigger" :class="{ 'character-filter-trigger--on': role !== '全部' }" hover-class="tap-hover" @tap="openFilterSheet('all')">
-          <text class="character-filter-trigger__label">定位</text>
-          <text class="character-filter-trigger__value">{{ role }}</text>
-          <text>▾</text>
+        <view class="character-filter-wrap">
+          <view class="character-filter-trigger" :class="{ 'character-filter-trigger--on': role !== '全部' }" hover-class="tap-hover" @tap="toggleDropdown('role')">
+            <text class="character-filter-trigger__label">定位</text>
+            <text class="character-filter-trigger__value">{{ role }}</text>
+            <text>▾</text>
+          </view>
+          <view v-if="openDropdown === 'role'" class="character-dropdown">
+            <view v-for="option in roleOptions" :key="option" class="character-dropdown__option" :class="{ 'character-dropdown__option--on': role === option }" hover-class="tap-hover" @tap="pickRole(option)">
+              <text>{{ option }}</text>
+              <text v-if="role === option" class="character-dropdown__check">✓</text>
+            </view>
+          </view>
         </view>
-        <view class="character-filter-trigger" :class="{ 'character-filter-trigger--on': rarity !== '全部' }" hover-class="tap-hover" @tap="openFilterSheet('all')">
-          <text class="character-filter-trigger__label">星级</text>
-          <text class="character-filter-trigger__value">{{ rarity }}</text>
-          <text>▾</text>
+        <view class="character-filter-wrap">
+          <view class="character-filter-trigger" :class="{ 'character-filter-trigger--on': rarity !== '全部' }" hover-class="tap-hover" @tap="toggleDropdown('rarity')">
+            <text class="character-filter-trigger__label">稀有度</text>
+            <text class="character-filter-trigger__value">{{ rarityLabel(rarity) }}</text>
+            <text>▾</text>
+          </view>
+          <view v-if="openDropdown === 'rarity'" class="character-dropdown">
+            <view v-for="option in rarityOptions" :key="option" class="character-dropdown__option" :class="{ 'character-dropdown__option--on': rarity === option }" hover-class="tap-hover" @tap="pickRarity(option)">
+              <text>{{ rarityLabel(option) }}</text>
+              <text v-if="rarity === option" class="character-dropdown__check">✓</text>
+            </view>
+          </view>
         </view>
-        <view class="character-filter-trigger" :class="{ 'character-filter-trigger--on': element !== 'all' }" hover-class="tap-hover" @tap="openFilterSheet('all')">
-          <text class="character-filter-trigger__label">元素</text>
-          <text class="character-filter-trigger__value">{{ selectedElementLabel }}</text>
-          <text>▾</text>
+        <view class="character-filter-wrap">
+          <view class="character-filter-trigger" :class="{ 'character-filter-trigger--on': element !== 'all' }" hover-class="tap-hover" @tap="toggleDropdown('element')">
+            <text class="character-filter-trigger__label">元素</text>
+            <!-- 选中时显示属性图标 + 属性名（2026-11-24） -->
+            <view v-if="element !== 'all'" class="character-filter-trigger__value-wrap">
+              <image v-if="elementIcons[element]" class="character-filter-trigger__element-icon" :src="elementIcons[element]" mode="aspectFit" />
+              <text>{{ selectedElementLabel }}</text>
+            </view>
+            <text v-else class="character-filter-trigger__value">全部</text>
+            <text>▾</text>
+          </view>
+          <view v-if="openDropdown === 'element'" class="character-dropdown">
+            <view v-for="option in elementOptions" :key="option.key" class="character-dropdown__option" :class="{ 'character-dropdown__option--on': element === option.key }" hover-class="tap-hover" @tap="pickElement(option.key)">
+              <view class="character-dropdown__option-label">
+                <image v-if="option.key !== 'all' && elementIcons[option.key]" class="character-dropdown__element-icon" :src="elementIcons[option.key]" mode="aspectFit" />
+                <text>{{ option.key === 'all' ? '全部元素' : elementDisplayName(option) }}</text>
+              </view>
+              <text v-if="element === option.key" class="character-dropdown__check">✓</text>
+            </view>
+          </view>
         </view>
       </view>
+      <!-- 遮罩置于 filter-bar 层叠上下文内（吸顶条 z10），z 值低于面板即可点击外部关闭 -->
+      <view v-if="openDropdown" class="character-dropdown-mask" @tap="closeDropdown" />
     </view>
 
     <view class="character-result-row">
@@ -35,14 +69,11 @@
         <text v-if="teamCount" class="character-result-team">已编入 {{ teamCount }} 名</text>
         <text v-if="activeFilterCount" class="character-filter-clear" hover-class="tap-hover" @tap="clearCharacterFacets">清除筛选</text>
       </view>
+      <!-- 排序固定稀有度从高到低（2026-11-24 移除排序菜单），右侧仅保留收藏筛选 -->
       <view class="character-result-actions">
         <view class="character-fav-filter" :class="{ 'character-fav-filter--on': onlyFav }" role="switch" :aria-checked="onlyFav" aria-label="只看收藏" hover-class="tap-hover" @tap="onlyFav = !onlyFav">
-          <text>{{ onlyFav ? '仅收藏' : '收藏' }}</text>
-          <text class="character-fav-filter__count">{{ favCount }}</text>
-        </view>
-        <view class="character-sort-trigger" hover-class="tap-hover" @tap="sortSheetOpen = true">
-          <text>{{ sortLabel }}</text>
-          <text>▾</text>
+          <text class="character-fav-filter__star">{{ onlyFav ? '★' : '☆' }}</text>
+          <text>{{ onlyFav ? '已收藏' : '收藏' }}</text>
         </view>
       </view>
     </view>
@@ -55,20 +86,22 @@
       <view class="cl-error__retry" hover-class="tap-hover" @tap="reload">重新加载</view>
     </view>
     <view v-else class="entry-list">
-      <view v-for="item in visibleList" :key="item.id" class="entry-card card"
+      <view v-for="item in visibleList" :key="item.id" class="entry-card character-card"
+        :style="{ background: cardGradient(item) }"
         hover-class="entry-card--hover"
         hover-stay-time="90" @tap="goDetail(item.id)">
         <image
           v-if="srcOf(item, 'charWiki', 'avatar', { widths: [240, 160, 120], fallback: '' })"
-          class="entry-card__img"
+          class="character-card__art"
           :src="srcOf(item, 'charWiki', 'avatar', { widths: [240, 160, 120], fallback: '' })"
-          :style="{ background: item.elementTint }"
-          mode="aspectFit"
+          mode="aspectFill"
           lazy-load
           @error="onImageError(item)"
         />
-        <view v-else class="entry-card__badge" :style="{ color: item.elementColor, background: item.elementTint }">
-          {{ item.elementName }}
+        <view v-else class="character-card__glyph">{{ item.name.slice(0, 1) }}</view>
+        <!-- 左上角：元素图标竖排（只显示图标，参考竞品图鉴） -->
+        <view v-if="item.elementOptions.length" class="character-card__corner">
+          <image v-for="option in item.elementOptions" :key="option.key" class="character-card__element-icon" :src="elementIcons[option.key]" mode="aspectFit" />
         </view>
         <view
           class="character-card__fav"
@@ -77,23 +110,19 @@
           hover-class="tap-hover"
           @tap.stop="toggleFavItem(item)"
         >{{ favSet[item.id] ? '★' : '☆' }}</view>
-        <view class="entry-card__body">
-          <view class="entry-card__title">
-            <text>{{ item.name }}</text>
-            <text v-if="!item.verified" class="mini-tag mini-tag--warn">待核实</text>
-          </view>
-          <view class="character-card__meta">
-            <text class="mini-tag">{{ item.rarity }}</text>
-            <text class="mini-tag mini-tag--ok">{{ item.role }}</text>
-            <text v-for="option in item.elementOptions" :key="option.key" class="character-card__element" :style="{ color: option.color, background: option.tint }">{{ option.name }}</text>
-          </view>
+        <!-- 稀有度宝石（五星/四星只显示图标）压在立绘底部、名字条上方（竞品图鉴同款） -->
+        <view v-if="rarityGem(item.rarity)" class="character-card__gems-row">
+          <image class="character-card__gems" :src="rarityGem(item.rarity)" mode="widthFix" />
+        </view>
+        <!-- 底部名字条：深色半透明横条 + 白字居中，定位小标签靠右 -->
+        <view class="character-card__namebar">
+          <text class="character-card__name-text">{{ item.name }}</text>
+          <text v-if="item.role" class="character-card__role">{{ item.role }}</text>
         </view>
       </view>
     </view>
 
-    <view v-if="list.length > visibleCount" class="cl-more" hover-class="cl-more--hover" hover-stay-time="90" @tap="visibleCount += 60">
-      加载更多（已显示 {{ visibleCount }} / {{ list.length }} 条）
-    </view>
+    <view v-if="list.length > visibleCount" class="cl-more">上拉加载更多（已显示 {{ visibleCount }} / {{ list.length }} 条）</view>
     <view v-else-if="list.length > 60" class="cl-more cl-more--end">已加载全部 {{ list.length }} 条</view>
 
     <view v-if="!loading && !loadError && !list.length" class="cx-empty">
@@ -104,78 +133,6 @@
       <view v-if="onlyFav" class="cl-empty__reset" hover-class="tap-hover" @tap="onlyFav = false">查看全部角色</view>
     </view>
     <view class="footnote">{{ notice }}</view>
-
-    <view v-if="filterSheetOpen" class="character-sheet-mask">
-      <view class="character-sheet-backdrop" @tap="filterSheetOpen = false" @touchmove.stop.prevent />
-      <view class="character-sheet" @tap.stop>
-        <view class="character-sheet__head">
-          <view>
-            <text class="character-sheet__title">{{ filterSheetTitle }}</text>
-            <text class="character-sheet__hint">每组单选，可组合筛选</text>
-          </view>
-          <text class="character-sheet__close" aria-label="关闭筛选" hover-class="tap-hover" @tap="filterSheetOpen = false">×</text>
-        </view>
-        <scroll-view class="character-sheet__body" scroll-y>
-          <view class="character-sheet__group">
-            <view class="character-sheet__group-head">
-              <text class="character-sheet__group-label">定位</text>
-              <text class="character-sheet__group-value">{{ draftRole }}</text>
-            </view>
-            <view class="character-sheet__options">
-              <view v-for="option in filters.roles" :key="option" class="character-sheet__option" :class="{ 'character-sheet__option--on': draftRole === option }" hover-class="tap-hover" @tap="setDraftFilter('role', option)">
-                <text>{{ option }}</text><text v-if="draftRole === option">✓</text>
-              </view>
-            </view>
-          </view>
-          <view class="character-sheet__group">
-            <view class="character-sheet__group-head">
-              <text class="character-sheet__group-label">星级</text>
-              <text class="character-sheet__group-value">{{ draftRarity }}</text>
-            </view>
-            <view class="character-sheet__options">
-              <view v-for="option in filters.rarities" :key="option" class="character-sheet__option" :class="{ 'character-sheet__option--on': draftRarity === option }" hover-class="tap-hover" @tap="setDraftFilter('rarity', option)">
-                <text>{{ option }}</text><text v-if="draftRarity === option">✓</text>
-              </view>
-            </view>
-          </view>
-          <view class="character-sheet__group">
-            <view class="character-sheet__group-head">
-              <text class="character-sheet__group-label">元素</text>
-              <text class="character-sheet__group-value">{{ draftElementLabel }}</text>
-            </view>
-            <view class="character-sheet__options">
-              <view v-for="option in elementOptions" :key="option.key" class="character-sheet__option character-sheet__option--element" :class="{ 'character-sheet__option--on': draftElement === option.key }" hover-class="tap-hover" @tap="setDraftFilter('element', option.key)">
-                <view class="character-sheet__element-dot" :style="{ background: option.color }">{{ option.name }}</view>
-                <text>{{ option.label }}</text><text v-if="draftElement === option.key">✓</text>
-              </view>
-            </view>
-          </view>
-        </scroll-view>
-        <view class="character-sheet__foot">
-          <view class="character-sheet__reset" hover-class="tap-hover" @tap="resetDraftFilter">重置全部</view>
-          <view class="character-sheet__apply" hover-class="tap-hover" @tap="applyFilterSheet">查看结果（{{ draftCount }}）</view>
-        </view>
-      </view>
-    </view>
-
-    <view v-if="sortSheetOpen" class="character-sheet-mask">
-      <view class="character-sheet-backdrop" @tap="sortSheetOpen = false" @touchmove.stop.prevent />
-      <view class="character-sort-sheet" @tap.stop>
-        <view class="character-sheet__head">
-          <view>
-            <text class="character-sheet__title">排序方式</text>
-            <text class="character-sheet__hint">选择后立即更新列表</text>
-          </view>
-          <text class="character-sheet__close" aria-label="关闭排序" hover-class="tap-hover" @tap="sortSheetOpen = false">×</text>
-        </view>
-        <view class="character-sort-options">
-          <view v-for="option in sortOptions" :key="option.key" class="character-sort-option" :class="{ 'character-sort-option--on': sortKey === option.key }" hover-class="tap-hover" @tap="selectSort(option.key)">
-            <text>{{ option.label }}</text>
-            <text v-if="sortKey === option.key">✓</text>
-          </view>
-        </view>
-      </view>
-    </view>
   </view>
 </template>
 
@@ -184,9 +141,12 @@ import { useTheme } from '@/utils/theme.js';
 
 const { isDark } = useTheme();
 import { computed, ref, watch } from 'vue';
-import { onLoad, onShow, onUnload } from '@dcloudio/uni-app';
+import { onLoad, onReachBottom, onShow, onUnload, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { createElementToolkit } from '@/data/element.js';
+import { ELEMENT_ICONS } from '@/data/element-icons.js';
+import { rarityGem } from '@/utils/catalog-view.js';
 import { useImageSources } from '@/utils/image-source.js';
 import { decorateWithElement, filterCharacters } from '@/utils/query.js';
 import { load } from '@/utils/team.js';
@@ -202,37 +162,56 @@ const onlyFav = ref(false);
 const loading = ref(true);
 const loadError = ref('');
 const teamCount = ref(0);
-const filterSheetOpen = ref(false);
-const sortSheetOpen = ref(false);
-const filterMode = ref('role');
-const draftRole = ref('全部');
-const draftRarity = ref('全部');
-const draftElement = ref('all');
 const { srcOf, onError: nextImageSource } = useImageSources();
 
 const catalog = ref({ items: [], filters: {}, notice: '' });
 const elementToolkit = ref(createElementToolkit(getCatalog('element').data));
+const elementIcons = ELEMENT_ICONS;
 
 const filters = computed(() => catalog.value.filters || {});
 const notice = computed(() => catalog.value.notice || '');
 
-const elementOptions = computed(() => [
-  { key: 'all', name: '全', label: '全部元素', color: '#5a6480' },
-  ...elementToolkit.value.elements
-]);
-const filterSheetTitle = computed(() => ({ all: '筛选角色', role: '选择定位', rarity: '选择星级', element: '选择元素' }[filterMode.value]));
-const selectedElementLabel = computed(() => element.value === 'all' ? '全部' : (elementOptions.value.find((option) => option.key === element.value)?.label || '未知'));
-const draftElementLabel = computed(() => draftElement.value === 'all' ? '全部' : (elementOptions.value.find((option) => option.key === draftElement.value)?.label || '未知'));
-const activeFilterCount = computed(() => [role.value !== '全部', rarity.value !== '全部', element.value !== 'all'].filter(Boolean).length);
-const draftCount = computed(() => {
-  const matches = filterCharacters(catalog.value.items, {
-    keyword: appliedKeyword.value,
-    role: draftRole.value,
-    rarity: draftRarity.value,
-    element: draftElement.value
+// 与奇波图鉴页同规则：元素筛选项只列数据中实际出现的元素；「全部」项不带图标。
+const elementOptions = computed(() => {
+  const present = new Set();
+  (catalog.value.items || []).forEach((item) => {
+    collectElementKeys(item).forEach((key) => present.add(key));
   });
-  return onlyFav.value ? matches.filter((item) => favSet.value[item.id]).length : matches.length;
+  return [
+    { key: 'all', name: '全', label: '全部元素', color: '#5a6480' },
+    ...elementToolkit.value.elements.filter((option) => present.has(option.key))
+  ];
 });
+const roleOptions = computed(() => filters.value.roles || ['全部']);
+const rarityOptions = computed(() => filters.value.rarities || ['全部']);
+// 稀有度显示口径（2026-11-24）：筛选值仍为 SSR/SR，界面统一展示「五星/四星」
+const RARITY_LABELS = { SSR: '五星', SR: '四星', R: '三星' };
+const rarityLabel = (value) => RARITY_LABELS[value] || value;
+// 元素显示用单字名（火/风…），与奇波页一致；'?' 显示为「无」。
+const elementDisplayName = (option) => (option.name === '?' ? '无' : option.name);
+const selectedElementLabel = computed(() => element.value === 'all' ? '全部' : elementDisplayName(elementOptions.value.find((option) => option.key === element.value) || { name: '无' }));
+const activeFilterCount = computed(() => [role.value !== '全部', rarity.value !== '全部', element.value !== 'all'].filter(Boolean).length);
+
+// 下拉筛选（2026-11-24）：替代底部弹窗，点选即生效；同一时刻只开一个面板
+const openDropdown = ref('');
+function toggleDropdown(key) {
+  openDropdown.value = openDropdown.value === key ? '' : key;
+}
+function closeDropdown() {
+  openDropdown.value = '';
+}
+function pickRole(option) {
+  role.value = option;
+  closeDropdown();
+}
+function pickRarity(option) {
+  rarity.value = option;
+  closeDropdown();
+}
+function pickElement(key) {
+  element.value = key;
+  closeDropdown();
+}
 
 // 空态文案区分「搜索无结果」和「筛选/收藏无结果」，便于给出对应的一键撤销入口。
 const emptyText = computed(() => {
@@ -245,13 +224,10 @@ const emptyText = computed(() => {
 const visibleCount = ref(60);
 const totalCount = computed(() => (catalog.value.items || []).length);
 const favSet = ref({});
-const favCount = computed(() => (catalog.value.items || []).filter((item) => favSet.value[item.id]).length);
 
-// 排序：默认（数据顺序）/ 稀有度
+// 排序：固定稀有度从高到低（2026-11-24 移除排序菜单，仅保留此默认口径）
 const RARITY_ORDER = ['SSR', 'SR', 'R', '五星', '四星', '闪光', '星彩', '稀有', '普通', '未知'];
-const sortKey = ref('default');
-const sortOptions = [{ key: 'default', label: '默认排序' }, { key: 'rarity', label: '星级从高到低' }];
-const sortLabel = computed(() => sortOptions.find((option) => option.key === sortKey.value)?.label || '默认排序');
+const sortKey = ref('rarity');
 const rarityRank = (item) => {
   const r = item.rarity || '';
   const idx = RARITY_ORDER.indexOf(r);
@@ -276,12 +252,24 @@ const list = computed(() => {
 const visibleList = computed(() =>
   sortedList.value.slice(0, visibleCount.value).map((item) => {
     const decorated = decorateWithElement(item, elementToolkit.value.elementMap);
-    const keys = item.elements && item.elements.length ? item.elements : [item.element];
+    const keys = collectElementKeys(item);
     return Object.assign({}, decorated, {
-      elementOptions: keys.map((key) => elementToolkit.value.elementMap[key]).filter(Boolean)
+      // 与奇波图鉴页同规则：卡片只显示有图标的元素
+      elementOptions: keys.map((key) => elementToolkit.value.elementMap[key]).filter((option) => option && elementIcons[option.key])
     });
   })
 );
+
+// 角色可有多元素（elements 数组），退化到单 element 字段
+function collectElementKeys(item) {
+  if (item.elements && item.elements.length) return item.elements;
+  return item.element ? [item.element] : [];
+}
+
+// 沉浸卡背景（方案B）：元素浅底 → 主色的纵向渐变，压住白底让立绘悬浮
+function cardGradient(item) {
+  return `linear-gradient(180deg, ${item.elementTint || '#f2f4f9'} 0%, ${item.elementColor || '#5a6480'} 100%)`;
+}
 
 function reload() {
   loading.value = true;
@@ -299,6 +287,11 @@ function reload() {
 
 watch([appliedKeyword, role, rarity, element, onlyFav], () => {
   visibleCount.value = 60;
+});
+
+// 触底自动加载更多（替代手动点击按钮）
+onReachBottom(() => {
+  if (visibleCount.value < list.value.length) visibleCount.value += 60;
 });
 
 // 从本地收藏读取角色状态，和角色详情的 charWiki 类型保持一致。
@@ -349,53 +342,11 @@ function onImageError(item) {
   nextImageSource(item, 'avatar');
 }
 
-// 打开筛选面板时复制当前条件，关闭面板不会误改列表。
-function openFilterSheet(mode) {
-  filterMode.value = mode;
-  draftRole.value = role.value;
-  draftRarity.value = rarity.value;
-  draftElement.value = element.value;
-  filterSheetOpen.value = true;
-}
-
-// 更新当前筛选面板中的单选草稿。
-function setDraftFilter(key, value) {
-  if (key === 'role') draftRole.value = value;
-  if (key === 'rarity') draftRarity.value = value;
-  if (key === 'element') draftElement.value = value;
-}
-
-// 应用筛选草稿并关闭面板。
-function applyFilterSheet() {
-  role.value = draftRole.value;
-  rarity.value = draftRarity.value;
-  element.value = draftElement.value;
-  filterSheetOpen.value = false;
-}
-
-// 只重置当前面板对应的筛选项。
-function resetDraftFilter() {
-  if (filterMode.value === 'all') {
-    draftRole.value = '全部';
-    draftRarity.value = '全部';
-    draftElement.value = 'all';
-  }
-  if (filterMode.value === 'role') draftRole.value = '全部';
-  if (filterMode.value === 'rarity') draftRarity.value = '全部';
-  if (filterMode.value === 'element') draftElement.value = 'all';
-}
-
-// 清除已应用的角色筛选，不影响搜索词和排序方式。
+// 清除已应用的角色筛选，不影响搜索词。
 function clearCharacterFacets() {
   role.value = '全部';
   rarity.value = '全部';
   element.value = 'all';
-}
-
-// 选择排序方式并关闭排序面板。
-function selectSort(key) {
-  sortKey.value = key;
-  sortSheetOpen.value = false;
 }
 
 function goDetail(id) {
@@ -408,6 +359,8 @@ onLoad((options) => {
   if (options && options.keyword) keyword.value = decodeURIComponent(options.keyword);
   reload();
 });
+onShareAppMessage(shareCard('角色图鉴 · 奇波小助手', '/pages/character/list'));
+onShareTimeline(() => ({ title: '角色图鉴 · 奇波小助手' }));
 onShow(() => {
   teamCount.value = load().members.length;
   refreshFavs();
@@ -418,30 +371,42 @@ onUnload(() => unsubscribe && unsubscribe());
 
 <style>
 .character-page .filter-bar {
-  padding: 14rpx 18rpx;
-  margin-bottom: 14rpx;
+  padding: 20rpx;
+  margin-bottom: 20rpx;
 }
 
+/* 搜索框统一 40px 高度，图标/占位文字垂直居中 */
+.character-page .cx-input {
+  height: 40px;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+}
+
+/* 三个筛选按钮 flex 均分、居中排版、极浅灰底 */
 .character-filter-quick {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8rpx;
-  margin-top: 10rpx;
+  display: flex;
+  gap: 16rpx;
+  margin-top: 16rpx;
 }
 
 .character-filter-trigger {
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 6rpx;
+  gap: 8rpx;
   min-width: 0;
-  min-height: 44px;
-  padding: 0 12rpx;
+  min-height: 40px;
+  padding: 0 8rpx;
   box-sizing: border-box;
-  border-radius: 20px;
-  background: var(--soft);
+  border-radius: 16rpx;
+  background: #f5f6f8;
   color: var(--ink-2);
   font-size: 22rpx;
+}
+
+.character-page.theme-dark .character-filter-trigger {
+  background: var(--soft);
 }
 
 .character-filter-trigger--on {
@@ -457,26 +422,20 @@ onUnload(() => unsubscribe && unsubscribe());
   text-overflow: ellipsis;
 }
 
-.character-filter-trigger__value {
-  flex: 1;
-  text-align: right;
-}
-
-.character-filter-trigger--more {
-  padding: 0 20rpx;
+/* 元素触发器选中态：属性图标 + 属性名 */
+.character-filter-trigger__value-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
 
-.character-filter-trigger__count {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28rpx;
-  height: 28rpx;
-  border-radius: 50%;
-  background: var(--brand);
-  color: #ffffff;
-  font-size: 18rpx;
+.character-filter-trigger__element-icon {
+  width: 30rpx;
+  height: 30rpx;
+  flex: none;
 }
 
 .character-result-row,
@@ -490,7 +449,7 @@ onUnload(() => unsubscribe && unsubscribe());
 .character-result-row {
   justify-content: space-between;
   gap: 12rpx;
-  padding: 0 8rpx 14rpx;
+  padding: 0 4rpx 20rpx;
 }
 
 .character-result-copy {
@@ -499,9 +458,11 @@ onUnload(() => unsubscribe && unsubscribe());
   flex-wrap: wrap;
 }
 
+/* 右侧控制：灰字小按钮，无胶囊底，居中排布，间距 16px */
 .character-result-actions {
   flex: none;
-  gap: 8rpx;
+  align-items: center;
+  gap: 32rpx;
 }
 
 .character-fav-filter {
@@ -509,23 +470,22 @@ onUnload(() => unsubscribe && unsubscribe());
   align-items: center;
   gap: 6rpx;
   min-height: 44px;
-  padding: 0 14rpx;
-  box-sizing: border-box;
-  border: 1rpx solid var(--line);
-  border-radius: 22px;
-  background: var(--card-bg);
   color: var(--ink-2);
-  font-size: 22rpx;
+  font-size: 24rpx;
+}
+
+.character-fav-filter__star {
+  font-size: 26rpx;
+  color: var(--ink-3);
 }
 
 .character-fav-filter--on {
-  border-color: var(--accent-gold);
-  background: var(--reward-soft);
-  color: var(--reward);
+  color: var(--accent-gold);
+  font-weight: 600;
 }
 
-.character-fav-filter__count {
-  font-variant-numeric: tabular-nums;
+.character-fav-filter--on .character-fav-filter__star {
+  color: var(--accent-gold);
 }
 
 .character-result-count {
@@ -552,314 +512,232 @@ onUnload(() => unsubscribe && unsubscribe());
   white-space: nowrap;
 }
 
-.character-sort-trigger {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 6rpx;
-  min-height: 44px;
-  padding: 0 18rpx;
-  box-sizing: border-box;
-  border-radius: 22px;
-  background: var(--soft);
-  color: var(--brand-deep);
-  font-size: 22rpx;
-  white-space: nowrap;
+/* 页面底色极浅蓝灰 + 16px 统一左右边距（深色模式回落主题底色） */
+.character-page {
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  background: #f7f8fa;
 }
 
+.character-page.theme-dark {
+  background: var(--bg);
+}
+
+/* 一行四个（2026-11-24 竞品对齐）：窄卡密排，间距 10rpx */
 .character-page.character-page .entry-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
 }
 
-.character-page.character-page .entry-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  min-width: 0;
+/* 沉浸式角色卡：立绘铺满整卡 + 左上元素图标 + 立绘底部稀有度宝石 + 底部名字条 */
+.character-page.character-page .entry-card.character-card {
+  position: relative;
+  display: block;
+  height: 210rpx;
   padding: 0;
   overflow: hidden;
-  border: 1rpx solid var(--line);
-  border-radius: 18rpx;
-  box-shadow: 0 6rpx 18rpx rgba(31, 61, 158, 0.07);
+  border: none;
+  border-radius: 12rpx;
+  box-shadow: 0 8rpx 20rpx rgba(0, 0, 0, 0.08);
 }
 
-.character-page.character-page .entry-card__img,
-.character-page.character-page .entry-card__badge {
+/* 立绘铺满整卡（aspectFill 裁切填满，圆角由卡片 overflow 裁剪） */
+.character-card__art {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 232rpx;
-  padding: 10rpx;
-  box-sizing: border-box;
-  border-radius: 0;
-  background: var(--soft);
+  height: 100%;
 }
 
-.character-page.character-page .entry-card__body {
-  padding: 14rpx 12rpx 16rpx;
+.character-card__glyph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 64rpx;
+  font-weight: 700;
+  text-shadow: 0 4rpx 16rpx rgba(10, 14, 38, 0.35);
 }
 
-.character-card__fav {
+/* 左上角元素图标竖排（元素图标自带彩色圆底） */
+.character-card__corner {
   position: absolute;
   top: 8rpx;
-  right: 8rpx;
+  left: 8rpx;
   z-index: 2;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(16, 24, 39, 0.46);
-  color: #ffffff;
-  font-size: 32rpx;
-}
-
-.character-card__fav--on {
-  color: var(--accent-gold);
-}
-
-.character-page.character-page .entry-card__title {
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 6rpx;
-  height: 58rpx;
-  overflow: hidden;
-  font-size: 26rpx;
-  line-height: 1.35;
-}
-
-.character-page.character-page .entry-card__title > text:first-child {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.character-card__meta {
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 6rpx;
-  margin-top: 8rpx;
-}
-
-.character-page .mini-tag,
-.character-card__element {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30rpx;
-  padding: 2rpx 10rpx;
-  box-sizing: border-box;
-  border-radius: 999rpx;
-  font-size: 18rpx;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.character-card__element {
-  font-weight: 600;
-}
-
-.character-sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: flex-end;
-  background: rgba(16, 22, 38, 0.42);
-}
-
-.character-sheet-backdrop {
-  position: absolute;
-  inset: 0;
-}
-
-.character-sheet {
-  position: relative;
-  display: flex;
   flex-direction: column;
-  width: 100%;
-  height: 82vh;
-  max-height: 90vh;
-  padding: 20rpx 24rpx 0;
-  box-sizing: border-box;
-  border-radius: 24rpx 24rpx 0 0;
-  background: var(--card-bg);
+  gap: 4rpx;
 }
 
-.character-sheet__head,
-.character-sheet__foot {
+.character-card__element-icon {
+  width: 34rpx;
+  height: 34rpx;
+  filter: drop-shadow(0 2rpx 4rpx rgba(10, 14, 38, 0.35));
+}
+
+/* 稀有度宝石：压在立绘底部、名字条上方，接近卡宽的 3/4（与竞品一致） */
+.character-card__gems-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 44rpx;
+  z-index: 1;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.character-sheet__head {
-  flex: none;
-  padding-bottom: 18rpx;
-}
-
-.character-sheet__title,
-.character-sheet__hint {
-  display: block;
-}
-
-.character-sheet__title {
-  color: var(--ink);
-  font-size: 30rpx;
-  font-weight: 600;
-}
-
-.character-sheet__hint {
-  margin-top: 4rpx;
-  color: var(--ink-2);
-  font-size: 22rpx;
-}
-
-.character-sheet__close {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  color: var(--ink-3);
-  font-size: 40rpx;
+  pointer-events: none;
 }
 
-.character-sheet__body {
-  flex: 1;
-  min-height: 0;
+.character-card__gems {
+  width: 92rpx;
+  filter: drop-shadow(0 2rpx 4rpx rgba(10, 14, 38, 0.5));
 }
 
-.character-sheet__group {
-  padding: 8rpx 0 18rpx;
-}
-
-.character-sheet__group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.character-sheet__group-label {
-  color: var(--ink);
-  font-size: 25rpx;
-  font-weight: 600;
-}
-
-.character-sheet__group-value {
-  color: var(--ink-2);
-  font-size: 22rpx;
-}
-
-.character-sheet__options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10rpx;
-  padding: 12rpx 0 0;
-}
-
-.character-sheet__option {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-  min-width: 120rpx;
-  min-height: 44px;
-  padding: 0 24rpx;
-  box-sizing: border-box;
-  border: 1rpx solid var(--line);
-  border-radius: 22px;
-  background: var(--soft);
-  color: var(--ink-2);
-  font-size: 24rpx;
-}
-
-.character-sheet__option--on {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.character-sheet__option--element {
-  justify-content: flex-start;
-}
-
-.character-sheet__element-dot {
+/* 收藏星：无底色白星 + 黑投影，选中变实心金 */
+.character-card__fav {
+  position: absolute;
+  top: 6rpx;
+  right: 6rpx;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 40rpx;
   height: 40rpx;
-  border-radius: 50%;
   color: #ffffff;
-  font-size: 20rpx;
-  font-weight: 600;
+  font-size: 30rpx;
+  text-shadow: 0 4rpx 8rpx rgba(0, 0, 0, 0.5);
 }
 
-.character-sheet__foot {
-  flex: none;
-  gap: 16rpx;
-  padding: 16rpx 0 calc(16rpx + env(safe-area-inset-bottom));
+.character-card__fav--on {
+  color: var(--accent-gold);
+  text-shadow: none;
 }
 
-.character-sheet__reset,
-.character-sheet__apply {
+/* 底部名字条：深色半透明横条压在立绘上，白字居中 */
+.character-card__namebar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  border-radius: 22px;
-  font-size: 26rpx;
-}
-
-.character-sheet__reset {
-  flex: 0 0 30%;
-  background: var(--soft);
-  color: var(--ink-2);
-}
-
-.character-sheet__apply {
-  flex: 1;
-  background: var(--brand);
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.character-sort-sheet {
-  position: relative;
-  width: 100%;
-  padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  gap: 6rpx;
+  min-height: 44rpx;
+  padding: 4rpx 8rpx;
   box-sizing: border-box;
-  border-radius: 24rpx 24rpx 0 0;
-  background: var(--card-bg);
+  background: rgba(15, 20, 30, 0.62);
 }
 
-.character-sort-options {
+.character-card__name-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+  color: #ffffff;
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* 定位标签：白色半透明底小字，窄卡上仅保留一个词，不与名字抢视觉 */
+.character-card__role {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  padding: 1rpx 6rpx;
+  box-sizing: border-box;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 16rpx;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 下拉筛选（2026-11-24）：触发器正下方浮出面板，点选即生效；透明遮罩负责点击外部关闭 */
+.character-filter-wrap {
+  position: relative;
+  z-index: 96; /* 抬升面板层级，压过 fixed 遮罩（遮罩负责点击外部关闭） */
   display: flex;
-  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
-.character-sort-option {
+.character-dropdown-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 88; /* 与面板同在 filter-bar（sticky z10）层叠上下文内，低于面板 z96 */
+}
+
+.character-dropdown {
+  position: absolute;
+  top: calc(100% + 8rpx);
+  left: 0;
+  right: 0;
+  z-index: 96;
+  padding: 8rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 16rpx;
+  background: var(--card-bg);
+  box-shadow: 0 12rpx 32rpx rgba(31, 42, 68, 0.16);
+}
+
+.character-dropdown__option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 52px;
+  gap: 8rpx;
+  min-height: 64rpx;
   padding: 0 16rpx;
-  border-bottom: 1rpx solid var(--line);
-  color: var(--ink);
-  font-size: 26rpx;
+  border-radius: 12rpx;
+  color: var(--ink-2);
+  font-size: 24rpx;
 }
 
-.character-sort-option:last-child {
-  border-bottom: none;
-}
-
-.character-sort-option--on {
-  color: var(--brand);
+.character-dropdown__option--on {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
   font-weight: 600;
+}
+
+.character-dropdown__option-label {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.character-dropdown__element-icon {
+  width: 34rpx;
+  height: 34rpx;
+  flex: none;
+}
+
+.character-dropdown__check {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+/* 结果行作为排序下拉的定位上下文 */
+.character-result-row {
+  position: relative;
+}
+
+.character-result-actions {
+  position: relative;
+}
+
+/* 排序下拉打开时才抬升，避免常驻 z-index 在页面滚动后遮挡筛选触发器 */
+.character-result-actions--open {
+  z-index: 96;
 }
 </style>

@@ -18,17 +18,61 @@
       </view>
       <view class="cl-filter-quick">
         <view class="cl-quick-track">
-          <view class="cl-chip-hit" hover-class="tap-hover" @tap="openSheet('element')">
-            <view class="cl-chip" :class="{ 'cl-chip--on': element.length > 0 }">元素：{{ selectedElement }} ▾</view>
+          <!-- 快捷筛选改下拉（2026-11-24）：元素/工种点选即生效；阶段移入更多筛选，快捷位换成工种 -->
+          <view class="cl-chip-hit" hover-class="tap-hover" @tap="toggleDropdown('element')">
+            <!-- 元素 chip（2026-11-24）：显示属性图标+属性名；多选展示前几个图标+「多选」 -->
+            <view class="cl-chip cl-chip--element" :class="{ 'cl-chip--on': element.length > 0, 'cl-chip--open': openDropdown === 'element' }">
+              <text class="cl-chip__prefix">元素：</text>
+              <template v-if="!element.length"><text>全部</text></template>
+              <template v-else-if="element.length === 1">
+                <image v-if="elementIcons[element[0]]" class="cl-chip__element-icon" :src="elementIcons[element[0]]" mode="aspectFit" />
+                <text>{{ selectedElement }}</text>
+              </template>
+              <template v-else>
+                <image v-for="key in selectedElementIconKeys" :key="key" class="cl-chip__element-icon" :src="elementIcons[key]" mode="aspectFit" />
+                <text>多选</text>
+              </template>
+              <text class="cl-chip__arrow">▾</text>
+            </view>
           </view>
-          <view class="cl-chip-hit" hover-class="tap-hover" @tap="openSheet('stage')">
-            <view class="cl-chip" :class="{ 'cl-chip--on': stage.length > 0 }">阶段：{{ selectedStage }} ▾</view>
+          <view class="cl-chip-hit" hover-class="tap-hover" @tap="toggleDropdown('job')">
+            <view class="cl-chip" :class="{ 'cl-chip--on': job.length > 0, 'cl-chip--open': openDropdown === 'job' }">工种：{{ selectedJobLabel }} ▾</view>
+          </view>
+          <!-- 形态快捷筛选（2026-11-24）：异色为最高频条件，直接常驻筛选行；与更多筛选共用 variants 状态 -->
+          <view class="cl-chip-hit cl-chip-hit--auto" hover-class="tap-hover" @tap="toggleAltQuick">
+            <view class="cl-chip cl-chip--alt" :class="{ 'cl-chip--on': hasAltQuick }">✨异色</view>
           </view>
         </view>
-        <view class="cl-more-btn" :class="{ 'cl-more-btn--on': job.length + race.length + size.length > 0 }" hover-class="tap-hover" @tap="openSheet('more')">
+        <view class="cl-more-btn" :class="{ 'cl-more-btn--on': job.length + race.length + size.length > 0 }" hover-class="tap-hover" @tap="openSheet()">
           <text>更多筛选</text>
           <text v-if="job.length + race.length + size.length" class="cl-more-btn__count">{{ job.length + race.length + size.length }}</text>
           <text class="cl-more-btn__arrow">›</text>
+        </view>
+      </view>
+      <!-- 元素/工种下拉面板（多选实时生效），透明遮罩点击外部关闭 -->
+      <view v-if="openDropdown" class="cl-dropdown-mask" @tap="closeDropdown" />
+      <view v-if="openDropdown" class="cl-dropdown">
+        <view class="cl-dropdown__head">
+          <text class="cl-dropdown__title">{{ openDropdown === 'element' ? '元素' : '家园工种' }} · 可多选</text>
+          <view class="cl-dropdown__actions">
+            <text class="cl-dropdown__clear" hover-class="tap-hover" @tap="clearQuickDropdown">清空</text>
+            <text class="cl-dropdown__done" hover-class="tap-hover" @tap="closeDropdown">完成</text>
+          </view>
+        </view>
+        <view class="cl-dropdown__options">
+          <template v-if="openDropdown === 'element'">
+            <view v-for="option in dropdownElementOptions" :key="option.key" class="cl-dropdown__option" :class="{ 'cl-dropdown__option--on': element.includes(option.key) }" hover-class="tap-hover" @tap="toggleElementQuick(option.key)">
+              <image v-if="elementIcons[option.key]" class="cl-dropdown__element-icon" :src="elementIcons[option.key]" mode="aspectFit" />
+              <text class="cl-dropdown__option-label">{{ option.name === '?' ? '无' : option.name }}</text>
+              <text v-if="element.includes(option.key)" class="cl-dropdown__check">✓</text>
+            </view>
+          </template>
+          <template v-else>
+            <view v-for="value in jobOptions" :key="value" class="cl-dropdown__option" :class="{ 'cl-dropdown__option--on': job.includes(value) }" hover-class="tap-hover" @tap="toggleJobQuick(value)">
+              <text class="cl-dropdown__option-label">{{ value }}</text>
+              <text v-if="job.includes(value)" class="cl-dropdown__check">✓</text>
+            </view>
+          </template>
         </view>
       </view>
       <view v-if="activeChips.length" class="cl-active-row">
@@ -42,7 +86,8 @@
 
     <!-- 统计行：总数 + 已收集/已收藏快捷筛选 + 排序（一行放不下时自动换行） -->
     <view class="cl-stat-row">
-      <text class="cl-result-row__count">{{ list.length === totalCount ? `共 ${totalCount} 只奇波` : `找到 ${list.length} 只奇波` }}<text v-if="list.length !== totalCount" class="cl-result-row__total">（全部 {{ totalCount }} 只）</text></text>
+      <!-- 筛选后不再追加「（全部 N 只）」：保证计数 + 已收集/已收藏 + 排序恒在一行（总数见收集进度行） -->
+      <text class="cl-result-row__count">{{ list.length === totalCount ? `共 ${totalCount} 只奇波` : `找到 ${list.length} 只奇波` }}</text>
       <view
         class="cl-stat-chip cl-stat-chip--collected"
         :class="{ 'cl-stat-chip--on': onlyCollected }"
@@ -90,18 +135,20 @@
     <view v-else class="entry-list">
       <view v-for="item in visibleList" :key="item.recordId" class="entry-card card"
         hover-class="entry-card--hover"
-        hover-stay-time="90" @tap="goDetail(item.detailId)">
+        hover-stay-time="90" @tap="goDetail(item.detailId)" @longpress="toggleCollectedItem(item)">
         <view class="entry-card__head">
           <text class="entry-card__number">{{ padNumber(item.displayNumber) }}</text>
           <view class="entry-card__states">
+            <!-- 收集控件：加号圈=标记收集，绿勾圈=已收集（点按双向切换），位于收藏星左侧 -->
             <view
-              class="entry-card__collect"
-              :class="{ 'entry-card__collect--on': collectedSet[item.detailId] }"
+              class="entry-card__collect-badge"
+              :class="{ 'entry-card__collect-badge--off': !collectedSet[item.detailId] }"
               :aria-label="collectedSet[item.detailId] ? '取消已收集' : '标记已收集'"
               hover-class="tap-hover"
               @tap.stop="toggleCollectedItem(item)"
             >
-              <view class="entry-card__collect-check" />
+              <view v-if="collectedSet[item.detailId]" class="entry-card__collect-check" />
+              <view v-else class="entry-card__collect-plus" />
             </view>
             <view
               class="entry-card__fav"
@@ -114,13 +161,14 @@
         </view>
         <view class="entry-card__media">
           <view class="entry-card__figure" :style="item.elementTint ? { background: item.elementTint } : ''">
+            <!-- 异色筛选开启时优先展示异色图（iconYs 槽位，双 id 查找），缺失或加载失败回退普通图 -->
             <image
-              v-if="srcOf(item, 'qiboWiki', 'icon', { preferMapped: false, widths: [160, 120, 100] })"
+              v-if="cardImageSrc(item)"
               class="entry-card__img"
-              :src="srcOf(item, 'qiboWiki', 'icon', { preferMapped: false, widths: [160, 120, 100] })"
+              :src="cardImageSrc(item)"
               mode="aspectFit"
               lazy-load
-              @error="onError(item, 'icon')"
+              @error="onCardImageError(item)"
             />
             <view v-else class="entry-card__glyph" :style="{ color: item.elementColor }">{{ (item.name || '?').slice(0, 1) }}</view>
           </view>
@@ -145,9 +193,7 @@
       </view>
     </view>
 
-    <view v-if="list.length > visibleCount" class="cl-more" hover-class="cl-more--hover" hover-stay-time="90" @tap="visibleCount += 60">
-      加载更多（已显示 {{ visibleCount }} / {{ list.length }} 条）
-    </view>
+    <view v-if="list.length > visibleCount" class="cl-more">上拉加载更多（已显示 {{ visibleCount }} / {{ list.length }} 条）</view>
     <view v-else-if="list.length > 60" class="cl-more cl-more--end">已加载全部 {{ list.length }} 条</view>
 
     <!-- 3.4 / L06：空态只在零结果出现，并提供一键重置筛选 -->
@@ -158,8 +204,8 @@
       <view v-if="activeChips.length" class="cl-empty__reset" hover-class="tap-hover" @tap="resetAllFilters">重置筛选</view>
       <view v-if="onlyFav" class="cl-empty__reset" hover-class="tap-hover" @tap="onlyFav = false">查看全部奇波</view>
     </view>
-    <!-- 3.3 / L05：来源说明集中在页面底部，不再无条件给每张卡贴「待核实」 -->
-    <view class="footnote"><text v-if="teamCount">已选 {{ teamCount }} 只出战 · </text>{{ sourceNote }}</view>
+    <!-- 底部仅保留编队状态提示；来源免责说明已按需求移除 -->
+    <view v-if="teamCount" class="footnote">已选 {{ teamCount }} 只出战</view>
 
     <!-- 3.1 L01：更多条件按「类型 / 用途 / 星级 / 元素」分组收进底部面板，带重置与查看结果数 -->
     <view v-if="sheetOpen" class="cl-sheet-mask">
@@ -167,7 +213,7 @@
       <view class="cl-sheet" @tap.stop>
         <view class="cl-sheet__head">
           <view class="cl-sheet__heading">
-            <text class="cl-sheet__title">{{ sheetMode === 'element' ? '选择元素' : sheetMode === 'stage' ? '选择阶段' : '更多筛选' }}</text>
+            <text class="cl-sheet__title">更多筛选</text>
             <text class="cl-sheet__hint">支持多选，查看结果后生效</text>
           </view>
           <text class="cl-sheet__close" aria-label="关闭筛选" hover-class="tap-hover" @tap="sheetOpen = false">×</text>
@@ -218,7 +264,8 @@ import { useTheme } from '@/utils/theme.js';
 
 const { isDark } = useTheme();
 import { computed, ref, watch } from 'vue';
-import { onLoad, onShow, onUnload } from '@dcloudio/uni-app';
+import { onLoad, onReachBottom, onShow, onUnload, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { createElementToolkit } from '@/data/element.js';
 import { bundledCatalog } from '@/data/catalog.js';
@@ -227,9 +274,9 @@ import { load } from '@/utils/team.js';
 import { listFavs, toggleFav } from '@/utils/favorites.js';
 import { listCollected, toggleCollected } from '@/utils/collected.js';
 import { useImageSources } from '@/utils/image-source.js';
-import { officialItems, LIST_SOURCE_NOTE } from '@/utils/catalog-view.js';
+import { officialItems } from '@/utils/catalog-view.js';
 import { qiboIndex } from '@/data/generated/qibo-index.js';
-import { cloudDetailAsset } from '@/data/site-images.js';
+import { cloudDetailAsset, wikiSlotImage } from '@/data/site-images.js';
 import { ELEMENT_ICONS } from '@/data/element-icons.js';
 
 const keyword = ref('');
@@ -240,9 +287,52 @@ const onlyFav = ref(false);
 const onlyCollected = ref(false);
 const element = ref([]);
 const stage = ref([]);
+// 形态筛选（2026-11-24）：BWIKI 一览采集的布尔字段，多选=同时具备（异色/闪光/星彩）
+const variants = ref([]);
 const job = ref([]);
 const race = ref([]);
 const size = ref([]);
+const VARIANT_FILTERS = [{ value: 'altColor', label: '异色' }, { value: 'shiny', label: '闪光' }, { value: 'starColor', label: '星彩' }];
+const VARIANT_LABELS = { altColor: '异色', shiny: '闪光', starColor: '星彩' };
+// 形态快捷筛选（2026-11-24）：异色常驻筛选行，点击直切 variants；面板勾选与快捷胶囊同源同步
+const hasAltQuick = computed(() => variants.value.includes('altColor'));
+function toggleAltQuick() {
+  variants.value = hasAltQuick.value
+    ? variants.value.filter((value) => value !== 'altColor')
+    : [...variants.value, 'altColor'];
+}
+
+// 快捷下拉筛选（2026-11-24）：元素/工种从弹窗改为触发器下方下拉，多选实时生效；
+// 阶段筛选移入更多筛选面板，快捷位换成家园工种
+const openDropdown = ref('');
+function toggleDropdown(key) {
+  openDropdown.value = openDropdown.value === key ? '' : key;
+}
+function closeDropdown() {
+  openDropdown.value = '';
+}
+const selectedJobLabel = computed(() => {
+  if (!job.value.length) return '全部';
+  return job.value.length === 1 ? job.value[0] : '多选';
+});
+// 多选时 chip 内展示前 3 个元素图标
+const selectedElementIconKeys = computed(() => element.value.slice(0, 3).filter((key) => elementIcons[key]));
+const jobOptions = computed(() => fieldOptions('家园工种').filter((value) => value !== '全部'));
+const dropdownElementOptions = computed(() => elementOptions.value.filter((option) => option.key !== 'all'));
+function toggleElementQuick(key) {
+  element.value = element.value.includes(key)
+    ? element.value.filter((value) => value !== key)
+    : [...element.value, key];
+}
+function toggleJobQuick(value) {
+  job.value = job.value.includes(value)
+    ? job.value.filter((entry) => entry !== value)
+    : [...job.value, value];
+}
+function clearQuickDropdown() {
+  if (openDropdown.value === 'element') element.value = [];
+  if (openDropdown.value === 'job') job.value = [];
+}
 const loading = ref(true);
 const loadError = ref('');
 const sortOpen = ref(false);
@@ -250,30 +340,62 @@ const sortKey = ref('number-asc');
 const sortOptions = [{ key: 'number-asc', label: '编号升序' }, { key: 'number-desc', label: '编号降序' }, { key: 'name-asc', label: '名称升序' }, { key: 'name-desc', label: '名称降序' }];
 const sortLabel = computed(() => sortOptions.find((option) => option.key === sortKey.value)?.label || '编号升序');
 const teamCount = ref(0);
-const { srcOf, onError: nextImageSource } = useImageSources();
-// 图片候选链降级：具名函数便于模板事件绑定静态检查识别
-function onError(item, role) {
-  nextImageSource(item, role);
+const { srcOf, onError: nextImageSource, exhausted } = useImageSources();
+
+// 卡片取图（2026-11-24）：异色筛选开启时优先展示异色图。iconYs 槽位在 wiki-runtime 里部分按列表 id
+// （qibo-编号）、部分按详情 id（qi-哈希）存放，这里双 id 查找；仍无槽位或加载失败则回退普通图。
+// 不能用 srcOf 返回值判断槽位有无：mp 端 cloud:// 档首帧异步解析返回空串，会被误判成「无异色图」
+// 而永久回退普通图（2026-11-24 修复：改为槽位存在性 + 候选链耗尽判断，与详情页 heroFormIcon 对齐）。
+function altImageOwner(item) {
+  if (!hasAltQuick.value) return null;
+  const usable = (owner) => {
+    if (!wikiSlotImage('qiboWiki', owner, 'iconYs')) return false;
+    return !exhausted(owner, 'qiboWiki', 'iconYs', { fallback: '', widths: [160, 120, 100] });
+  };
+  if (usable(item)) return item;
+  if (item.detailId && item.detailId !== item.id) {
+    const byDetail = { ...item, id: item.detailId };
+    if (usable(byDetail)) return byDetail;
+  }
+  return null;
+}
+function cardImageSrc(item) {
+  const owner = altImageOwner(item);
+  if (owner) return srcOf(owner, 'qiboWiki', 'iconYs', { fallback: '', widths: [160, 120, 100] });
+  return srcOf(item, 'qiboWiki', 'icon', { preferMapped: false, widths: [160, 120, 100] });
+}
+function onCardImageError(item) {
+  const owner = altImageOwner(item);
+  if (owner) {
+    nextImageSource(owner, 'iconYs');
+    return;
+  }
+  nextImageSource(item, 'icon');
 }
 
 const catalog = ref({ items: [], filters: {}, notice: '' });
 const elementToolkit = ref(createElementToolkit(getCatalog('element').data));
 
-// 3.3 / L05：来源与核实范围统一放页面说明，不逐条贴「待核实」
-const sourceNote = LIST_SOURCE_NOTE;
 
 const elementIcons = ELEMENT_ICONS;
 const brokenElementIcons = ref({});
 const elementOptions = computed(() => elementToolkit.value.elements.filter((option) =>
   catalog.value.items.some((item) => (item.elements && item.elements.length ? item.elements : [item.element]).includes(option.key))
 ));
-const selectedElement = computed(() => element.value.length ? element.value.map((key) => (elementOptions.value.find((option) => option.key === key)?.name === '?' ? '未知' : elementOptions.value.find((option) => option.key === key)?.name) || key).join('、') : '全部');
-const selectedStage = computed(() => stage.value.length ? stage.value.join('、') : '全部');
+// 快捷 chip 文案（2026-11-24）：未选=全部，单选=元素名，多选=「多选」（避免挤占 chip 宽度）
+const selectedElement = computed(() => {
+  const count = element.value.length;
+  if (!count) return '全部';
+  if (count === 1) {
+    const option = elementOptions.value.find((item) => item.key === element.value[0]);
+    return option && option.name !== '?' ? option.name : (option?.name || element.value[0]);
+  }
+  return '多选';
+});
 
-// 3.1 L01：常用筛选只保留一行横滑，其余条件收进底部分组面板；已选条件可逐项撤销
+// 3.1 L01：常用筛选只保留一行横滑（元素/工种改下拉），其余条件收进底部分组面板；已选条件可逐项撤销
 const sheetOpen = ref(false);
-const sheetMode = ref('more');
-const draft = ref({ element: [], stage: [], job: [], race: [], size: [] });
+const draft = ref({ element: [], stage: [], variants: [], job: [], race: [], size: [] });
 // 3.3 / L05：剔除演示条目后按正式列表实际取值收敛筛选选项，避免出现点了必定零结果的选项
 // 根据真实字段生成筛选项，拆分家园工种的组合值。
 function fieldOptions(label, order = []) {
@@ -303,15 +425,18 @@ const sheetGroups = computed(() => {
   const all = [
     { key: 'element', label: '元素', current: draft.value.element, options: [{ value: 'all', label: '全部' }, ...elementOptions.value.map((option) => ({ value: option.key, label: option.key === 'unknown' || option.key === 'none' ? option.label : option.name, color: option.color }))] },
     { key: 'stage', label: '阶段', current: draft.value.stage, options: fieldOptions('阶段', ['幼年期', '成长期', '成熟期', '完全体', '超限体']).map((value) => ({ value, label: value })) },
+    { key: 'variants', label: '形态（同时满足）', current: draft.value.variants, options: VARIANT_FILTERS },
     { key: 'job', label: '家园工种', current: draft.value.job, options: fieldOptions('家园工种').map((value) => ({ value, label: value })) },
     { key: 'race', label: '种族', current: draft.value.race, options: fieldOptions('种族').map((value) => ({ value, label: value })) },
     { key: 'size', label: '体型', current: draft.value.size, options: fieldOptions('体型', ['小', '中', '大', '超大']).map((value) => ({ value, label: value })) }
   ];
-  return all.filter((group) => group.options.length > 1 && (sheetMode.value === 'more' || group.key === sheetMode.value));
+  return all.filter((group) => group.options.length > 1);
 });
 const activeChips = computed(() => [
-  ...element.value.map((value) => ({ key: 'element', value, label: elementOptions.value.find((option) => option.key === value)?.name === '?' ? '未知' : (elementOptions.value.find((option) => option.key === value)?.name || value) })),
+  ...element.value.map((value) => ({ key: 'element', value, label: elementOptions.value.find((option) => option.key === value)?.name === '?' ? '无' : (elementOptions.value.find((option) => option.key === value)?.name || value) })),
   ...stage.value.map((value) => ({ key: 'stage', value, label: value })),
+  // 异色不进已选条件行：筛选行常驻的「✨异色」胶囊即开关，避免同一条件两处展示
+  ...variants.value.filter((value) => value !== 'altColor').map((value) => ({ key: 'variants', value, label: VARIANT_LABELS[value] || value })),
   ...job.value.map((value) => ({ key: 'job', value, label: value })),
   ...race.value.map((value) => ({ key: 'race', value, label: value })),
   ...size.value.map((value) => ({ key: 'size', value, label: value }))
@@ -326,35 +451,37 @@ function setSheetOption(key, value) {
 function isSelected(group, value) {
   return value === 'all' || value === '全部' ? group.current.length === 0 : group.current.includes(value);
 }
-// 打开筛选面板时复制当前条件，关闭面板不会应用草稿。
-function openSheet(mode) {
-  draft.value = { element: [...element.value], stage: [...stage.value], job: [...job.value], race: [...race.value], size: [...size.value] };
-  sheetMode.value = mode;
+// 打开更多筛选面板时复制当前条件，关闭面板不会应用草稿；同时收起快捷下拉。
+function openSheet() {
+  closeDropdown();
+  draft.value = { element: [...element.value], stage: [...stage.value], variants: [...variants.value], job: [...job.value], race: [...race.value], size: [...size.value] };
   sheetOpen.value = true;
 }
 // 确认面板中的筛选条件。
 function applySheet() {
   element.value = [...draft.value.element];
   stage.value = [...draft.value.stage];
+  variants.value = [...draft.value.variants];
   job.value = [...draft.value.job];
   race.value = [...draft.value.race];
   size.value = [...draft.value.size];
   sheetOpen.value = false;
 }
-// 只重置当前面板展示的条件。
+// 重置面板内全部条件。
 function resetDraftFilters() {
-  const keys = sheetMode.value === 'more' ? ['element', 'stage', 'job', 'race', 'size'] : [sheetMode.value];
+  const keys = ['element', 'stage', 'variants', 'job', 'race', 'size'];
   const next = { ...draft.value };
   keys.forEach((key) => { next[key] = []; });
   draft.value = next;
 }
 function clearChip(chip) {
-  const refs = { element, stage, job, race, size };
+  const refs = { element, stage, variants, job, race, size };
   refs[chip.key].value = refs[chip.key].value.filter((value) => value !== chip.value);
 }
 function resetAllFilters() {
   element.value = [];
   stage.value = [];
+  variants.value = [];
   job.value = [];
   race.value = [];
   size.value = [];
@@ -378,6 +505,7 @@ const list = computed(() => {
     keyword: appliedKeyword.value,
     element: element.value,
     stage: stage.value,
+    variants: variants.value,
     job: job.value,
     race: race.value,
     size: size.value
@@ -449,8 +577,13 @@ function reload() {
   }
 }
 
-watch([appliedKeyword, element, stage, job, race, size, onlyFav, onlyCollected, sortKey], () => {
+watch([appliedKeyword, element, stage, variants, job, race, size, onlyFav, onlyCollected, sortKey], () => {
   visibleCount.value = 60;
+});
+
+// 触底自动加载更多（替代手动点击按钮）
+onReachBottom(() => {
+  if (visibleCount.value < list.value.length) visibleCount.value += 60;
 });
 
 function onKeywordChange(event) {
@@ -493,6 +626,8 @@ onLoad((options) => {
   }
   reload();
 });
+onShareAppMessage(shareCard('奇波图鉴 · 奇波小助手', '/pages/qibo/list'));
+onShareTimeline(() => ({ title: '奇波图鉴 · 奇波小助手' }));
 onShow(() => {
   teamCount.value = load().qibos.length;
   // 3.4 / L06：从详情返回时同步收藏与已收集状态；查询条件由页面栈保留，不在此重置
@@ -522,7 +657,9 @@ function toggleFavItem(item) {
 }
 refreshFavs();
 
-// 已收集=游戏内已获得（本地，独立于收藏；规范 03 绿=已收集）。角标点击即标记/取消。
+// 已收集=游戏内已获得（本地，独立于收藏；规范 03 绿=已收集）。
+// 列表交互：卡片头部「加号圈/绿勾圈」双向切换收集（位于收藏星左侧）；长按卡片同样切换；详情页 pill 两向切换。
+// 图片不做未收集变暗处理：多数用户以浏览图鉴为主，收集是可选叠加功能。
 const collectedSet = ref({});
 const collectedCount = computed(() => (catalog.value.items || []).filter((item) => collectedSet.value[item.detailId]).length);
 const collectedPct = computed(() => {
@@ -599,6 +736,9 @@ refreshCollected();
   overflow: hidden;
 }
 .cl-chip--on { background: var(--brand); color: #fff; font-weight: 600; }
+/* 形态快捷胶囊：内容宽不参与伸缩，空间留给元素/阶段的完整文案 */
+.cl-chip-hit--auto { flex: 0 0 auto; }
+.cl-chip--alt { flex: none; }
 .cl-element-badge { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 24rpx; }
 .cl-element-icon { width: 20px; height: 20px; flex: none; }
 .cl-element-fallback { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; flex: none; }
@@ -631,8 +771,8 @@ refreshCollected();
   font-size: 22rpx;
 }
 .cl-active-chip__x { font-size: 28rpx; }
-.cl-result-row__count { color: var(--ink); font-size: 24rpx; font-weight: 600; margin-right: auto; }
-.cl-result-row__total { color: var(--ink-2); font-size: 22rpx; font-weight: 400; }
+/* 统计行一行化：筛选后超出省略，计数 + 已收集/已收藏 + 排序恒在一行 */
+.cl-result-row__count { color: var(--ink); font-size: 24rpx; font-weight: 600; margin-right: auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cl-sheet-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; background: rgba(16, 22, 38, 0.42); display: flex; align-items: flex-end; }
 .cl-sheet {
   display: flex;
@@ -675,7 +815,51 @@ refreshCollected();
 
 /* 3.3 / L05：字段缺失提示降级，不与名称抢视觉等级 */
 .mini-tag--muted { color: var(--ink-3); background: var(--soft); font-weight: 400; }
-.qibo-page .filter-bar { padding: 4rpx 0 8rpx; margin-bottom: 8rpx; background: var(--bg); border: 0; box-shadow: none; }
+.qibo-page .filter-bar { position: relative; z-index: 89; padding: 4rpx 0 8rpx; margin-bottom: 8rpx; background: var(--bg); border: 0; box-shadow: none; }
+/* 快捷下拉（2026-11-24）：元素/工种从弹窗改为触发器下方下拉，多选实时生效 */
+.qibo-page .cl-dropdown-mask { position: fixed; inset: 0; z-index: 88; }
+.qibo-page .cl-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 89;
+  padding: 16rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 20rpx;
+  background: var(--card-bg);
+  box-shadow: 0 12rpx 32rpx rgba(31, 42, 68, 0.16);
+}
+.qibo-page .cl-dropdown__head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8rpx; }
+.qibo-page .cl-dropdown__title { color: var(--ink); font-size: 24rpx; font-weight: 600; }
+.qibo-page .cl-dropdown__actions { display: flex; align-items: center; gap: 24rpx; }
+.qibo-page .cl-dropdown__clear { color: var(--ink-3); font-size: 23rpx; }
+.qibo-page .cl-dropdown__done { color: var(--brand-deep); font-size: 23rpx; font-weight: 600; }
+.qibo-page .cl-dropdown__options { display: flex; flex-wrap: wrap; gap: 8rpx; }
+.qibo-page .cl-dropdown__option {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-height: 68rpx;
+  padding: 0 20rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 16rpx;
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 23rpx;
+}
+.qibo-page .cl-dropdown__option--on { border-color: var(--brand); background: var(--brand); color: #fff; font-weight: 600; }
+.qibo-page .cl-dropdown__element-icon { width: 40rpx; height: 40rpx; flex: none; }
+.qibo-page .cl-dropdown__option-label { white-space: nowrap; }
+.qibo-page .cl-dropdown__check { font-weight: 700; }
+.qibo-page .cl-chip--open { border-color: var(--brand); color: var(--brand-deep); }
+/* 元素 chip：图标 + 属性名（多选时堆叠前几个图标 + 「多选」） */
+.qibo-page .cl-chip--element { gap: 6rpx; }
+.qibo-page .cl-chip__element-icon { width: 30rpx; height: 30rpx; flex: none; }
+.qibo-page .cl-chip__prefix,
+.qibo-page .cl-chip__arrow { flex: none; }
 .qibo-page .cl-search, .qibo-page .cl-search__field { height: 40px; }
 .qibo-page .cl-search { border-color: var(--line); box-shadow: 0 4rpx 14rpx rgba(31, 42, 68, .05); }
 .qibo-page .cl-filter-quick { gap: 10rpx; margin-top: 8px; }
@@ -707,11 +891,14 @@ refreshCollected();
 /* 状态快捷筛选 chips（点击即只看已收集/已收藏，再点取消；规范 03 绿=已收集、金=已收藏） */
 .qibo-page .cl-stat-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8rpx;
   padding: 0 8rpx 10rpx;
 }
+
+.qibo-page .cl-stat-chip,
+.qibo-page .cl-sort-trigger { flex: none; }
 
 .qibo-page .cl-stat-chip {
   display: inline-flex;
@@ -754,9 +941,12 @@ refreshCollected();
   font-variant-numeric: tabular-nums;
 }
 
-/* chip 内小图标：迷你勾圈 / 迷你星形（与卡片角标同语言） */
+/* chip 内小图标：迷你勾圈 / 迷你星形（与卡片角标同语言，比例随圈径等比缩小） */
 .qibo-page .cl-stat-icon--check {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 26rpx;
   height: 26rpx;
@@ -765,12 +955,11 @@ refreshCollected();
 }
 
 .qibo-page .cl-stat-check {
-  width: 10px;
-  height: 5px;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
-  transform: rotate(-45deg);
-  margin: 3px auto 0;
+  width: 12rpx;
+  height: 7rpx;
+  border-left: 3rpx solid #fff;
+  border-bottom: 3rpx solid #fff;
+  transform: rotate(-45deg) translateY(-2rpx);
 }
 
 .qibo-page .cl-stat-chip--on .cl-stat-icon--check {
@@ -797,7 +986,7 @@ refreshCollected();
 .qibo-page.qibo-page .entry-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
+  gap: 16rpx;
 }
 
 .qibo-page.qibo-page .entry-card {
@@ -805,24 +994,25 @@ refreshCollected();
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
-  padding: 8rpx 10rpx 12rpx;
+  padding: 16rpx;
   position: relative;
 }
 
-/* 头部行：编号居左，收集/收藏双状态图标居右（flex 撑开，不与名称重叠） */
+/* 头部行：编号居左，收集/收藏双状态图标居右（flex 撑开，不与名称重叠）。
+   间距取 4rpx 阶梯（8/12/16/24），控件盒 gap 0——可见间距由热区内缩(5px×2)提供，视觉 10px。 */
 .qibo-page .entry-card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4rpx;
-  min-height: 32px;
+  gap: 8rpx;
+  min-height: 28px;
 }
 
 .qibo-page .entry-card__number {
   min-width: 0;
   flex: 1;
-  color: var(--ink-3);
-  font-size: 17rpx;
+  color: var(--ink-2);
+  font-size: 20rpx;
   font-weight: 600;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -834,75 +1024,91 @@ refreshCollected();
 .qibo-page .entry-card__states {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   flex: none;
 }
 
-/* 收集圈：未收集=虚线空心环，已收集=绿底白勾（CSS 对勾），深色下清晰 */
-.qibo-page .entry-card__collect {
+/* 收集控件：未收集=淡绿底圈+加号，已收集=绿底圈+白勾（圆形与星形区分，位于收藏星左侧）。
+   28px 热区与星一致，可见圈 18px 由 ::after 绘制（inset 5px）。 */
+.qibo-page .entry-card__collect-badge {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: var(--ink-3);
+  width: 28px;
+  height: 28px;
+  flex: none;
 }
 
-.qibo-page .entry-card__collect::after {
+.qibo-page .entry-card__collect-badge::after {
   content: "";
   position: absolute;
-  top: 6px;
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
-  border: 2rpx dashed currentColor;
+  inset: 5px;
+  box-sizing: border-box;
   border-radius: 50%;
-  opacity: .6;
-}
-
-.qibo-page .entry-card__collect--on {
-  color: #fff;
-}
-
-.qibo-page .entry-card__collect--on::after {
   background: var(--accent-mint);
-  border-color: transparent;
-  border-style: solid;
-  opacity: 1;
+}
+
+.qibo-page .entry-card__collect-badge--off::after {
+  background: var(--ok-soft);
+  border: 1.5px solid var(--accent-mint);
 }
 
 .qibo-page .entry-card__collect-check {
-  display: none;
-  /* 相对定位抬高一层：绿底由 ::after 定位元素绘制，不抬升会被盖住只剩绿圆 */
   position: relative;
   z-index: 1;
-  width: 12px;
-  height: 7px;
+  /* 10×6px 勾：外角距 18px 圆心 8.0px（<半径 9），避免勾尖贴到圆边 */
+  width: 10px;
+  height: 6px;
   border-left: 2px solid #fff;
   border-bottom: 2px solid #fff;
-  transform: rotate(-45deg);
+  transform: rotate(-45deg) translateY(-1px);
 }
 
-.qibo-page .entry-card__collect--on .entry-card__collect-check {
-  display: block;
+.qibo-page .entry-card__collect-plus {
+  position: relative;
+  z-index: 1;
+  /* 10×10px 加号、2px 线宽：与勾的 2px 笔画同语言；整数像素避免 DPR 取整不匀 */
+  width: 10px;
+  height: 10px;
 }
 
-/* 收藏星：未收藏=灰星，已收藏=金星（clip-path 矢量，跨端一致） */
+.qibo-page .entry-card__collect-plus::before,
+.qibo-page .entry-card__collect-plus::after {
+  content: "";
+  position: absolute;
+  background: var(--accent-mint);
+  border-radius: 1px;
+}
+
+.qibo-page .entry-card__collect-plus::before {
+  left: 4px;
+  top: 0;
+  width: 2px;
+  height: 10px;
+}
+
+.qibo-page .entry-card__collect-plus::after {
+  top: 4px;
+  left: 0;
+  width: 10px;
+  height: 2px;
+}
+
+/* 收藏星：未收藏=灰星，已收藏=金星（clip-path 矢量，跨端一致），28px 热区可见 18px */
 .qibo-page .entry-card__fav {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .qibo-page .entry-card__fav::after {
   content: "";
   position: absolute;
-  inset: 6px;
+  inset: 5px;
   background: var(--ink-3);
   opacity: .6;
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
@@ -917,8 +1123,8 @@ refreshCollected();
 .qibo-page .entry-card__media {
   position: relative;
   width: 100%;
-  height: 150rpx;
-  margin-top: 4rpx;
+  height: 168rpx;
+  margin-top: 8rpx;
 }
 
 .qibo-page .entry-card__figure {
@@ -959,7 +1165,7 @@ refreshCollected();
 
 /* 名称：居中，单行省略（优先保证同排卡片等高；两行换行会使图片基线错位） */
 .qibo-page.qibo-page .entry-card__name {
-  margin-top: 8rpx;
+  margin-top: 12rpx;
   padding: 0 2rpx;
   text-align: center;
   color: var(--ink);
@@ -976,7 +1182,7 @@ refreshCollected();
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  margin-top: 8rpx;
+  margin-top: 12rpx;
   min-width: 0;
 }
 
@@ -993,10 +1199,10 @@ refreshCollected();
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
-  min-height: 22px;
+  height: 26px;
+  min-height: 26px;
   box-sizing: border-box;
-  font-size: 18rpx;
+  font-size: 22rpx;
   line-height: 1;
   white-space: nowrap;
 }
@@ -1008,15 +1214,16 @@ refreshCollected();
 }
 
 .qibo-page.qibo-page .entry-card .chip-row .cl-element-badge {
-  gap: 2px;
-  padding: 0 6rpx;
+  gap: 3px;
+  padding: 0 8rpx;
   color: var(--brand-deep);
 }
 
+/* 属性图标放大（2026-11-24）：卡片 14px → 18px，与徽章等比 */
 .qibo-page.qibo-page .entry-card .chip-row .cl-element-icon,
 .qibo-page.qibo-page .entry-card .chip-row .cl-element-fallback {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
 }
 
 /* 收集进度条（本地已收集） */

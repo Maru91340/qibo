@@ -70,6 +70,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { subscribeTopics } from '@/data/content.js';
 
 const STORAGE_KEY = 'qbxzs:subscribe';
@@ -142,7 +143,7 @@ function setAll(value) {
   }
 }
 
-onShareAppMessage(() => ({ title: '订阅提醒 · 奇波小助手', path: '/pages/subscribe/subscribe' }));
+onShareAppMessage(shareCard('订阅提醒 · 奇波小助手', '/pages/subscribe/subscribe'));
 </script>
 
 <style>

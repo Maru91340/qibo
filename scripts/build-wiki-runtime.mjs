@@ -12,7 +12,7 @@ const MAP_FILE = join(projectRoot, 'src', 'data', 'site', 'image-map.json');
 const QIBO_INDEX_FILE = join(projectRoot, 'src', 'data', 'generated', 'qibo-index.js');
 const OUT_FILE = join(projectRoot, 'src', 'data', 'generated', 'wiki-runtime.json');
 // image-map.json 的 asset 字段前缀，剥掉后即「分类/文件名」相对路径（运行时拼 /static/wiki/）
-const ASSET_PREFIX = 'src/assets/wiki/';
+const ASSET_PREFIX = 'src/static/wiki/';
 
 const map = JSON.parse(readFileSync(MAP_FILE, 'utf8'));
 // 奇波列表按 CBT3 编号重建条目（id: qibo-<wikiId>），但少数 BWIKI 条目没有 wikiId。

@@ -14,7 +14,6 @@
     <slot />
 
     <view class="tool-note card">
-      <text class="tool-note__badge">公测后开放</text>
       <view class="tool-note__text">{{ note }}</view>
     </view>
 

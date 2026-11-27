@@ -49,6 +49,16 @@ export function useImageSources() {
     stages.value[key] = (stages.value[key] || 0) + 1;
   }
 
+  // 候选链是否已耗尽（本就无候选，或逐档失败到末档）。供 hideEmptyIcon 场景把整块图片位
+  // 一并隐藏；cloud:// 异步解析中 stage 未前进，不算耗尽，避免首帧闪缩。
+  function exhausted(item, type, role, options = {}) {
+    if (!item) return true;
+    const fallback = Object.prototype.hasOwnProperty.call(options, 'fallback') ? options.fallback : (item.icon || '');
+    const list = imageSources(type, item, role, fallback, options);
+    const stage = stages.value[keyOf(item.id, role)] || 0;
+    return stage >= list.length;
+  }
+
   // 切换详情页 id 或资料更新时清空失败状态，允许重新尝试（支持重试）
   function reset() {
     stages.value = {};
@@ -61,5 +71,5 @@ export function useImageSources() {
     stages.value = Object.assign({}, stages.value, { [key]: 0 });
   }
 
-  return { srcOf, onError, reset, retry };
+  return { srcOf, onError, exhausted, reset, retry };
 }

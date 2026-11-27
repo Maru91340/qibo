@@ -70,7 +70,29 @@ while (pending.length) {
   }
 }
 
-const files = walk(output);
+// —— locale 瘦身：依赖追踪按顶层目录粒度，mixins 里一处 ../locale/zh_CN 引用会把
+// locale 目录全部语言包（ar/en/it/ja/ko/ru/zh_TW ≈31KB）整目录拷贝。扫描非 locale
+// 文件里的实际 import（当前仅 zh_CN），未被引用的语言包直接删除，省主包体积。
+let files = walk(output);
+const localeDir = join(output, 'locale');
+if (existsSync(localeDir)) {
+  const usedLocales = new Set(
+    files
+      .filter((file) => !file.startsWith(localeDir))
+      .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/locale\/([A-Za-z_-]+?)(?:\.js)?["']/g)].map((match) => match[1]))
+  );
+  let prunedCount = 0; let prunedBytes = 0;
+  for (const file of files.filter((f) => f.startsWith(localeDir))) {
+    const name = file.slice(localeDir.length + 1).replace(/\.js$/, '');
+    if (!usedLocales.has(name)) {
+      prunedCount += 1; prunedBytes += statSync(file).size;
+      rmSync(file);
+    }
+  }
+  if (prunedCount) console.log(`locale 瘦身：删除 ${prunedCount} 个未引用语言包（${(prunedBytes / 1024).toFixed(1)} KB），保留 ${[...usedLocales].join(', ') || '无'}`);
+  files = walk(output);
+}
+
 const bytes = files.reduce((sum, file) => sum + statSync(file).size, 0);
 console.log(`TDesign 组件：${[...seen].sort().join(', ')}`);
 console.log(`已拷贝 ${files.length} 个文件 / ${(bytes / 1024).toFixed(0)} KB -> ${relative(projectRoot, output)}`);

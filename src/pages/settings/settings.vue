@@ -38,7 +38,7 @@
       </view>
       <view class="kv__row">
         <text class="kv__key">资料来源</text>
-        <text class="kv__value">BWIKI（公测后以官方为准）</text>
+        <text class="kv__value">公开资料整理</text>
       </view>
       <view class="kv__row">
         <text class="kv__key">数据说明</text>

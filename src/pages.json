@@ -12,7 +12,7 @@
     {
       "path": "pages/qibo/list",
       "style": {
-        "navigationBarTitleText": "奇波图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -21,7 +21,7 @@
     {
       "path": "pages/character/list",
       "style": {
-        "navigationBarTitleText": "角色图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -30,7 +30,7 @@
     {
       "path": "pages/character/detail",
       "style": {
-        "navigationBarTitleText": "角色详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -39,7 +39,7 @@
     {
       "path": "pages/element/element",
       "style": {
-        "navigationBarTitleText": "元素克制",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -48,7 +48,7 @@
     {
       "path": "pages/team/team",
       "style": {
-        "navigationBarTitleText": "队伍编成",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -57,7 +57,7 @@
     {
       "path": "pages/search/search",
       "style": {
-        "navigationBarTitleText": "搜索",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -66,7 +66,7 @@
     {
       "path": "pages/compare/compare",
       "style": {
-        "navigationBarTitleText": "角色对比",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -75,7 +75,7 @@
     {
       "path": "pages/cultivation/cultivation",
       "style": {
-        "navigationBarTitleText": "养成计算",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -84,7 +84,7 @@
     {
       "path": "pages/affix/affix",
       "style": {
-        "navigationBarTitleText": "战斗词条",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -93,7 +93,7 @@
     {
       "path": "pages/pity/pity",
       "style": {
-        "navigationBarTitleText": "保底计算",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -102,7 +102,7 @@
     {
       "path": "pages/spirit/list",
       "style": {
-        "navigationBarTitleText": "灵子图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -111,7 +111,7 @@
     {
       "path": "pages/spirit/detail",
       "style": {
-        "navigationBarTitleText": "灵子详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -120,7 +120,7 @@
     {
       "path": "pages/item/list",
       "style": {
-        "navigationBarTitleText": "物品图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -129,7 +129,7 @@
     {
       "path": "pages/item/detail",
       "style": {
-        "navigationBarTitleText": "物品详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -138,7 +138,7 @@
     {
       "path": "pages/simulator/simulator",
       "style": {
-        "navigationBarTitleText": "星结模拟",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -147,7 +147,7 @@
     {
       "path": "pages/equipment/list",
       "style": {
-        "navigationBarTitleText": "装备图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -156,7 +156,7 @@
     {
       "path": "pages/equipment/detail",
       "style": {
-        "navigationBarTitleText": "装备详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -165,7 +165,7 @@
     {
       "path": "pages/material/list",
       "style": {
-        "navigationBarTitleText": "材料图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -174,7 +174,7 @@
     {
       "path": "pages/material/detail",
       "style": {
-        "navigationBarTitleText": "材料详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -183,7 +183,7 @@
     {
       "path": "pages/food/list",
       "style": {
-        "navigationBarTitleText": "美食图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -192,7 +192,7 @@
     {
       "path": "pages/food/detail",
       "style": {
-        "navigationBarTitleText": "美食详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -201,7 +201,7 @@
     {
       "path": "pages/fishing/list",
       "style": {
-        "navigationBarTitleText": "钓鱼图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -210,7 +210,7 @@
     {
       "path": "pages/fishing/detail",
       "style": {
-        "navigationBarTitleText": "钓鱼详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -219,7 +219,7 @@
     {
       "path": "pages/enemy/list",
       "style": {
-        "navigationBarTitleText": "敌人图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -228,7 +228,7 @@
     {
       "path": "pages/enemy/detail",
       "style": {
-        "navigationBarTitleText": "敌人详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -237,7 +237,7 @@
     {
       "path": "pages/evolution/evolution",
       "style": {
-        "navigationBarTitleText": "进化图谱",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -246,7 +246,7 @@
     {
       "path": "pages/beast/beast",
       "style": {
-        "navigationBarTitleText": "凶兽生态",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -255,7 +255,7 @@
     {
       "path": "pages/dungeon/list",
       "style": {
-        "navigationBarTitleText": "副本图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -264,7 +264,7 @@
     {
       "path": "pages/dungeon/detail",
       "style": {
-        "navigationBarTitleText": "副本详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -273,7 +273,7 @@
     {
       "path": "pages/building/list",
       "style": {
-        "navigationBarTitleText": "家园建筑",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -282,7 +282,7 @@
     {
       "path": "pages/building/detail",
       "style": {
-        "navigationBarTitleText": "建筑详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -291,7 +291,7 @@
     {
       "path": "pages/station/station",
       "style": {
-        "navigationBarTitleText": "家园派驻",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -300,7 +300,7 @@
     {
       "path": "pages/achievement/achievement",
       "style": {
-        "navigationBarTitleText": "成就图鉴",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -309,7 +309,7 @@
     {
       "path": "pages/region/list",
       "style": {
-        "navigationBarTitleText": "地区阵营",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -318,7 +318,7 @@
     {
       "path": "pages/region/detail",
       "style": {
-        "navigationBarTitleText": "地区详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -327,7 +327,7 @@
     {
       "path": "pages/tutorial/list",
       "style": {
-        "navigationBarTitleText": "教程合集",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -336,7 +336,7 @@
     {
       "path": "pages/tutorial/detail",
       "style": {
-        "navigationBarTitleText": "教程详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -345,7 +345,7 @@
     {
       "path": "pages/guide/guide",
       "style": {
-        "navigationBarTitleText": "玩法指南",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -354,7 +354,7 @@
     {
       "path": "pages/story/list",
       "style": {
-        "navigationBarTitleText": "剧情读物",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -363,7 +363,7 @@
     {
       "path": "pages/story/detail",
       "style": {
-        "navigationBarTitleText": "剧情详情",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -372,7 +372,7 @@
     {
       "path": "pages/versus/versus",
       "style": {
-        "navigationBarTitleText": "奇波对决",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -381,7 +381,7 @@
     {
       "path": "pages/ridu/ridu",
       "style": {
-        "navigationBarTitleText": "日渡尘影",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -390,7 +390,7 @@
     {
       "path": "pages/wallpaper/list",
       "style": {
-        "navigationBarTitleText": "壁纸画廊",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -399,7 +399,7 @@
     {
       "path": "pages/wallpaper/detail",
       "style": {
-        "navigationBarTitleText": "壁纸预览",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -408,7 +408,7 @@
     {
       "path": "pages/codes/codes",
       "style": {
-        "navigationBarTitleText": "福利码",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -417,7 +417,7 @@
     {
       "path": "pages/rebate/rebate",
       "style": {
-        "navigationBarTitleText": "充值返利",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -426,7 +426,7 @@
     {
       "path": "pages/subscribe/subscribe",
       "style": {
-        "navigationBarTitleText": "订阅提醒",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -435,7 +435,7 @@
     {
       "path": "pages/wiki/wiki",
       "style": {
-        "navigationBarTitleText": "奇波百科",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -444,7 +444,7 @@
     {
       "path": "pages/favorites/favorites",
       "style": {
-        "navigationBarTitleText": "我的收藏",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -453,7 +453,7 @@
     {
       "path": "pages/settings/settings",
       "style": {
-        "navigationBarTitleText": "设置",
+        "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {
           "usingComponents": {}
         }
@@ -474,7 +474,14 @@
   "subPackages": [
     {
       "root": "pkg-character",
-      "pages": [{ "path": "detail", "style": { "navigationBarTitleText": "角色详情" } }]
+      "pages": [
+        {
+          "path": "detail",
+          "style": {
+            "navigationBarTitleText": "奇波小助手"
+          }
+        }
+      ]
     },
     {
       "root": "pages-explore",
@@ -482,7 +489,7 @@
         {
           "path": "explore/explore",
           "style": {
-            "navigationBarTitleText": "地图探索"
+            "navigationBarTitleText": "奇波小助手"
           }
         }
       ]
@@ -493,7 +500,7 @@
         {
           "path": "detail",
           "style": {
-            "navigationBarTitleText": "奇波详情",
+            "navigationBarTitleText": "奇波小助手",
             "mp-weixin": {
               "usingComponents": {}
             }
@@ -505,10 +512,23 @@
       "root": "pkg-gacha",
       "pages": [
         {
+          "path": "analysis",
+          "style": {
+            "navigationBarTitleText": "抽卡分析",
+            "enablePullDownRefresh": false,
+            "mp-weixin": {
+              "usingComponents": {}
+            }
+          }
+        },
+        {
           "path": "index",
           "style": {
             "navigationBarTitleText": "星原观测",
             "enablePullDownRefresh": false,
+            "mp-weixin": {
+              "usingComponents": {}
+            },
             "navigationStyle": "custom",
             "pageOrientation": "landscape"
           }
@@ -518,6 +538,9 @@
           "style": {
             "navigationBarTitleText": "观测记录",
             "enablePullDownRefresh": false,
+            "mp-weixin": {
+              "usingComponents": {}
+            },
             "navigationStyle": "custom",
             "pageOrientation": "landscape"
           }

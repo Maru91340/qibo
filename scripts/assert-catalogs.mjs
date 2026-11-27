@@ -70,7 +70,8 @@ for (const [type, min] of Object.entries(TARGETS)) {
 // 星裔/熔焰烬龙/祛影之翼 竞品补充在 manual-catalogs.js（运行时与 generated 合并）
 const manualSrc = readFileSync(join(root, 'src/data/manual-catalogs.js'), 'utf8');
 const catalogSrc = readFileSync(join(root, 'src/data/catalog.js'), 'utf8');
-for (const name of ['星裔（女）', '星裔（男）', '熔焰烬龙', '祛影之翼']) {
+// 星裔兄妹已随 SR/SSR 稀有度体系上线移除（无实机数据），不再断言；仅校验仍在册的手工条目
+for (const name of ['熔焰烬龙', '祛影之翼']) {
   if (!manualSrc.includes(name)) problems.push(`manual-catalogs 缺竞品补充 ${name}`);
 }
 if (!catalogSrc.includes('characterSupplement.items')) problems.push('catalog.js 未合并 characterSupplement');

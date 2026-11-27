@@ -18,12 +18,16 @@
     "images:wiki": "node scripts/build-wiki-runtime.mjs",
     "check:size": "node scripts/check-package-size.mjs",
     "test": "node --test \"cloudfunctions/shared/tests/*.test.js\"",
+    "test:gacha": "node scripts/test-gacha-sim.mjs",
     "test:data": "node scripts/assert-catalogs.mjs",
     "audit:release": "node scripts/check-audit.mjs",
     "release:check": "npm test && npm run check && npm run test:data && npm run build:h5 && npm run build:mp-weixin && npm run audit:release",
     "seed:export": "node scripts/export-seed.mjs",
+    "map:build": "python -I scripts/build-map-data.py",
+    "map:test": "node scripts/test-map-coords.mjs",
     "icons": "node scripts/export-icons.mjs",
-    "cloud:deploy": "node scripts/deploy-cloudfunctions.mjs"
+    "cloud:deploy": "node scripts/deploy-cloudfunctions.mjs",
+    "test:gacha-report": "node scripts/test-gacha-report.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-5020620260917001",

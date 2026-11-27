@@ -11,11 +11,12 @@
 <script setup>
 import { ref } from 'vue';
 import { onLoad, onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 
 const category = ref('全部');
 onLoad((options) => {
   category.value = (options && options.category) || '全部';
 });
 
-onShareAppMessage(() => ({ title: '剧情读物 · 奇波小助手', path: '/pages/story/list' }));
+onShareAppMessage(shareCard('剧情读物 · 奇波小助手', '/pages/story/list'));
 </script>

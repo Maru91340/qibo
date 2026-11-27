@@ -1,6 +1,7 @@
 <template>
   <page-meta :page-style="sheetOpen ? 'overflow: hidden;' : ''" />
   <catalog-list
+    ref="listRef"
     @sheet="sheetOpen = $event"
     type="building"
     search-placeholder="搜建筑名称、功能"
@@ -13,8 +14,12 @@
 
 <script setup>
 import { ref } from 'vue';
-import { onShareAppMessage } from '@dcloudio/uni-app';
+import { onReachBottom, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 
 const sheetOpen = ref(false);
-onShareAppMessage(() => ({ title: '家园建筑 · 奇波小助手', path: '/pages/building/list' }));
+const listRef = ref(null);
+onReachBottom(() => listRef.value?.loadMore());
+onShareAppMessage(shareCard('家园建筑 · 奇波小助手', '/pages/building/list'));
+onShareTimeline(() => ({ title: '家园建筑 · 奇波小助手' }));
 </script>

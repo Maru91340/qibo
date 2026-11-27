@@ -4,7 +4,7 @@
       <view class="page-hero__inner">
         <text class="page-hero__eyebrow">内容与运营</text>
         <view class="page-hero__title">壁纸画廊</view>
-        <view class="page-hero__sub">官方壁纸 · 节日贺图 · 过场图（BWIKI 收录，点击可查看大图）</view>
+        <view class="page-hero__sub">官方壁纸 · 节日贺图 · 过场图（点击可查看大图）</view>
         <view class="page-hero__meta">
           <text class="page-hero__tag">{{ items.length }} 张</text>
           <text class="page-hero__tag">{{ categories.length - 1 }} 个分类</text>
@@ -75,7 +75,7 @@
       </view>
     </view>
 
-    <view class="ct-source">图片来源：BWIKI 官方壁纸页（tgs2025 / Comic World 330 / 动态 / 星至测试 / 官网），点击可查看大图。</view>
+    <view class="ct-source">图片来源：官方壁纸与贺图，点击可查看大图。</view>
   </view>
 </template>
 
@@ -84,7 +84,8 @@ import { useTheme } from '@/utils/theme.js';
 
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
-import { onShareAppMessage } from '@dcloudio/uni-app';
+import { onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import wallpaperData from '@/data/generated/wallpapers.json';
 import { cloudDetailAsset } from '@/data/site-images.js';
 
@@ -133,7 +134,8 @@ function goDetail(item) {
   uni.navigateTo({ url: `/pages/wallpaper/detail?id=${item.id}` });
 }
 
-onShareAppMessage(() => ({ title: '壁纸画廊 · 奇波小助手', path: '/pages/wallpaper/list' }));
+onShareAppMessage(shareCard('壁纸画廊 · 奇波小助手', '/pages/wallpaper/list'));
+onShareTimeline(() => ({ title: '壁纸画廊 · 奇波小助手' }));
 </script>
 
 <style>

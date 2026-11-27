@@ -32,9 +32,11 @@ const LIMITS = Object.freeze({
   longText: 800,
   fields: 16,
   sections: 6,
-  // 2026-11-04：物品扩采到 900（BWIKI 共 1115 条），同步上调单类上限；
-  // 900 条 ≈ 500KB，payloadBytes 放宽到 1.5MB（TCB 单文档 16MB，安全）。
-  items: 900,
+  // 2026-11-22：物品扩采到 1200（BWIKI 当前 1115 条），为后续新增条目预留空间。
+  // payloadBytes 保持 1.5MB，单类快照远低于 TCB 单文档 16MB 上限。
+  items: 1200,
+  // 2026-11-24：家园建筑「该建筑可制作」关联上限（实测最大：烹饪锅 161 条）。
+  products: 200,
   payloadBytes: 1536 * 1024
 });
 

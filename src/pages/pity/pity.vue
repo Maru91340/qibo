@@ -1,10 +1,10 @@
 <template>
   <tool-shell
     title="保底计算"
-    sub="输入当前垫抽数与目标抽数，只做「还差多少抽」的减法估算；保底规则以三测口径为准，公测以官方公告为准。"
-    :tags="['本地记录', '只做减法', '含三测规则']"
+    sub="输入当前垫抽数与目标抽数，只做「还差多少抽」的减法估算。"
+    :tags="['本地记录', '只做减法', '规则未证实']"
     hero="linear-gradient(135deg, #1f3d9e 0%, #2f6bff 55%, #ff5b7f 100%)"
-    note="官方卡池概率、保底继承与软保底规则均未公开；本页只计算抽数差，不预测出货概率，不代表游戏内实际结果。"
+    note="保底与概率规则未经官方证实，仅供参考；本页只计算抽数差，不预测出货概率，实际以游戏内公示为准。"
   >
     <view class="tool-panel">
       <view class="tool-panel__head">
@@ -75,11 +75,11 @@
       </view>
       <view class="tool-result__row">
         <text class="tool-result__key">单抽概率 / 软保底</text>
-        <text class="tool-result__value tool-result__value--pending">公测后开放</text>
+        <text class="tool-result__value">70 抽内 {{ ruleNow('within70') }}，之后递增{{ ruleNow('ramp') }}</text>
       </view>
       <view class="tool-result__row">
         <text class="tool-result__key">保底是否继承</text>
-        <text class="tool-result__value tool-result__value--pending">待核实</text>
+        <text class="tool-result__value">{{ ruleNow('inherit') }}</text>
       </view>
     </view>
     <view class="tool-panel">
@@ -116,12 +116,26 @@
     <view class="tool-panel">
       <view class="tool-panel__head">
         <text class="tool-panel__title">规则说明</text>
+        <text class="tool-panel__hint">三测 → 新版</text>
       </view>
       <view class="pity-rules">
-        <text class="pity-rules__item">· 限定池 90 抽必得当期 UP，无「歪常驻」大保底机制</text>
+        <view class="pity-table">
+          <view class="pity-table__row pity-table__row--head">
+            <text class="pity-table__cell pity-table__cell--label">规则项</text>
+            <text class="pity-table__cell">三测</text>
+            <text class="pity-table__cell">新版</text>
+          </view>
+          <view v-for="rule in pityRules" :key="rule.key" class="pity-table__row">
+            <text class="pity-table__cell pity-table__cell--label">{{ rule.label }}</text>
+            <text class="pity-table__cell">{{ rule.before }}</text>
+            <text class="pity-table__cell pity-table__cell--now">{{ rule.after }}</text>
+          </view>
+        </view>
+        <text class="pity-rules__item">· 新版出金集中在 71~85 抽，在这个区间出金属于正常情况</text>
+        <text class="pity-rules__item">· 三测口径：限定池 90 抽必得当期 UP，无「歪常驻」大保底机制</text>
         <text class="pity-rules__item">· 三测期间限定池：5星涂山小玉（90 抽保底）、5星阿妮玛（80 抽保底）</text>
-        <text class="pity-rules__item">· 测试期充值消费，公测 200% 返还付费货币（单账号上限 2000 元）</text>
-        <text class="pity-rules__item">· 以上为测试期规则，公测卡池规则尚未官宣，以官方公告为准</text>
+        <text class="pity-rules__item">· 测试期充值消费，200% 返还付费货币（单账号上限 2000 元）</text>
+        <text class="pity-rules__item">· 以上规则未经官方证实，具体以游戏内公示为准</text>
       </view>
     </view>
   </tool-shell>
@@ -130,7 +144,8 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
-import { pityDefaults } from '@/data/tools.js';
+import { shareCard } from '@/utils/share.js';
+import { pityDefaults, pityRules } from '@/data/tools.js';
 
 const STORAGE_KEY = 'qbxzs:pity';
 const MIN_TARGET = 10;
@@ -158,6 +173,7 @@ const plan = ref(0);
 const guaranteedUps = computed(() => Math.floor((current.value + Math.max(plan.value, 0)) / 90));
 const remaining = computed(() => Math.max(target.value - current.value, 0));
 const percent = computed(() => (target.value ? clamp(Math.round((current.value / target.value) * 100), 0, 100) : 0));
+const ruleNow = (key) => pityRules.find((rule) => rule.key === key).after;
 
 function save(next) {
   state.value = next;
@@ -183,5 +199,61 @@ function saveAsTarget() {
   uni.showToast({ title: '目标已更新', icon: 'none' });
 }
 
-onShareAppMessage(() => ({ title: '保底计算 · 奇波小助手', path: '/pages/pity/pity' }));
+onShareAppMessage(shareCard('保底计算 · 奇波小助手', '/pages/pity/pity'));
 </script>
+
+<style>
+.pity-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  margin-top: 12rpx;
+}
+
+.pity-rules__item {
+  color: var(--ink-2);
+  font-size: 23rpx;
+  line-height: 1.7;
+}
+
+.pity-table {
+  overflow: hidden;
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.pity-table__row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1rpx solid var(--line);
+  color: var(--ink-2);
+  font-size: 23rpx;
+}
+
+.pity-table__row:last-child {
+  border-bottom: none;
+}
+
+.pity-table__row--head {
+  background: var(--soft);
+  color: var(--ink-3);
+  font-size: 22rpx;
+}
+
+.pity-table__cell {
+  flex: 4;
+  padding: 14rpx 10rpx;
+  text-align: center;
+}
+
+.pity-table__cell--label {
+  flex: 5;
+  color: var(--ink);
+  text-align: left;
+}
+
+.pity-table__cell--now {
+  color: var(--brand-text);
+  font-weight: 600;
+}
+</style>

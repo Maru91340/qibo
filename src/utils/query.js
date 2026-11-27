@@ -38,6 +38,9 @@ export function filterQibos(items, options = {}) {
   const races = selected(options.race);
   const sizes = selected(options.size);
   const jobs = selected(options.job);
+  // 形态布尔筛选（2026-11-24，异色/闪光/星彩）：多选取交集。独立「是否有 X」特征叠加取 AND，
+  // 与其他组「取值互斥、组内任一命中」的 OR 语义不同（异色基本 ⊆ 闪光，取 OR 勾两项等于只勾闪光）
+  const variants = selected(options.variants);
   return (items || []).filter((item) => {
     const fields = item.fields || [];
     const valuesOf = (label) => fields.filter((field) => field.label === label).flatMap((field) => String(field.value || '').split(/[、,，]/).map((value) => value.trim()).filter(Boolean));
@@ -47,6 +50,7 @@ export function filterQibos(items, options = {}) {
     if (!matches(races, valuesOf('种族'))) return false;
     if (!matches(sizes, valuesOf('体型'))) return false;
     if (!matches(jobs, valuesOf('家园工种'))) return false;
+    if (variants.length && !variants.every((flag) => item[flag] === true)) return false;
     if (options.rarity && options.rarity !== '全部' && item.rarity !== options.rarity) return false;
     if (options.usage && options.usage !== '全部' && (item.usage || []).indexOf(options.usage) < 0) return false;
     if (exactCodeQuery) {
@@ -107,7 +111,7 @@ export function searchAll(source, keyword) {
       items: characters.map((item) => ({
         id: item.id,
         name: item.name,
-        desc: `${item.title} · ${item.role}`,
+        desc: [item.title, item.role].filter(Boolean).join(' · ') || '角色',
         icon: 'usergroup',
         path: `/pkg-character/detail?id=${item.id}`
       }))

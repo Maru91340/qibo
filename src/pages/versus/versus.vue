@@ -8,14 +8,14 @@
         <view class="page-hero__meta">
           <text class="page-hero__tag">准备清单</text>
           <text class="page-hero__tag">阵容速记</text>
-          <text class="page-hero__tag">公测后补规则</text>
+          <text class="page-hero__tag">规则整理中</text>
         </view>
       </view>
     </view>
 
     <view class="notice card">
-      <text class="ct-tag ct-tag--warn">待核实</text>
-      <text class="notice__text">本页不提供胜负条件、数值与段位结论；规则以公测后官方说明为准。</text>
+      <text class="ct-tag ct-tag--warn">待补充</text>
+      <text class="notice__text">本页不提供胜负条件、数值与段位结论。</text>
     </view>
 
     <view class="section-title">
@@ -71,7 +71,7 @@
         <text class="ct-accordion__arrow" :class="{ 'ct-accordion__arrow--open': openFaq === 'rules' }">›</text>
       </view>
       <view v-if="openFaq === 'rules'" class="ct-accordion__body">
-        <text class="faq-text">目前只有「奇波对决」这一玩法名称与入口信息，官方未公开完整规则。公测后按实际规则重写本页，并补充阵容与数值核对。</text>
+        <text class="faq-text">目前只有「奇波对决」这一玩法名称与入口信息，完整规则公开后会更新本页并补充阵容与数值。</text>
       </view>
       <view class="ct-accordion__head" hover-class="facet-chip--hover" @tap="toggleFaq('prep')">
         <text class="ct-accordion__title">现在能做什么准备？</text>
@@ -96,6 +96,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { versusChecklist, versusLineups } from '@/data/content.js';
 import { tint } from '@/utils/format.js';
 
@@ -117,7 +118,7 @@ function goPage(path) {
   uni.navigateTo({ url: path });
 }
 
-onShareAppMessage(() => ({ title: '奇波对决 · 奇波小助手', path: '/pages/versus/versus' }));
+onShareAppMessage(shareCard('奇波对决 · 奇波小助手', '/pages/versus/versus'));
 </script>
 
 <style>

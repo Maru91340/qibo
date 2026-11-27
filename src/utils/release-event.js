@@ -4,7 +4,7 @@ export const RELEASE_EVENT = {
   day: '2026-11-26',
   title: '11 月 26 日正式公测',
   scope: '国服',
-  source: 'BWIKI 公测定档公告'
+  source: '官方公告'
 };
 
 // 以北京时间（UTC+8）自然日判定，避免设备时区差异导致「公测当天」错位。
@@ -20,10 +20,10 @@ export function eventState(ms) {
   const start = Date.parse(`${RELEASE_EVENT.day}T00:00:00Z`);
   const daysBefore = Math.max(0, Math.round((start - Date.parse(`${today}T00:00:00Z`)) / 86400000));
   const desc = phase === 'before'
-    ? `距公测 ${daysBefore} 天 · 以官方公告为准`
+    ? `距公测 ${daysBefore} 天`
     : phase === 'today'
-      ? '今日正式公测 · 以官方公告为准'
-      : '公测已开启 · 以官方公告为准';
+      ? '今日正式公测'
+      : '公测已开启';
   return {
     phase,
     daysBefore,

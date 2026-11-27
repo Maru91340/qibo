@@ -4,7 +4,7 @@
     sub="用你自定的单抽概率做本地随机模拟，观察抽数内命中次数与最长未命中；结果不代表官方掉率。"
     :tags="['自定概率', '本地运算', '非官方']"
     hero="linear-gradient(135deg, #1f3d9e 0%, #7f5bff 55%, #4fd2e8 100%)"
-    note="官方卡池概率未公开，本页概率由你手动输入，仅用于理解随机分布，不构成任何抽卡建议或结果预测；概率参考表为三测口径（BWIKI/竞品样本），公测以官方公告为准。"
+    note="本页概率由你手动输入，仅用于理解随机分布，不构成任何抽卡建议或结果预测。"
   >
     <view class="tool-panel">
       <view class="tool-panel__head">
@@ -64,7 +64,7 @@
 
     <view class="tool-panel">
       <view class="tool-panel__head">
-        <text class="tool-panel__title">星结参数（对照竞品）</text>
+        <text class="tool-panel__title">星结参数</text>
         <text class="tool-panel__hint">公式未公开</text>
       </view>
       <view class="tool-result__row">
@@ -90,7 +90,7 @@
     <view class="tool-panel">
       <view class="tool-panel__head">
         <text class="tool-panel__title">各卡牌星结概率</text>
-        <text class="tool-panel__hint">竞品默认参数参考</text>
+        <text class="tool-panel__hint">默认参数参考</text>
       </view>
       <view class="star-table">
         <view class="star-table__head">
@@ -103,7 +103,7 @@
           <text>{{ card.p95 }}</text>
           <text>{{ card.guaranteed }}</text>
         </view>
-        <text class="star-table__note">首卡概率为 1 星结的成功率；期望张数=成功 1 次平均消耗；95%需/必得=累计概率达 95%/100% 所需张数。公式未公开，以上为竞品默认参数（小芽狐 Lv.30/血量100%/世界等级1/连结力60/无蛋糕）参考值。</text>
+        <text class="star-table__note">首卡概率为 1 星结的成功率；期望张数=成功 1 次平均消耗；95%需/必得=累计概率达 95%/100% 所需张数。以上为默认参数（小芽狐 Lv.30/血量100%/世界等级1/连结力60/无蛋糕）参考值。</text>
       </view>
     </view>
 
@@ -144,7 +144,7 @@
         </view>
         <view class="tool-result__row">
           <text class="tool-result__key">官方掉率 / 保底</text>
-          <text class="tool-result__value tool-result__value--pending">公测后开放</text>
+          <text class="tool-result__value tool-result__value--pending">整理中</text>
         </view>
       </template>
 
@@ -174,6 +174,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { simulatorPresets, starCardRates, starProcessDemo } from '@/data/tools.js';
 
 const STORAGE_KEY = 'qbxzs:simulator';
@@ -260,7 +261,7 @@ function clearHistory() {
   uni.showToast({ title: '已清空记录', icon: 'none' });
 }
 
-onShareAppMessage(() => ({ title: '星结模拟 · 奇波小助手', path: '/pages/simulator/simulator' }));
+onShareAppMessage(shareCard('星结模拟 · 奇波小助手', '/pages/simulator/simulator'));
 
 // 星结参数（对照竞品，公式未公开）
 const qiboName = ref('小芽狐');

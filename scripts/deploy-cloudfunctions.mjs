@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const projectPath = join(projectRoot, 'dist/cloudfunctions');
 const mode = process.argv[2] || 'all';
-const groups = { all: ['getCatalog', 'seedCatalog'], read: ['getCatalog'], seed: ['seedCatalog'] };
+const groups = { all: ['getCatalog', 'seedCatalog', 'ocrGacha'], read: ['getCatalog'], seed: ['seedCatalog'], ocr: ['ocrGacha'] };
 const functions = groups[mode];
 if (!functions) throw new Error(`未知部署模式：${mode}（可选 all / read / seed）`);
 

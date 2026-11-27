@@ -55,9 +55,10 @@ test('星结概率表：九档且寥光为 100%', async () => {
   assert.ok(/寥光.*100%[\s\S]{0,80}recommend/.test(src), '寥光应带推荐标记');
 });
 
-test('竞品补充条目在场（星裔/熔焰烬龙/祛影之翼）', async () => {
+test('竞品补充条目在场（熔焰烬龙/祛影之翼）；星裔占位已随 SR/SSR 体系移除', async () => {
   const manual = readFileSync(join(root, 'src/data/manual-catalogs.js'), 'utf8');
-  for (const name of ['星裔（女）', '星裔（男）', '熔焰烬龙', '祛影之翼']) {
+  for (const name of ['熔焰烬龙', '祛影之翼']) {
     assert.ok(manual.includes(name), `缺 ${name}`);
   }
+  assert.ok(!manual.includes('星裔（女）'), '星裔占位条目应已移除');
 });

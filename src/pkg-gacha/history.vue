@@ -1,110 +1,126 @@
 <template>
-  <view class="page">
-    <view class="page__bg" />
+  <view class="hist">
+    <view class="hist__bg" />
 
     <!-- 顶栏 -->
     <view class="bar">
-      <view class="bar__back" hover-class="bar__back--hover" @tap="goBack"><text>‹</text></view>
+      <view class="bar__back" hover-class="bar__back--hover" @tap="goBack"><view class="bar__back-icon" /></view>
       <view class="bar__title">
         <text class="bar__en">OBSERVATION / LOCAL HISTORY</text>
         <text class="bar__zh">观测记录</text>
       </view>
+      <text class="bar__mark">奇波小助手 · 抽卡模拟</text>
+      <view class="bar__report" hover-class="bar__reset--hover" @tap="goReport"><text>观测报告 ✧</text></view>
       <view class="bar__reset" hover-class="bar__reset--hover" @tap="openReset"><text>重置数据</text></view>
     </view>
 
     <scroll-view class="body" scroll-y :show-scrollbar="false">
-      <!-- 卡池筛选 -->
-      <scroll-view class="filters" scroll-x :show-scrollbar="false">
-        <view class="filters__row">
-          <view
-            v-for="tab in filterTabs"
-            :key="tab.id"
-            class="filter"
-            :class="{ 'filter--active': tab.id === filterId }"
-            :style="tab.id === filterId ? { '--accent': tab.accent } : null"
-            @tap="setFilter(tab.id)"
-          >
-            <text class="filter__text">{{ tab.name }}</text>
-          </view>
+      <view class="topline">
+        <!-- 卡池筛选：横向滚动 + 右缘渐隐（内容溢出时才出现） -->
+        <view class="filters-box">
+          <scroll-view class="filters" scroll-x :show-scrollbar="false" @scroll="onFiltersScroll">
+            <view class="filters__row">
+              <view
+                v-for="tab in filterTabs"
+                :key="tab.id"
+                class="filter"
+                :class="{ 'filter--active': tab.id === filterId }"
+                :style="tab.id === filterId ? { '--accent': tab.accent } : null"
+                @tap="setFilter(tab.id)"
+              >
+                <text class="filter__text">{{ tab.name }}</text>
+              </view>
+            </view>
+          </scroll-view>
+          <view class="filters-box__fade" :class="{ 'filters-box__fade--on': filtersFade }" />
         </view>
-      </scroll-view>
 
-      <!-- 汇总 -->
-      <view class="summary">
-        <view class="summary__item">
-          <text class="summary__num">{{ records.length }}</text>
-          <text class="summary__label">累计观测</text>
-        </view>
-        <view class="summary__sep" />
-        <view class="summary__item">
-          <text class="summary__num summary__num--gold">{{ fiveList.length }}</text>
-          <text class="summary__label">五星</text>
-        </view>
-        <view class="summary__sep" />
-        <view class="summary__item">
-          <text class="summary__num summary__num--purple">{{ fourList.length }}</text>
-          <text class="summary__label">四星</text>
-        </view>
-        <view class="summary__sep" />
-        <view class="summary__item">
-          <view class="summary__mats">
-            <image class="summary__mat" :src="materialLimited" mode="aspectFit" />
-            <text class="summary__mat-num">{{ materialCounts.limited }}</text>
-            <image class="summary__mat" :src="materialStandard" mode="aspectFit" />
-            <text class="summary__mat-num">{{ materialCounts.standard }}</text>
+        <!-- 统计压成一行：给首屏卡面让位（竞品口径：累计抽取 / 相当于消耗） -->
+        <view v-if="records.length" class="statline">
+          <text class="statline__item">累计抽取 <text class="statline__num">{{ records.length }}</text> 次</text>
+          <text class="statline__item">五星 <text class="statline__num statline__num--gold">{{ fiveList.length }}</text></text>
+          <text class="statline__item">四星 <text class="statline__num statline__num--purple">{{ fourList.length }}</text></text>
+          <text class="statline__item statline__item--cost">相当于消耗 <text class="statline__num statline__num--gold">{{ costText }}</text></text>
+          <view class="statline__mats">
+            <image class="statline__mat" :src="materialLimited" mode="aspectFit" />
+            <text>{{ materialCounts.limited }}</text>
+            <image class="statline__mat" :src="materialStandard" mode="aspectFit" />
+            <text>{{ materialCounts.standard }}</text>
           </view>
-          <text class="summary__label">材料</text>
         </view>
       </view>
-      <text class="note">{{ noteText }}</text>
+
       <view v-if="storageIssue" class="warn"><text>{{ storageIssue }}</text></view>
 
-      <!-- 五星收藏 -->
-      <view class="section">
+      <!-- 五星收藏：金色系板块 + 金框卡面 -->
+      <view class="section section--five">
         <view class="section__head">
-          <text class="section__title">五星物品</text>
-          <text class="section__sub">共 {{ fiveList.length }} 个 · 角标为同池间隔</text>
+          <text class="section__title section__title--five">五星物品</text>
+          <text class="section__sub">共 {{ fiveList.length }} 个</text>
+          <view class="toggle" hover-class="toggle--hover" @tap="toggleFour">
+            <view class="toggle__box" :class="{ 'toggle__box--on': hideFour }"><text v-if="hideFour" class="toggle__tick">✓</text></view>
+            <text class="toggle__text">不显示四星</text>
+          </view>
         </view>
         <view v-if="fiveList.length" class="grid grid--five">
-          <view v-for="(item, index) in fiveList" :key="'five-' + index" class="card">
-            <view class="card__frame">
-              <image v-if="cardArt(item)" class="card__img" :src="cardArt(item)" mode="aspectFill" />
-              <view v-else class="card__fallback"><text>{{ item.name.slice(0, 1) }}</text></view>
-              <text v-if="item.luck" class="card__luck">{{ luckLabel(item.luck) }}</text>
-              <text v-if="item.isUp" class="card__up">UP</text>
-              <text class="card__gap">{{ item.fiveGap }} 抽</text>
+          <view v-for="(item, index) in fiveList" :key="'five-' + index" class="gcard gcard--r5">
+            <view class="gcard__frame">
+              <view class="gcard__media">
+                <image v-if="cardArt(item)" class="gcard__img" :src="cardArt(item)" mode="aspectFill" />
+                <view v-else class="gcard__fallback"><text>{{ item.name.slice(0, 1) }}</text></view>
+                <text class="gcard__kind" :class="kindClass(item.kind)">{{ item.kind }}</text>
+                <text v-if="item.fiveGap" class="gcard__gap">{{ item.fiveGap }} 抽</text>
+                <text v-if="item.luck" class="gcard__luck">{{ luckLabel(item.luck) }}</text>
+                <text v-if="item.isUp" class="gcard__up">UP</text>
+              </view>
             </view>
-            <text class="card__name">{{ item.name }}</text>
-            <text class="card__meta">{{ poolNameOf(item.poolId) }} · 第 {{ item.serial }} 抽</text>
+            <view class="gcard__foot">
+              <text class="gcard__name">{{ item.name }}</text>
+            </view>
           </view>
         </view>
         <view v-else class="empty">
           <text class="empty__symbol">✧</text>
-          <text class="empty__title">还没有五星记录</text>
+          <text class="empty__title">还没有五星记录 · 星光会在某一次回应</text>
           <text class="empty__sub">抽到五星后会在这里留下卡面与出货抽数</text>
         </view>
       </view>
 
-      <!-- 四星收藏 -->
-      <view class="section">
+      <!-- 四星收藏：紫色系板块 + 紫框卡面（灵子与角色同为卡片形式） -->
+      <view class="section section--four" :class="{ 'section--hidden': hideFour }">
         <view class="section__head">
-          <text class="section__title">四星物品</text>
+          <text class="section__title section__title--four">四星物品</text>
           <text class="section__sub">共 {{ fourList.length }} 次 · 重复按数量汇总</text>
         </view>
         <view v-if="fourGroups.length" class="grid grid--four">
-          <view v-for="group in fourGroups" :key="'four-' + group.kind + group.name" class="card">
-            <view class="card__frame">
-              <image v-if="cardArt(group)" class="card__img" :src="cardArt(group)" mode="aspectFill" />
-              <view v-else class="card__fallback"><text>{{ group.name.slice(0, 1) }}</text></view>
-              <text class="card__count">×{{ group.count }}</text>
+          <view v-for="group in fourGroups" :key="'four-' + group.kind + group.name" class="gcard gcard--r4">
+            <view class="gcard__frame">
+              <view class="gcard__media">
+                <image v-if="cardArt(group)" class="gcard__img" :src="cardArt(group)" mode="aspectFill" />
+                <view v-else class="gcard__fallback"><text>{{ group.name.slice(0, 1) }}</text></view>
+                <text class="gcard__kind" :class="kindClass(group.kind)">{{ group.kind }}</text>
+                <text class="gcard__count">×{{ group.count }}</text>
+              </view>
             </view>
-            <text class="card__name">{{ group.name }}</text>
-            <text class="card__meta">{{ group.kind }}</text>
+            <view class="gcard__foot">
+              <text class="gcard__name">{{ group.name }}</text>
+            </view>
           </view>
         </view>
         <view v-else class="empty">
           <text class="empty__symbol">✧</text>
           <text class="empty__title">还没有四星记录</text>
+        </view>
+      </view>
+
+      <!-- 图例说明：默认只露「? 说明」，展开后末尾带可点「收起」，避免截图时大段文字压画面 -->
+      <view v-if="records.length" class="note">
+        <view v-if="!noteOpen" class="note__ask" hover-class="note__ask--hover" @tap="toggleNote">
+          <text class="note__q">?</text>
+          <text class="note__ask-label">说明</text>
+        </view>
+        <view v-else class="note__body">
+          <text class="note__text">{{ noteText }}</text><text class="note__close" hover-class="note__close--hover" @tap="toggleNote">收起</text>
         </view>
       </view>
 
@@ -131,8 +147,8 @@
 
         <view v-if="pageRows.length" class="log">
           <view v-for="(item, index) in pageRows" :key="'log-' + index" class="log__row">
-            <image v-if="cardArt(item)" class="log__thumb" :src="cardArt(item)" mode="aspectFill" />
-            <view v-else class="log__thumb log__thumb--fallback"><text>{{ item.name.slice(0, 1) }}</text></view>
+            <image v-if="cardArt(item)" class="log__thumb" :class="'log__thumb--r' + item.rarity" :src="cardArt(item)" mode="aspectFill" />
+            <view v-else class="log__thumb log__thumb--fallback" :class="'log__thumb--r' + item.rarity"><text>{{ item.name.slice(0, 1) }}</text></view>
             <view class="log__main">
               <view class="log__name-row">
                 <text class="log__name">{{ item.name }}</text>
@@ -160,37 +176,33 @@
       </view>
 
       <view class="foot">
-        <text>仅保存在本机 · 材料按观测次数折算 · 五星角标为同池距上次五星的抽数</text>
+        <text class="foot__l">仅保存在本机 · 消耗按 160 / 抽折算（始源观测八折按 128）· 五星角标为同池距上次五星的抽数</text>
+        <text class="foot__r">模拟统计，不扣除游戏资源</text>
       </view>
+      <!-- 水印随内容流收尾：不 fixed 压住中途内容，截屏分享时出现在页面底部 -->
+      <text class="mark">奇波小助手 · 抽卡模拟</text>
       <view class="foot-pad" />
     </scroll-view>
 
-    <!-- 重置确认 -->
+    <!-- 重置确认：精简小弹框，避免横屏下按钮挤出屏幕点不到 -->
     <view v-if="resetOpen" class="modal">
       <view class="modal__mask" @tap="closeReset" />
-      <view class="modal__box">
+      <view class="modal__box modal__box--compact">
         <text class="modal__title">重置观测数据</text>
-        <text class="modal__desc">{{ resetDesc }}</text>
-        <text class="modal__callout">重置会清除对应记录、收藏、保底与新手池次数，操作后无法恢复。</text>
-        <view class="modal__quota">
-          <text class="modal__quota-num">本日仍可抽 {{ remaining }} 抽</text>
-          <text class="modal__quota-text">重置只清空观测记录与保底进度，不会改变每日可抽次数。</text>
-        </view>
+        <text class="modal__desc">清空全部卡池的观测记录、收藏与保底进度，操作后无法恢复；本日剩余抽数不变。</text>
         <view class="modal__actions">
           <view class="modal__btn" hover-class="btn--hover" @tap="closeReset"><text>取消</text></view>
-          <view class="modal__btn modal__btn--warn" hover-class="btn--hover" @tap="confirmResetPool"><text>仅重置本池</text></view>
-          <view class="modal__btn modal__btn--danger" hover-class="btn--hover" @tap="confirmResetAll"><text>重置全部</text></view>
+          <view class="modal__btn modal__btn--danger" hover-class="btn--hover" @tap="confirmReset"><text>确定</text></view>
         </view>
       </view>
     </view>
 
-    <text class="mark">奇波小程序--抽卡模拟</text>
   </view>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue';
-import { onLoad, onShow } from '@dcloudio/uni-app';
+import { onLoad, onReady, onShow } from '@dcloudio/uni-app';
 import { POOLS, LUCK } from './lib/pools.js';
 import { findPool, pityOf } from './lib/rate.js';
 import { cardArt } from './lib/cards.js';
@@ -198,10 +210,16 @@ import { gachaAsset } from './lib/assets.js';
 import { getStorageIssue, loadQuota, loadStore, quotaRemaining, resetStore } from './lib/store.js';
 
 const PAGE_SIZE = 20;
+/** 每抽折算的资源消耗，与设计稿 COST_PER_DRAW 保持同一口径。 */
+const COST_PER_DRAW = 160;
 const store = ref(loadStore());
 const filterId = ref('all');
 const rarity = ref('all');
 const page = ref(1);
+// 默认勾选：隐藏四星收藏板块（与确认稿一致）
+const hideFour = ref(true);
+// 图例说明默认收起，只露「? 说明」胶囊
+const noteOpen = ref(false);
 const resetOpen = ref(false);
 const storageIssue = ref(getStorageIssue());
 const quota = ref(loadQuota());
@@ -219,6 +237,18 @@ const rarityOptions = [
 ];
 
 const records = computed(() => (filterId.value === 'all' ? store.value.history : store.value.history.filter((item) => item.poolId === filterId.value)));
+/**
+ * 消耗折算：默认 160/抽；始源观测只开十连且打八折（tenCost 8），每抽按 128 算。
+ * 记录里只存抽数，折扣按所属卡池回推，与抽卡页的按钮口径一致。
+ */
+const costText = computed(() => {
+  const total = records.value.reduce((sum, item) => {
+    const pool = findPool(item.poolId);
+    const ratio = pool && pool.tenCost ? pool.tenCost / 10 : 1;
+    return sum + COST_PER_DRAW * ratio;
+  }, 0);
+  return Math.round(total).toLocaleString('en-US');
+});
 const fiveList = computed(() => records.value.filter((item) => item.rarity === 5).slice().reverse());
 const fourList = computed(() => records.value.filter((item) => item.rarity === 4));
 const materialCounts = computed(() => {
@@ -234,7 +264,7 @@ const fourGroups = computed(() => {
   const groups = new Map();
   for (const item of fourList.value) {
     const key = item.kind + ':' + item.name;
-    const group = groups.get(key) || { name: item.name, kind: item.kind, count: 0 };
+    const group = groups.get(key) || { name: item.name, kind: item.kind, rarity: item.rarity, count: 0 };
     group.count += 1;
     groups.set(key, group);
   }
@@ -258,14 +288,27 @@ const noteText = computed(() => {
   const progress = pool.up ? pityOf(store.value, pool).sinceUp : pityOf(store.value, pool).sinceFive;
   return '「' + pool.name + '」前 ' + legend + ' 抽内出金记「天选」，前 ' + lucky + ' 抽内记「欧皇」· 保底进度 ' + progress + ' / ' + pool.cap + (pool.up ? '（UP）' : '');
 });
-const resetPool = computed(() => {
-  const id = filterId.value === 'all' ? POOLS[0].id : filterId.value;
-  return findPool(id);
-});
-const resetDesc = computed(() => {
-  const pool = resetPool.value;
-  return '当前可单独重置「' + pool.name + '」（' + store.value.pools[pool.id].total + ' 抽），或清空全部 ' + POOLS.length + ' 个卡池（' + store.value.history.length + ' 抽）。';
-});
+// ── 筛选条滚动渐隐：内容溢出且未滚到右端时才显示 ──
+const filtersFade = ref(false);
+let filtersOverflow = 0;
+let filtersScrollLeft = 0;
+
+function measureFilters() {
+  const query = uni.createSelectorQuery();
+  query.select('.filters').boundingClientRect();
+  query.select('.filters__row').boundingClientRect();
+  query.exec((res) => {
+    if (!res || !res[0] || !res[1]) return;
+    filtersOverflow = res[1].width - res[0].width;
+    filtersFade.value = filtersOverflow > 4 && filtersScrollLeft < filtersOverflow - 6;
+  });
+}
+
+function onFiltersScroll(event) {
+  const detail = (event && event.detail) || {};
+  filtersScrollLeft = Math.max(0, Number(detail.scrollLeft) || 0);
+  filtersFade.value = filtersOverflow > 4 && filtersScrollLeft < filtersOverflow - 6;
+}
 
 function poolNameOf(poolId) {
   const pool = POOLS.find((item) => item.id === poolId);
@@ -274,6 +317,18 @@ function poolNameOf(poolId) {
 
 function luckLabel(key) {
   return (LUCK[key] && LUCK[key].label) || '';
+}
+
+function toggleFour() {
+  hideFour.value = !hideFour.value;
+}
+
+function toggleNote() {
+  noteOpen.value = !noteOpen.value;
+}
+
+function kindClass(kind) {
+  return kind === '灵子' ? 'gcard__kind--soul' : 'gcard__kind--role';
 }
 
 function timeText(at) {
@@ -304,6 +359,12 @@ function goBack() {
   uni.navigateBack();
 }
 
+/** 观测报告在卡池页出图（canvas 在那边）：先发事件再返回，卡池页收到后直接生成。 */
+function goReport() {
+  uni.$emit('gacha:open-report', { pool: filterId.value });
+  uni.navigateBack();
+}
+
 function openReset() {
   quota.value = loadQuota();
   resetOpen.value = true;
@@ -320,15 +381,7 @@ function refresh() {
   page.value = 1;
 }
 
-function confirmResetPool() {
-  store.value = resetStore(store.value, resetPool.value.id);
-  resetOpen.value = false;
-  quota.value = loadQuota();
-  uni.showToast({ title: '已重置该卡池，本日仍可抽 ' + remaining.value + ' 抽', icon: 'none' });
-  page.value = 1;
-}
-
-function confirmResetAll() {
+function confirmReset() {
   store.value = resetStore(store.value, null);
   resetOpen.value = false;
   quota.value = loadQuota();
@@ -343,359 +396,367 @@ onLoad((options) => {
 onShow(() => {
   // 从抽卡页返回时同步最新记录
   refresh();
+  measureFilters();
+});
+
+onReady(() => {
+  measureFilters();
 });
 </script>
 
 <style scoped>
-.page {
+.hist {
   position: relative;
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(60% 46% at 18% 0%, #fffdf7 0%, #f7f2e9 46%, #ece3d4 100%);
-  color: #4a4550;
   overflow: hidden;
+  color: var(--ink);
+  background:
+    radial-gradient(60% 42% at 12% -8%, rgba(93, 79, 150, .22), transparent 62%),
+    radial-gradient(50% 38% at 96% 4%, rgba(60, 72, 130, .18), transparent 62%),
+    linear-gradient(160deg, #191b30 0%, #141625 55%, #101222 100%);
+  --ink: #e9eaf2;
+  --ink-2: #b7bad2;
+  --ink-3: #8b8da7;
+  --gold: #d6b870;
+  --purple: #8a63ff;
+  --line: rgba(255, 255, 255, .08);
+  --panel: rgba(255, 255, 255, .025);
 }
-.page__bg {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
+.hist__bg { position: absolute; inset: 0; pointer-events: none; }
 
+/* 顶栏：深底 + 金色主按钮，对齐竞品观测记录页 */
 .bar {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 16rpx;
-  padding: calc(24rpx + env(safe-area-inset-top)) 32rpx 16rpx;
+  gap: 10rpx;
+  padding: calc(20rpx + env(safe-area-inset-top)) 32rpx 12rpx;
 }
 .bar__back {
-  width: 64rpx;
-  height: 64rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 56rpx; height: 56rpx; flex: none;
+  display: flex; align-items: center; justify-content: center;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4rpx 14rpx rgba(76, 67, 53, 0.12);
-  font-size: 36rpx;
-  color: #6c675c;
-  line-height: 1;
+  background: rgba(255, 255, 255, .05);
+  border: 1rpx solid var(--line);
 }
-.bar__back--hover { transform: scale(0.96); }
-.bar__title { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.bar__en { font-size: 16rpx; letter-spacing: 3rpx; color: #a49d90; }
-.bar__zh { font-size: 36rpx; letter-spacing: 4rpx; color: #3f3a44; font-weight: 600; }
+.bar__back--hover { transform: scale(.96); }
+.bar__back-icon {
+  width: 18rpx; height: 18rpx; margin-left: 8rpx;
+  border-left: 4rpx solid var(--gold);
+  border-bottom: 4rpx solid var(--gold);
+  transform: rotate(45deg);
+}
+.bar__title { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.bar__en { font-size: 15rpx; letter-spacing: 2rpx; color: var(--gold); white-space: nowrap; overflow: hidden; }
+.bar__zh { font-size: 30rpx; letter-spacing: 2rpx; color: #f2f0f8; font-weight: 600; white-space: nowrap; }
+.bar__report {
+  flex: none; padding: 9rpx 16rpx; border-radius: 999rpx;
+  font-size: 20rpx; font-weight: 600; letter-spacing: 0; white-space: nowrap;
+  color: #2b2617;
+  background: linear-gradient(135deg, #e0c789, #b99b5b);
+}
 .bar__reset {
-  padding: 10rpx 20rpx;
-  border-radius: 999rpx;
-  font-size: 22rpx;
-  color: #7d6122;
-  background: rgba(253, 246, 226, 0.95);
-  box-shadow: inset 0 0 0 1rpx #e8d59c;
+  flex: none; padding: 9rpx 14rpx; border-radius: 999rpx;
+  font-size: 20rpx; color: var(--gold); white-space: nowrap;
+  background: rgba(214, 184, 112, .06);
+  border: 1rpx solid rgba(214, 184, 112, .45);
 }
 .bar__reset--hover { transform: translateY(1rpx); }
+/* 水印徽记：与卡池选择界面 bar__mark 同款胶囊，深底上用浅棕描边 */
+.bar__mark {
+  flex: none; display: flex; align-items: center; width: fit-content;
+  padding: 6rpx 12rpx; border-radius: 999rpx;
+  font-size: 16rpx; line-height: 1; letter-spacing: 0; color: #c9b68a;
+  white-space: nowrap;
+  background: rgba(214, 184, 112, .08);
+  box-shadow: inset 0 0 0 1rpx rgba(214, 184, 112, .28);
+}
 
 .body { position: relative; flex: 1; min-height: 0; }
 
-.filters {
-  white-space: nowrap;
-  padding: 4rpx 0 0;
-}
-.filters__row { display: flex; gap: 12rpx; padding: 0 32rpx 4rpx; }
+/* 筛选 + 统计同一行：左侧卡池标签，右侧累计抽数 / 折算消耗 */
+.topline { display: flex; align-items: center; gap: 16rpx; }
+.filters-box { position: relative; flex: 1; min-width: 0; }
+.filters { white-space: nowrap; padding: 4rpx 0 0; }
+.filters__row { display: flex; width: max-content; gap: 10rpx; padding: 0 32rpx 4rpx; }
 .filter {
-  flex: none;
-  padding: 12rpx 22rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow: inset 0 0 0 1rpx rgba(200, 188, 170, 0.7);
+  flex: none; padding: 10rpx 20rpx; border-radius: 999rpx;
+  background: rgba(255, 255, 255, .04);
+  border: 1rpx solid var(--line);
 }
-.filter--active { background: var(--accent, #88739c); box-shadow: none; }
-.filter__text { font-size: 22rpx; color: #6c675c; letter-spacing: 1rpx; }
-.filter--active .filter__text { color: #fffdf8; }
+.filter--active {
+  background: linear-gradient(135deg, #e0c789, #b99b5b);
+  border-color: transparent;
+}
+.filter__text { font-size: 22rpx; color: var(--ink-2); letter-spacing: 1rpx; }
+.filter--active .filter__text { color: #2b2617; font-weight: 600; }
+.filters-box__fade {
+  position: absolute; z-index: 2; top: 4rpx; right: 0; bottom: 4rpx;
+  width: 56rpx; opacity: 0; pointer-events: none;
+  transition: opacity .2s ease;
+  background: linear-gradient(90deg, rgba(20, 22, 37, 0), rgba(20, 22, 37, .96));
+}
+.filters-box__fade--on { opacity: 1; }
 
-.summary {
-  display: flex;
-  align-items: center;
-  margin: 20rpx 32rpx 0;
-  padding: 20rpx 8rpx;
-  border-radius: 20rpx;
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 6rpx 20rpx rgba(120, 100, 80, 0.08);
+.statline {
+  flex: none; max-width: 360rpx;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: center;
+  gap: 2rpx 14rpx; padding: 0 32rpx;
+  font-size: 20rpx; color: var(--ink-3);
 }
-.summary__item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4rpx; }
-.summary__num { font-size: 34rpx; font-weight: 600; color: #3c374a; }
-.summary__num--gold { color: #a47727; }
-.summary__num--purple { color: #7c5aa6; }
-.summary__label { font-size: 18rpx; color: #9c9384; letter-spacing: 1rpx; }
-.summary__sep { width: 1rpx; height: 44rpx; background: #e2d6c0; }
-.summary__mats { display: flex; align-items: center; gap: 4rpx; height: 38rpx; }
-.summary__mat { width: 26rpx; height: 26rpx; }
-.summary__mat-num { font-size: 22rpx; color: #6c675c; }
+.statline__item { white-space: nowrap; }
+.statline__item--cost { width: 100%; text-align: right; }
+.statline__num { font-size: 24rpx; font-weight: 600; color: #f2f0f8; }
+.statline__num--gold { color: var(--gold); }
+.statline__num--purple { color: #b99ae6; }
+.statline__dot { color: #6b6d84; }
+.statline__mats { display: flex; align-items: center; gap: 4rpx; }
+.statline__mat { width: 22rpx; height: 22rpx; }
 
-.note {
-  display: block;
-  margin: 14rpx 32rpx 0;
-  font-size: 20rpx;
-  line-height: 1.7;
-  color: #8b837c;
+/* 图例说明：收起态是「? 说明」小胶囊；展开后末尾「收起」留白 + 下划线可点 */
+.note { margin: 12rpx 32rpx 0; font-size: 20rpx; line-height: 1.7; color: var(--ink-3); }
+.note__ask {
+  display: inline-flex; align-items: center; gap: 8rpx;
+  padding: 5rpx 16rpx 5rpx 6rpx; border-radius: 999rpx;
+  background: rgba(255, 255, 255, .04); border: 1rpx solid var(--line);
 }
+.note__ask--hover { opacity: .65; }
+.note__q {
+  width: 28rpx; height: 28rpx; flex: none; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20rpx; font-weight: 700; line-height: 1; color: #2b2617;
+  background: linear-gradient(135deg, #e0c789, #b99b5b);
+}
+.note__ask-label { font-size: 20rpx; color: var(--ink-2); }
+.note__body { display: block; }
+.note__text { font-size: 20rpx; line-height: 1.7; color: var(--ink-3); }
+.note__close {
+  margin-left: 12rpx; font-size: 20rpx; color: var(--gold);
+  text-decoration: underline; white-space: nowrap;
+}
+.note__close--hover { opacity: .65; }
+
 .warn {
-  margin: 12rpx 32rpx 0;
-  padding: 14rpx 18rpx;
-  border-radius: 14rpx;
-  background: rgba(255, 243, 235, 0.96);
-  box-shadow: inset 0 0 0 1rpx #ead3c0;
-  font-size: 20rpx;
-  line-height: 1.7;
-  color: #8a5a34;
+  margin: 12rpx 32rpx 0; padding: 14rpx 18rpx; border-radius: 8rpx;
+  background: rgba(214, 184, 112, .10);
+  border: 1rpx solid rgba(214, 184, 112, .28);
+  font-size: 20rpx; line-height: 1.7; color: #e0c789;
 }
 
-.section { margin: 28rpx 32rpx 0; }
-.section__head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14rpx; }
-.section__title { font-size: 28rpx; font-weight: 600; letter-spacing: 2rpx; color: #4d4756; }
-.section__sub { font-size: 19rpx; color: #a39884; }
+.section { margin: 20rpx 32rpx 0; }
+.section--five {
+  padding: 14rpx; border-radius: 14rpx;
+  background: linear-gradient(150deg, rgba(214, 184, 112, .10), rgba(255, 255, 255, .02));
+  border: 1rpx solid rgba(214, 184, 112, .22);
+}
+.section--four {
+  padding: 14rpx; border-radius: 14rpx;
+  background: linear-gradient(150deg, rgba(138, 99, 255, .12), rgba(255, 255, 255, .02));
+  border: 1rpx solid rgba(138, 99, 255, .22);
+}
+.section__head { display: flex; align-items: center; gap: 8rpx; margin-bottom: 12rpx; }
+.section__title { font-size: 26rpx; font-weight: 600; letter-spacing: 2rpx; color: #f2f0f8; }
+.section__title--five { color: var(--gold); }
+.section__title--four { color: #b99ae6; }
+.section__sub { font-size: 20rpx; color: var(--ink-3); margin-right: auto; }
+.section--hidden { display: none; }
 
-.grid { display: flex; flex-wrap: wrap; gap: 14rpx; }
-.grid--five .card { width: calc((100% - 28rpx) / 3); }
-.grid--four .card { width: calc((100% - 42rpx) / 4); }
-.grid--five .card__frame { height: 274rpx; }
-.grid--four .card__frame { height: 200rpx; }
-.card { display: flex; flex-direction: column; gap: 6rpx; }
-.card__frame {
-  position: relative;
-  width: 100%;
-  height: 240rpx;
-  border-radius: 12rpx;
-  overflow: hidden;
-  background: #efe7da;
-  box-shadow: 0 6rpx 16rpx rgba(76, 67, 53, 0.14), inset 0 0 0 1rpx rgba(255, 255, 255, 0.8);
+/* 不显示四星 开关：自绘勾选框，默认勾选 */
+.toggle { flex: none; display: flex; align-items: center; gap: 6rpx; }
+.toggle__box {
+  width: 28rpx; height: 28rpx; border-radius: 6rpx; flex: none;
+  border: 2rpx solid var(--gold); background: rgba(214, 184, 112, .08);
+  display: flex; align-items: center; justify-content: center;
 }
-.card__img { width: 100%; height: 100%; }
-.card__fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 40rpx;
-  color: #ad9e87;
-  font-weight: 600;
+.toggle__box--on { background: linear-gradient(135deg, #e0c789, #b99b5b); }
+.toggle__tick { font-size: 20rpx; line-height: 1; color: #2b2617; font-weight: 700; }
+.toggle__text { font-size: 20rpx; color: var(--gold); }
+.toggle--hover { opacity: .7; }
+
+.grid { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.grid--five .gcard { width: calc((100% - 24rpx) / 3); }
+.grid--four .gcard { width: calc((100% - 36rpx) / 4); }
+
+/* 记录卡：稀有度色垫相框 + 方图，角标压在卡面上 */
+.gcard { display: flex; flex-direction: column; gap: 6rpx; min-width: 0; }
+.gcard__frame {
+  position: relative; width: 100%; padding: 4rpx; box-sizing: border-box;
+  border-radius: 10rpx; background: #23253b;
+  box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, .22);
 }
-.card__luck {
-  position: absolute;
-  left: 6rpx;
-  top: 6rpx;
-  padding: 2rpx 10rpx;
-  border-radius: 999rpx;
-  background: linear-gradient(135deg, #f9e79a, #e9c65a);
-  color: #5d4318;
-  font-size: 16rpx;
+.gcard--r3 .gcard__frame { background: linear-gradient(160deg, #7fa4d8, #4a6fa8); }
+.gcard--r4 .gcard__frame { background: linear-gradient(160deg, #a988f0, #6d47c9); }
+.gcard--r5 .gcard__frame { background: linear-gradient(160deg, #e0c789, #b99b5b); }
+.gcard__media {
+  position: relative; height: 0; padding-bottom: 100%;
+  border-radius: 7rpx; overflow: hidden; background: #1a1c2e;
 }
-.card__up {
-  position: absolute;
-  right: 6rpx;
-  top: 6rpx;
-  padding: 2rpx 8rpx;
-  border-radius: 999rpx;
-  background: rgba(157, 47, 63, 0.86);
-  color: #fff6ef;
-  font-size: 15rpx;
+.gcard__img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.gcard__fallback {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 40rpx; font-weight: 600; color: var(--ink-3);
+  background: rgba(255, 255, 255, .06);
 }
-.card__gap {
-  position: absolute;
-  right: 6rpx;
-  bottom: 6rpx;
-  padding: 2rpx 10rpx;
-  border-radius: 999rpx;
-  background: rgba(36, 31, 46, 0.82);
-  color: #fdf8ee;
-  font-size: 16rpx;
+.gcard__gap {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 5rpx 0; text-align: center;
+  background: rgba(12, 13, 24, .88); color: #fff;
+  font-size: 18rpx;
 }
-.card__count {
-  position: absolute;
-  right: 6rpx;
-  bottom: 6rpx;
-  padding: 2rpx 10rpx;
-  border-radius: 999rpx;
-  background: rgba(36, 31, 46, 0.76);
-  color: #fdf8ee;
-  font-size: 16rpx;
+/* 身份角标：角色（金）/ 灵子（紫），固定在左上 */
+.gcard__kind {
+  position: absolute; left: 4rpx; top: 4rpx;
+  padding: 1rpx 6rpx; border-radius: 4rpx; font-size: 16rpx; font-weight: 600;
 }
-.card__name {
-  font-size: 21rpx;
-  color: #4d4756;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.gcard__kind--role { background: rgba(214, 184, 112, .94); color: #2b2617; }
+.gcard__kind--soul { background: rgba(138, 99, 255, .94); color: #fff; }
+.gcard__luck, .gcard__up, .gcard__count {
+  position: absolute; padding: 2rpx 8rpx; border-radius: 4rpx; font-size: 18rpx;
 }
-.card__meta {
-  font-size: 17rpx;
-  color: #a39884;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+.gcard__luck { right: 4rpx; top: 4rpx; background: linear-gradient(135deg, #e0c789, #b99b5b); color: #2b2617; }
+.gcard__up { right: 4rpx; top: 34rpx; background: rgba(157, 47, 63, .86); color: #fff6ef; }
+.gcard__count { right: 4rpx; bottom: 4rpx; background: rgba(12, 13, 24, .88); color: #fdf8ee; }
+.gcard__foot { display: flex; align-items: baseline; justify-content: space-between; gap: 6rpx; }
+.gcard__name { font-size: 22rpx; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gcard--r5 .gcard__name { color: var(--gold); }
+.gcard--r4 .gcard__name { color: #b99ae6; }
 
 .empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6rpx;
-  padding: 40rpx 24rpx;
-  border-radius: 18rpx;
-  border: 1rpx dashed #d3c6ae;
-  background: rgba(255, 253, 246, 0.6);
+  display: flex; flex-direction: column; align-items: center; gap: 6rpx;
+  padding: 40rpx 24rpx; border-radius: 12rpx;
+  border: 1rpx dashed rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .02);
 }
 .empty--mini { padding: 26rpx 20rpx; }
-.empty__symbol { font-size: 30rpx; color: #c8bda9; }
-.empty__title { font-size: 22rpx; color: #8b837c; }
-.empty__sub { font-size: 19rpx; color: #a39884; }
+.empty__symbol { font-size: 30rpx; color: var(--gold); }
+.empty__title { font-size: 22rpx; color: var(--ink-2); }
+.empty__sub { font-size: 20rpx; color: var(--ink-3); }
 
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; margin-bottom: 12rpx; }
-.toolbar__count { font-size: 19rpx; color: #9c9384; }
+.toolbar__count { font-size: 20rpx; color: var(--ink-3); }
 .rarity { display: flex; gap: 8rpx; }
-.rarity__item {
-  padding: 6rpx 14rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: inset 0 0 0 1rpx rgba(200, 188, 170, 0.7);
-}
-.rarity__item--active { background: #4e4c55; box-shadow: none; }
-.rarity__text { font-size: 18rpx; color: #6c675c; }
-.rarity__item--active .rarity__text { color: #f7f3ea; }
+.rarity__item { padding: 6rpx 14rpx; border-radius: 999rpx; background: rgba(255, 255, 255, .04); border: 1rpx solid var(--line); }
+.rarity__item--active { background: linear-gradient(135deg, #e0c789, #b99b5b); border-color: transparent; }
+.rarity__text { font-size: 20rpx; color: var(--ink-2); }
+.rarity__item--active .rarity__text { color: #2b2617; font-weight: 600; }
 
-.log { border-radius: 18rpx; overflow: hidden; background: rgba(255, 255, 255, 0.72); }
-.log__row { display: flex; align-items: center; gap: 14rpx; padding: 12rpx 16rpx; border-bottom: 1rpx solid rgba(226, 214, 192, 0.6); }
+.log { border-radius: 12rpx; overflow: hidden; background: rgba(255, 255, 255, .025); border: 1rpx solid var(--line); }
+.log__row { display: flex; align-items: center; gap: 14rpx; padding: 12rpx 16rpx; border-bottom: 1rpx solid var(--line); }
 .log__row:last-child { border-bottom: 0; }
-.log__thumb { width: 56rpx; height: 68rpx; border-radius: 8rpx; background: #efe7da; flex: none; }
-.log__thumb--fallback { display: flex; align-items: center; justify-content: center; font-size: 24rpx; color: #ad9e87; }
+.log__thumb { width: 56rpx; height: 68rpx; border-radius: 6rpx; background: #23253b; flex: none; }
+.log__thumb--r3 { box-shadow: inset 0 0 0 3rpx #7fa4d8; }
+.log__thumb--r4 { box-shadow: inset 0 0 0 3rpx #a988f0; }
+.log__thumb--r5 { box-shadow: inset 0 0 0 3rpx #e0c789; }
+.log__thumb--fallback { display: flex; align-items: center; justify-content: center; font-size: 24rpx; color: var(--ink-3); }
 .log__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
 .log__name-row { display: flex; align-items: center; gap: 8rpx; }
-.log__name { font-size: 23rpx; color: #3f3a44; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.log__up { font-size: 15rpx; color: #fff6ef; background: rgba(157, 47, 63, 0.86); padding: 1rpx 8rpx; border-radius: 999rpx; }
-.log__luck { font-size: 15rpx; color: #5d4318; background: linear-gradient(135deg, #f9e79a, #e9c65a); padding: 1rpx 8rpx; border-radius: 999rpx; }
-.log__meta { font-size: 18rpx; color: #a39884; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.log__name { min-width: 0; font-size: 24rpx; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.log__up { flex: none; font-size: 18rpx; color: #fff6ef; background: rgba(157, 47, 63, .86); padding: 1rpx 8rpx; border-radius: 4rpx; }
+.log__luck { flex: none; font-size: 18rpx; color: #2b2617; background: linear-gradient(135deg, #e0c789, #b99b5b); padding: 1rpx 8rpx; border-radius: 4rpx; }
+.log__meta { font-size: 20rpx; color: var(--ink-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .log__right { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4rpx; }
-.log__rarity { font-size: 22rpx; color: #8b837c; font-weight: 600; }
-.log__rarity--r5 { color: #a47727; }
-.log__rarity--r4 { color: #7c5aa6; }
-.log__time { font-size: 17rpx; color: #a99a8b; }
+.log__rarity { font-size: 22rpx; color: var(--ink-3); font-weight: 600; }
+.log__rarity--r5 { color: var(--gold); }
+.log__rarity--r4 { color: #b99ae6; }
+.log__time { font-size: 20rpx; color: var(--ink-3); }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 20rpx; margin-top: 16rpx; }
-.pager__btn {
-  padding: 10rpx 24rpx;
-  border-radius: 999rpx;
-  font-size: 21rpx;
-  color: #6c675c;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: inset 0 0 0 1rpx rgba(200, 188, 170, 0.8);
-}
-.pager__btn--off { opacity: 0.4; }
-.pager__label { font-size: 21rpx; color: #8b837c; }
+.pager__btn { padding: 10rpx 24rpx; border-radius: 999rpx; font-size: 21rpx; color: var(--ink-2); background: rgba(255, 255, 255, .05); border: 1rpx solid var(--line); }
+.pager__btn--off { opacity: .4; }
+.pager__label { font-size: 21rpx; color: var(--ink-3); }
 
-.foot { margin: 26rpx 32rpx 0; font-size: 18rpx; line-height: 1.7; color: #a39884; }
+.foot { display: flex; flex-direction: column; gap: 6rpx; margin: 22rpx 32rpx 0; font-size: 20rpx; line-height: 1.7; color: var(--ink-3); }
+.foot__l { color: var(--ink-3); }
+.foot__r { color: #6f7188; }
 .foot-pad { height: calc(60rpx + env(safe-area-inset-bottom)); }
 
 .modal { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; }
-.modal__mask { position: absolute; inset: 0; background: rgba(30, 26, 40, 0.45); }
+.modal__mask { position: absolute; inset: 0; background: rgba(8, 9, 18, .68); }
 .modal__box {
-  position: relative;
-  width: 580rpx;
-  padding: 32rpx 28rpx 24rpx;
-  border-radius: 24rpx;
-  background: #fffdf8;
-  box-shadow: 0 20rpx 50rpx rgba(40, 34, 30, 0.28);
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
+  position: relative; width: 580rpx; padding: 32rpx 28rpx 24rpx;
+  border-radius: 14rpx; background: #1e2034;
+  border: 1rpx solid var(--line);
+  box-shadow: 0 20rpx 50rpx rgba(0, 0, 0, .45);
+  display: flex; flex-direction: column; gap: 12rpx;
 }
-.modal__title { font-size: 30rpx; font-weight: 600; color: #3f3a44; letter-spacing: 2rpx; }
-.modal__desc { font-size: 21rpx; line-height: 1.8; color: #6c675c; }
-.modal__callout { font-size: 20rpx; line-height: 1.8; color: #8a5a34; padding: 12rpx 14rpx; border-radius: 12rpx; background: rgba(255, 243, 235, 0.9); }
-/* 重置不改每日次数：这条要显眼，避免用户以为重置能「刷新次数」 */
-.modal__quota {
-  display: flex;
-  flex-direction: column;
-  gap: 4rpx;
-  padding: 14rpx 16rpx;
-  border-radius: 12rpx;
-  background: rgba(238, 245, 240, 0.95);
-  box-shadow: inset 0 0 0 1rpx rgba(100, 140, 129, 0.24);
-}
-.modal__quota-num { font-size: 23rpx; font-weight: 600; letter-spacing: 1rpx; color: #3f6b5f; }
-.modal__quota-text { font-size: 19rpx; line-height: 1.7; color: #5f7a70; }
-.modal__actions { display: flex; gap: 10rpx; margin-top: 8rpx; }
-.modal__btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 76rpx;
-  border-radius: 14rpx;
-  font-size: 21rpx;
-  color: #5c5560;
-  background: #f3ede3;
-}
-.modal__btn--warn { background: #fdf6e2; color: #7d6122; }
-.modal__btn--danger { background: #fbe9e6; color: #9d2f3f; }
-.btn--hover { transform: scale(0.98); }
+.modal__box--compact { width: 440rpx; padding: 26rpx 24rpx 20rpx; gap: 16rpx; }
+.modal__title { font-size: 30rpx; font-weight: 600; color: #f2f0f8; letter-spacing: 2rpx; }
+.modal__desc { font-size: 21rpx; line-height: 1.7; color: var(--ink-2); }
+.modal__actions { display: flex; gap: 12rpx; margin-top: 4rpx; }
+.modal__btn { flex: 1; display: flex; align-items: center; justify-content: center; height: 68rpx; border-radius: 999rpx; font-size: 21rpx; color: var(--ink-2); background: rgba(255, 255, 255, .06); }
+.modal__btn--danger { background: rgba(157, 47, 63, .16); color: #f0a4aa; }
+.btn--hover { transform: scale(.98); }
 
-.mark {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(8rpx + env(safe-area-inset-bottom));
-  text-align: center;
-  font-size: 18rpx;
-  letter-spacing: 1rpx;
-  /* 与结果层统一：小字按 WCAG AA ≥4.5:1，原 0.72 透明仅约 2.9:1 */
-  color: #655b50;
-}
+.mark { display: block; margin-top: 4rpx; text-align: center; font-size: 20rpx; letter-spacing: 1rpx; color: #6f7188; }
 
-/* 横屏小程序布局：摘要、卡面和逐抽记录使用更宽的多列空间。 */
+/* 横屏：首屏只放筛选、统计、五星与四星收藏；卡面压到一屏内 */
 @media screen and (orientation: landscape) {
-  .bar { padding: 12rpx 28rpx 10rpx; }
-  .bar__back { width: 48rpx; height: 48rpx; font-size: 28rpx; }
-  .bar__zh { font-size: 28rpx; }
-  .bar__en { font-size: 13rpx; }
-  .bar__reset { padding: 7rpx 14rpx; font-size: 17rpx; }
-  .filters__row { padding: 0 28rpx 4rpx; gap: 8rpx; }
-  .filter { padding: 8rpx 14rpx; }
-  .filter__text { font-size: 17rpx; }
-  .summary { margin: 12rpx 28rpx 0; padding: 12rpx 8rpx; border-radius: 14rpx; }
-  .summary__num { font-size: 26rpx; }
-  .summary__label { font-size: 14rpx; }
-  .summary__sep { height: 32rpx; }
-  .summary__mat { width: 21rpx; height: 21rpx; }
-  .summary__mat-num { font-size: 17rpx; }
-  .note { margin: 8rpx 28rpx 0; font-size: 15rpx; }
-  .section { margin: 16rpx 28rpx 0; }
-  .section__head { margin-bottom: 8rpx; }
-  .section__title { font-size: 22rpx; }
-  .section__sub { font-size: 15rpx; }
-  .grid { gap: 10rpx; }
-  .grid--five .card { width: calc((100% - 40rpx) / 5); }
-  .grid--four .card { width: calc((100% - 30rpx) / 4); }
-  .grid--five .card__frame { height: 190rpx; }
-  .grid--four .card__frame { height: 150rpx; }
-  .card__frame { height: 170rpx; }
-  .card__name { font-size: 17rpx; }
-  .card__meta { font-size: 14rpx; }
-  .toolbar { margin-bottom: 8rpx; }
-  .toolbar__count { font-size: 15rpx; }
+  .hist { --gutter: 16px; }
+  .bar {
+    padding: 2rpx calc(max(96px, env(safe-area-inset-right)) + var(--gutter)) 2rpx calc(max(44px, env(safe-area-inset-left)) + var(--gutter));
+  }
+  .body {
+    box-sizing: border-box; width: 100%;
+    padding-left: calc(max(44px, env(safe-area-inset-left)) + var(--gutter));
+    padding-right: calc(max(44px, env(safe-area-inset-right)) + var(--gutter));
+  }
+  .bar__back { width: 36px; height: 36px; }
+  .bar__back-icon { width: 10px; height: 10px; border-width: 2.5px; margin-left: 4px; }
+  .bar__zh { font-size: 24rpx; }
+  .bar__en { display: none; }
+  .bar__report, .bar__reset { padding: 4rpx 10rpx; font-size: 14rpx; }
+  .bar__mark { padding: 3rpx 10rpx; font-size: 13rpx; letter-spacing: 0; }
+  .topline { gap: 10rpx; }
+  .filters__row { padding: 0 0 2rpx; gap: 6rpx; }
+  .filter { padding: 3rpx 10rpx; }
+  .filter__text { font-size: 15rpx; }
+  .filters-box__fade { top: 0; bottom: 2rpx; width: 40rpx; }
+  .statline { max-width: 300rpx; gap: 1rpx 8rpx; padding: 0; font-size: 13rpx; }
+  .statline__num { font-size: 16rpx; }
+  .statline__mats { display: none; }
+  .note { margin: 2rpx 0 0; font-size: 13rpx; }
+  .note__ask { padding: 2rpx 10rpx 2rpx 3rpx; gap: 5rpx; }
+  .note__q { width: 18rpx; height: 18rpx; font-size: 14rpx; }
+  .note__ask-label, .note__text, .note__close { font-size: 13rpx; }
+  .note__close { margin-left: 8rpx; }
+  .section { margin: 5rpx 0 0; padding: 8rpx; border-radius: 8rpx; }
+  .section__head { margin-bottom: 4rpx; }
+  .section__title { font-size: 17rpx; }
+  .section__sub { font-size: 12rpx; }
+  .toggle { gap: 4rpx; }
+  .toggle__box { width: 20rpx; height: 20rpx; border-radius: 4rpx; border-width: 1rpx; }
+  .toggle__tick { font-size: 15rpx; }
+  .toggle__text { font-size: 13rpx; }
+  .grid { gap: 6rpx; }
+  .grid--five .gcard { width: calc((100% - 56rpx) / 8); }
+  .grid--four .gcard { width: calc((100% - 56rpx) / 8); }
+  .gcard { gap: 2rpx; }
+  .gcard__frame { padding: 2rpx; border-radius: 5rpx; }
+  .gcard__media { padding-bottom: 80%; }
+  .gcard__name { font-size: 13rpx; }
+  .gcard__fallback { font-size: 20rpx; }
+  .gcard__gap, .gcard__count, .gcard__luck, .gcard__up { font-size: 11rpx; padding: 1rpx 5rpx; }
+  .gcard__kind { font-size: 10rpx; padding: 0 4rpx; left: 3rpx; top: 3rpx; }
+  .gcard__up { top: 26rpx; }
+  .gcard__gap { padding: 2rpx 0; }
+  .toolbar { margin-bottom: 6rpx; }
+  .toolbar__count { font-size: 14rpx; }
   .rarity { gap: 5rpx; }
-  .rarity__item { padding: 4rpx 9rpx; }
+  .rarity__item { padding: 3rpx 8rpx; }
   .rarity__text { font-size: 14rpx; }
   .log { display: flex; flex-wrap: wrap; }
-  .log__row { box-sizing: border-box; width: 50%; padding: 8rpx 12rpx; gap: 10rpx; }
-  .log__thumb { width: 42rpx; height: 52rpx; }
-  .log__name { font-size: 18rpx; }
-  .log__meta, .log__time { font-size: 14rpx; }
-  .log__rarity { font-size: 18rpx; }
-  .pager { margin-top: 10rpx; }
-  .pager__btn, .pager__label { font-size: 16rpx; }
-  .foot { margin: 14rpx 28rpx 0; font-size: 14rpx; }
-  .modal__box { width: 520rpx; }
+  .log__row { box-sizing: border-box; width: 50%; padding: 6rpx 12rpx; gap: 10rpx; }
+  .log__thumb { width: 38rpx; height: 48rpx; }
+  .log__name { font-size: 16rpx; }
+  .log__meta, .log__time { font-size: 13rpx; }
+  .log__rarity { font-size: 16rpx; }
+  .pager { margin-top: 8rpx; }
+  .pager__btn, .pager__label { font-size: 14rpx; }
+  .foot { flex-direction: row; justify-content: space-between; gap: 12rpx; margin: 8rpx 0 0; font-size: 12rpx; }
+  .mark { font-size: 12rpx; }
+  .modal__box--compact { width: 420rpx; }
 }
 </style>

@@ -40,21 +40,48 @@ function setFont(ctx, size, weight, family) {
   ctx.setFontSize(size);
 }
 
-/** 取图片尺寸；失败返回 null，由调用方退回首字色块。 */
-function imageInfo(src) {  return new Promise((resolve) => {
+/**
+ * 给任意异步操作套一层超时：到点按 fallback 收口，避免真机回调不触发时整条链永久挂起。
+ * 图片下载、取尺寸、出图任一环节卡住都只应降级，不应让「生成中」一直转。
+ */
+function withTimeout(promise, ms, fallback) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(fallback), ms);
+    Promise.resolve(promise)
+      .then((value) => {
+        clearTimeout(timer);
+        finish(value);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        finish(fallback);
+      });
+  });
+}
+
+/** 取图片尺寸；失败或超时返回 null，由调用方退回首字色块。 */
+function imageInfo(src) {
+  const task = new Promise((resolve) => {
     uni.getImageInfo({
       src,
       success: (res) => resolve({ path: res.path, width: res.width, height: res.height }),
       fail: () => resolve(null)
     });
   });
+  return withTimeout(task, 5000, null);
 }
 
 /** 云文件先下到本地临时路径，再取尺寸；任何一步失败都退回首字色块。 */
 function loadImage(src) {
   if (!src) return Promise.resolve(null);
   if (/^cloud:\/\//.test(src)) {
-    return new Promise((resolve) => {
+    const download = new Promise((resolve) => {
       if (typeof wx === 'undefined' || !wx.cloud || !wx.cloud.downloadFile) {
         resolve(null);
         return;
@@ -64,7 +91,8 @@ function loadImage(src) {
         success: (res) => resolve(res.tempFilePath || ''),
         fail: () => resolve(null)
       });
-    })
+    });
+    return withTimeout(download, 6000, null)
       .then((path) => (path ? imageInfo(path) : null))
       .catch(() => null);
   }
@@ -284,25 +312,59 @@ export function paintReport(ctx, scope, stat, images) {
   ctx.fillText('本地记录 · 不代表游戏真实概率', PAD + 116, 936);
 }
 
-/** 旧版 canvas 需要显式 draw 才落笔，导出前等回调。 */
-export function flushCanvas(ctx) {
+/**
+ * 旧版 canvas 需要显式 draw 才落笔，导出前等回调。
+ * 真机上画布不可见（离屏 / 后台页面）时 draw 回调可能不触发，必须加超时兜底，
+ * 否则 Promise 永久 pending，页面 loading 不消失、按钮第二次点击被 reportBusy 吞掉。
+ */
+export function flushCanvas(ctx, timeout = 800) {
   return new Promise((resolve) => {
-    ctx.draw(false, () => resolve());
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    try {
+      ctx.draw(false, finish);
+    } catch (error) {
+      finish();
+      return;
+    }
+    setTimeout(finish, timeout);
   });
 }
 
-export function canvasToFile(canvasId) {
+/** 导出临时文件；超时视为失败，交给上层降级重绘，避免卡在「生成中」。 */
+export function canvasToFile(canvasId, timeout = 4000) {
   return new Promise((resolve, reject) => {
-    uni.canvasToTempFilePath({
-      canvasId,
-      x: 0,
-      y: 0,
-      width: REPORT_W,
-      height: REPORT_H,
-      destWidth: REPORT_W,
-      destHeight: REPORT_H,
-      success: (res) => resolve(res.tempFilePath),
-      fail: (error) => reject(error)
-    });
+    let done = false;
+    const ok = (path) => {
+      if (done) return;
+      done = true;
+      resolve(path);
+    };
+    const fail = (error) => {
+      if (done) return;
+      done = true;
+      reject(error);
+    };
+    try {
+      uni.canvasToTempFilePath({
+        canvasId,
+        x: 0,
+        y: 0,
+        width: REPORT_W,
+        height: REPORT_H,
+        destWidth: REPORT_W,
+        destHeight: REPORT_H,
+        success: (res) => ok(res.tempFilePath),
+        fail
+      });
+    } catch (error) {
+      fail(error);
+      return;
+    }
+    setTimeout(() => fail(new Error('canvasToTempFilePath timeout')), timeout);
   });
 }

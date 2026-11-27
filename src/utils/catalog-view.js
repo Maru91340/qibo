@@ -17,7 +17,20 @@ const DEMO_IDS = new Set([
 const DEMO_NAME_PREFIX = '示例·';
 
 // 列表页统一来源说明：BWIKI 收录只证明来源存在，不等于官方核实；字段缺失在单项标「字段暂缺」。
-export const LIST_SOURCE_NOTE = '资料来自 BWIKI 玩家 Wiki 收录 · 收录不等于官方核实 · 公测前字段可能变动，缺项标「字段暂缺」';
+export const LIST_SOURCE_NOTE = '';
+
+// 稀有度 → 徽章色阶（SSR 金 / SR 紫 / R 蓝）；旧「五星/四星/三星」值兼容映射（云端旧快照未重发前仍可能见到）。
+export function rarityTier(rarity) {
+  const map = { SSR: 'ssr', SR: 'sr', R: 'r', 五星: 'ssr', 四星: 'sr', 三星: 'r' };
+  return map[rarity] || '';
+}
+
+// 稀有度宝石图（2026-11-24 角色卡改版）：SSR(五星)=五颗钻、SR(四星)=四颗钻，只显示宝石图标
+// 不再展示 SSR/SR 文案；R 及未知稀有度无宝石图返回空串。角色列表卡与详情页共用。
+export function rarityGem(rarity) {
+  const gems = { ssr: '/static/icons/rarity-5.png', sr: '/static/icons/rarity-4.png' };
+  return gems[rarityTier(rarity)] || '';
+}
 
 export function isDemoEntry(item) {
   if (!item) return false;

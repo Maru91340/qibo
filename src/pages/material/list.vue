@@ -1,6 +1,7 @@
 <template>
   <page-meta :page-style="sheetOpen ? 'overflow: hidden;' : ''" />
   <catalog-list
+    ref="listRef"
     @sheet="sheetOpen = $event"
     type="material"
     search-placeholder="搜材料名称、用途"
@@ -13,8 +14,12 @@
 
 <script setup>
 import { ref } from 'vue';
-import { onShareAppMessage } from '@dcloudio/uni-app';
+import { onReachBottom, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 
 const sheetOpen = ref(false);
-onShareAppMessage(() => ({ title: '材料图鉴 · 奇波小助手', path: '/pages/material/list' }));
+const listRef = ref(null);
+onReachBottom(() => listRef.value?.loadMore());
+onShareAppMessage(shareCard('材料图鉴 · 奇波小助手', '/pages/material/list'));
+onShareTimeline(() => ({ title: '材料图鉴 · 奇波小助手' }));
 </script>

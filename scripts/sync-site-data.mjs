@@ -156,10 +156,12 @@ function wikiEntry(type, row) {
     fields: [], sections: [], icon: '', verified: true
   };
   if (type === 'charWiki') {
-    entry.role = '待核实';
-    ['武器', '阵营', '种族', '战斗定位'].forEach((label) => {
+    // 职业/战斗定位优先取站点字段（如源千代=爆发），无则维持待核实；实装/限定等元数据一并收录
+    entry.role = cleanWikiText(row['职业'] || row['战斗定位'] || row.role || '').trim() || '待核实';
+    ['武器', '阵营', '种族', '战斗定位', '实装时间', '限定'].forEach((label) => {
       const v = cleanWikiText(row[label] || '').trim();
-      if (v) entry[label] = clip(v, 40);
+      if (v && label !== '战斗定位') entry[label] = clip(v, 40);
+      if (v && (label === '实装时间' || label === '限定')) entry.fields.push({ label, value: clip(v, 40) });
     });
   }
   if (type === 'qiboWiki') {
@@ -381,7 +383,8 @@ async function main() {
         if (heroId) {
           item.wikiId = heroId;
           images.avatar = imageRecord('avatar', imageByName(`Tex_icon_hero_l_${heroId}.png`), 240);
-          images.art = imageRecord('art', imageByName(`Tex_icon_hero_get_${heroId}.png`), 720);
+          // 详情立绘：优先 hero_get 大图；未上传时回退 hero_l（如源千代 1.0 新角色）
+          images.art = imageRecord('art', imageByName(`Tex_icon_hero_get_${heroId}.png`) || imageByName(`Tex_icon_hero_l_${heroId}.png`), imageByName(`Tex_icon_hero_get_${heroId}.png`) ? 720 : 576);
           images.circle = imageRecord('circle', imageByName(`Tex_hero_circle_${heroId}.png`), 100);
           images.portraitM = imageRecord('portraitM', imageByName(`Tex_icon_hero_m_${heroId}.png`), 240);
           [images.avatar, images.art, images.circle, images.portraitM].forEach(register);
@@ -513,6 +516,18 @@ async function main() {
   const keyVisual = imageByName('《蓝色星原：旅谣》11月26日正式公测.jpg');
   const keyVisualRec = imageRecord('keyVisual', keyVisual, 1280);
   if (keyVisualRec) register(keyVisualRec);
+
+  // ---- 奇波变体槽位（2026-11-24）：iconYs/cardYs + 公共闪光光效 ----
+  // collect-qibo-variants.mjs 产出的 manifest 是 image-map 的增量源；全量同步重跑会
+  // 重建 mapTypes，这里在同一位置增量并回，避免异色/闪光槽位被冲掉。manifest 缺失时跳过。
+  try {
+    const { applyVariantMap } = await import('./collect-qibo-variants.mjs');
+    const variantManifest = JSON.parse(readFileSync(join(projectRoot, 'src/data/generated/qibo-variants.json'), 'utf8'));
+    const variantSlots = applyVariantMap({ mapTypes, register, manifest: variantManifest });
+    console.log(`✔ 奇波变体槽位合并：iconYs/cardYs + shine（新增 ${variantSlots} 个）`);
+  } catch {
+    console.log('ℹ 奇波变体 manifest 缺失，跳过槽位合并（先跑 scripts/collect-qibo-variants.mjs）');
+  }
 
   // ---- 写产物 ----
   const siteCatalog = {

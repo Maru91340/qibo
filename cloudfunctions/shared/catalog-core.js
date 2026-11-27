@@ -46,6 +46,73 @@ function stringList(value, field, { max = 12, itemMax = 20 } = {}) {
   return items.map((item, index) => text(item, itemMax, `${field}[${index}]`));
 }
 
+// P2：BWIKI 装备富数据透传（详情页套装效果/主属性品质表/升星词条全靠它）。
+// 白名单曾漏掉 equip 嵌套对象，云端快照入库时整块被剥掉：
+// 列表读顶层 suit 正常、详情读 item.equip.suit 为空 →「暂无套装」假空态。
+function normalizeEquip(raw, field) {
+  if (raw === undefined || raw === null) return null;
+  if (!isObject(raw)) invalid(`${field} must be an object`, field);
+  const stats = listOf(raw.stats || [], `${field}.stats`).map((stat, index) => {
+    const statField = `${field}.stats[${index}]`;
+    if (!isObject(stat)) invalid(`${statField} must be an object`, statField);
+    return {
+      name: text(stat.name || '', 20, `${statField}.name`, { required: false }),
+      percent: stat.percent === true,
+      base0: text(stat.base0 || '', 20, `${statField}.base0`, { required: false }),
+      baseMax: text(stat.baseMax || '', 20, `${statField}.baseMax`, { required: false }),
+      init: text(stat.init || '', 20, `${statField}.init`, { required: false }),
+      max: text(stat.max || '', 20, `${statField}.max`, { required: false })
+    };
+  });
+  if (stats.length > 6) invalid(`${field}.stats exceeds 6 entries`, field);
+  const affixes = listOf(raw.affixes || [], `${field}.affixes`).map((affix, index) => {
+    const affixField = `${field}.affixes[${index}]`;
+    if (!isObject(affix)) invalid(`${affixField} must be an object`, affixField);
+    return {
+      index: Number.isInteger(affix.index) ? affix.index : 0,
+      name: text(affix.name || '', 20, `${affixField}.name`, { required: false }),
+      lv: Number.isInteger(affix.lv) ? affix.lv : 0,
+      desc: text(affix.desc || '', LIMITS.longText, `${affixField}.desc`, { required: false })
+    };
+  });
+  if (affixes.length > 12) invalid(`${field}.affixes exceeds 12 entries`, field);
+  return {
+    slot: text(raw.slot || '', 20, `${field}.slot`, { required: false }),
+    profession: text(raw.profession || '', 20, `${field}.profession`, { required: false }),
+    suit: text(raw.suit || '', 24, `${field}.suit`, { required: false }),
+    suitTwo: text(raw.suitTwo || '', LIMITS.text, `${field}.suitTwo`, { required: false }),
+    suitFour: text(raw.suitFour || '', LIMITS.longText, `${field}.suitFour`, { required: false }),
+    desc: text(raw.desc || '', LIMITS.longText, `${field}.desc`, { required: false }),
+    obtain: text(raw.obtain || '', LIMITS.text, `${field}.obtain`, { required: false }),
+    maxEnhance: Number.isInteger(raw.maxEnhance) ? raw.maxEnhance : 0,
+    stats,
+    affixes
+  };
+}
+
+// P2：家园建筑「该建筑可制作」关联（CBT3 站 /home/product/，2026-11-24 采集）。
+// 只存 名称/类型/耗时/物品图鉴 id（377/406 按名称命中 item/material/food 等）；
+// 客户端用 itemId 解析图标并跳物品详情，未命中的（家园设施等）渲染兜底徽章。
+function normalizeProducts(raw, field) {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw)) invalid(`${field} must be an array`, field);
+  if (raw.length > LIMITS.products) invalid(`${field} exceeds ${LIMITS.products} entries`, field);
+  return raw.map((product, index) => {
+    const productField = `${field}[${index}]`;
+    if (!isObject(product)) invalid(`${productField} must be an object`, productField);
+    return {
+      name: text(product.name || '', 20, `${productField}.name`),
+      tag: text(product.tag || '', 8, `${productField}.tag`, { required: false }),
+      time: text(product.time || '', 8, `${productField}.time`, { required: false }),
+      itemId: text(product.itemId || '', LIMITS.id, `${productField}.itemId`, { required: false }),
+      // 图鉴类型（item/material/food/…）：详情页按类型路由跳转（item→item、food→food 等）
+      itemType: text(product.itemType || '', 12, `${productField}.itemType`, { required: false }),
+      // 可制品图标：'<目录>:<文件名>'（item 可省目录）→ 客户端 wikiProductAsset 转云端 fileID/热链
+      icon: text(product.icon || '', 64, `${productField}.icon`, { required: false })
+    };
+  });
+}
+
 function uniqueIds(items, field, label = 'id') {
   const seen = new Set();
   items.forEach((item) => {
@@ -94,7 +161,19 @@ function normalizeMeta(payload) {
   banners.forEach((banner) => {
     if (!PATH_PATTERN.test(banner.path)) invalid(`banners path "${banner.path}" must start with /pages/`, 'banners.path');
   });
-  return { notice: text(payload.notice, LIMITS.notice, 'notice', { required: false }), sections, banners };
+  // 首页速查展示对象：云端 seed 发布时可更换（客户端 index.vue 按 id 匹配目录条目，缺失项自动跳过）；
+  // featured 整体缺省时输出空数组（内置兜底在客户端）
+  const featured = isObject(payload.featured) ? payload.featured : {};
+  const featuredList = (value, field) => (value === undefined || value === null ? [] : stringList(value, field, { max: 4, itemMax: LIMITS.id }).map((id) => id.toLowerCase()));
+  return {
+    notice: text(payload.notice, LIMITS.notice, 'notice', { required: false }),
+    sections,
+    banners,
+    featured: {
+      character: featuredList(featured.character, 'featured.character'),
+      qibo: featuredList(featured.qibo, 'featured.qibo')
+    }
+  };
 }
 
 function normalizeElement(payload) {
@@ -134,7 +213,8 @@ function normalizeFilters(filters, shape, items) {
     const used = new Set();
     items.forEach((item) => {
       const raw = item[entry.field];
-      (Array.isArray(raw) ? raw : [raw]).forEach((value) => used.add(value));
+      // 空值=未归类（如角色定位缺失），不参与筛选统计，前端仅在选择具体选项时自然排除
+      (Array.isArray(raw) ? raw : [raw]).forEach((value) => { if (value) used.add(value); });
     });
     values.slice(1).forEach((value) => {
       if (!used.has(value)) invalid(`filters.${entry.key} offers unused option "${value}"`, `filters.${entry.key}`);
@@ -145,6 +225,32 @@ function normalizeFilters(filters, shape, items) {
     result[entry.key] = values;
   });
   return result;
+}
+
+// 奇波变体布尔字段（2026-11-24）：异色/闪光/星彩来自 BWIKI「奇波一览」data-param5/6/7
+// 与页面 SMW |异色=1（采集脚本 scripts/collect-qibo-variants.mjs）。
+// filters.variants 声明可筛选的变体集合，客户端按 key 渲染「全部/有/无」切换组。
+const QIBO_VARIANT_KEYS = ['altColor', 'shiny', 'starColor'];
+
+function normalizeQiboVariants(filters, items) {
+  if (filters.variants === undefined || filters.variants === null) return [];
+  const list = listOf(filters.variants, 'filters.variants');
+  if (list.length > QIBO_VARIANT_KEYS.length) {
+    invalid(`filters.variants exceeds ${QIBO_VARIANT_KEYS.length} entries`, 'filters.variants');
+  }
+  const seen = new Set();
+  return list.map((variant, index) => {
+    const field = `filters.variants[${index}]`;
+    if (!isObject(variant)) invalid(`${field} must be an object`, field);
+    const key = text(variant.key, 20, `${field}.key`);
+    if (!QIBO_VARIANT_KEYS.includes(key)) invalid(`${field} references unsupported variant "${key}"`, field);
+    if (seen.has(key)) invalid(`${field} contains duplicate key "${key}"`, field);
+    seen.add(key);
+    if (!items.some((item) => item[key] === true)) {
+      invalid(`${field} offers "${key}" but no item flags it`, field);
+    }
+    return { key, label: text(variant.label, 8, `${field}.label`) };
+  });
 }
 
 function normalizeQibo(payload, context) {
@@ -163,6 +269,9 @@ function normalizeQibo(payload, context) {
       usage: stringList(item.usage, `${field}.usage`, { max: 8, itemMax: 20 }),
       stages: stringList(item.stages, `${field}.stages`, { max: 8, itemMax: 20 }),
       forms: stringList(item.forms || [], `${field}.forms`, { max: 8, itemMax: 20 }),
+      altColor: item.altColor === true,
+      shiny: item.shiny === true,
+      starColor: item.starColor === true,
       // 技能兼容两种形态：字符串数组（示例）或 {name,type,desc} 对象数组（BWIKI 提取）
       skills: (Array.isArray(item.skills) ? item.skills : []).slice(0, 12).map((skill, skillIndex) => {
         const skillField = `${field}.skills[${skillIndex}]`;
@@ -185,11 +294,16 @@ function normalizeQibo(payload, context) {
   });
   return {
     notice: text(payload.notice, LIMITS.notice, 'notice', { required: false }),
-    filters: normalizeFilters(isObject(payload.filters) ? payload.filters : {}, [
-      { key: 'kinds', field: 'kind' },
-      { key: 'usages', field: 'usage' },
-      { key: 'rarities', field: 'rarity' }
-    ], items),
+    filters: (() => {
+      const raw = isObject(payload.filters) ? payload.filters : {};
+      const normalized = normalizeFilters(raw, [
+        { key: 'kinds', field: 'kind' },
+        { key: 'usages', field: 'usage' },
+        { key: 'rarities', field: 'rarity' }
+      ], items);
+      const variants = normalizeQiboVariants(raw, items);
+      return variants.length ? { ...normalized, variants } : normalized;
+    })(),
     items
   };
 }
@@ -236,9 +350,9 @@ function normalizeCharacter(payload, context) {
     return {
       id: text(item.id, LIMITS.id, `${field}.id`).toLowerCase(),
       name: text(item.name, LIMITS.name, `${field}.name`),
-      title: text(item.title, 20, `${field}.title`),
+      title: text(item.title, 20, `${field}.title`, { required: false }),
       element: text(item.element, LIMITS.id, `${field}.element`).toLowerCase(),
-      role: text(item.role, 20, `${field}.role`),
+      role: text(item.role, 20, `${field}.role`, { required: false }),
       rarity: text(item.rarity, 20, `${field}.rarity`),
       desc: text(item.desc, LIMITS.text, `${field}.desc`),
       icon: text(item.icon || '', 200, `${field}.icon`, { required: false }),
@@ -301,6 +415,20 @@ function normalizeEntries(payload) {
       // icon 必须透传（BWIKI 热链）：曾经只保留文本字段导致云端同步后列表图全部丢失
       icon: text(item.icon || '', 200, `${field}.icon`, { required: false }),
       tags: stringList(item.tags || [], `${field}.tags`, { max: 10, itemMax: 20 }),
+      // P2：敌人图鉴筛选字段（元素 key / 机制特性 / 编号）与其余图鉴的可选扩展字段必须透传
+      element: text(item.element || '', 12, `${field}.element`, { required: false }),
+      // P2：装备套装名（列表筛选/卡片 tag/详情套装 Tab）
+      suit: text(item.suit || '', 24, `${field}.suit`, { required: false }),
+      // P2：副本地区（列表筛选维度；来自 CBT3 采集 areaText）
+      area: text(item.area || '', 20, `${field}.area`, { required: false }),
+      slot: text(item.slot || '', 20, `${field}.slot`, { required: false }),
+      profession: text(item.profession || '', 20, `${field}.profession`, { required: false }),
+      // P2：装备富数据（equip 嵌套对象）必须透传，详情页套装区/主属性/升星词条依赖它
+      equip: normalizeEquip(item.equip, `${field}.equip`),
+      // P2：家园建筑「该建筑可制作」列表（烹饪锅 161 条为最大值）
+      products: normalizeProducts(item.products, `${field}.products`),
+      mechanics: stringList(item.mechanics || [], `${field}.mechanics`, { max: 8, itemMax: 12 }),
+      no: text(item.no || '', 12, `${field}.no`, { required: false }),
       // P2：用途（养成/可刷）与两级分类（kind 大组 + categories 多标签）必须透传，
       // 曾被白名单剥掉导致 MP 端用途筛选无数据
       usage: stringList(item.usage || [], `${field}.usage`, { max: 6, itemMax: 10 }),

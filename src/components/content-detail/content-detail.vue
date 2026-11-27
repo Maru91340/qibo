@@ -7,7 +7,7 @@
           <view class="page-hero__title">{{ item.title }}</view>
           <view class="page-hero__sub">{{ item.summary }}</view>
           <view class="page-hero__meta">
-            <text v-if="!item.verified" class="page-hero__tag">待核实</text>
+            <text v-if="!item.verified" class="page-hero__tag">待补充</text>
             <text class="page-hero__tag">更新于 {{ item.updatedAt || updatedAt }}</text>
             <text v-for="tag in item.tags" :key="tag" class="page-hero__tag">{{ tag }}</text>
           </view>
@@ -93,6 +93,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { pushRecent } from '@/utils/recent.js';
 import { computed, ref } from 'vue';
+import { goDetail } from '@/utils/nav.js';
 import { CONTENT_NOTICE, CONTENT_UPDATED_AT, findContentItem, relatedContent } from '@/data/content.js';
 
 const props = defineProps({
@@ -143,7 +144,7 @@ function goSearch() {
 }
 
 function openRelated(entry) {
-  uni.redirectTo({ url: `/pages/${props.type}/detail?id=${entry.id}` });
+  goDetail(`/pages/${props.type}/detail?id=${entry.id}`);
 }
 </script>
 

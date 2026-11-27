@@ -1,13 +1,13 @@
 // 抽卡模拟 · 本地存档与每日次数（uni storage）
 // 存档结构：{ version:1, history:[{poolId,name,rarity,kind,isUp,at,fiveGap,luck}] }
-// 每日次数：{ date:'YYYY-MM-DD', used:0, adUsed:0 }，跨 0 点自动重置；免费 300 + 每看一次广告 300，每天最多 3 次。
+// 每日次数：{ date:'YYYY-MM-DD', used:0, adUsed:0 }，跨 0 点自动重置；免费 150 + 每看一次广告 150，每天最多 3 次。
 import { POOLS } from './pools.js';
 import { CATALOG, applyRecord, emptyStore, findPool } from './rate.js';
 
 const STORE_KEY = 'qibo-gacha-v1';
 const QUOTA_KEY = 'qibo-gacha-quota-v1';
-export const DAILY_FREE = 300;
-export const AD_BONUS = 300;
+export const DAILY_FREE = 150;
+export const AD_BONUS = 150;
 export const AD_MAX = 3;
 const HISTORY_LIMIT = 3000;
 
@@ -138,7 +138,7 @@ export function saveQuota(quota) {
   }
 }
 
-/** 剩余次数 = 300 + 已看广告 × 300 − 已用。 */
+/** 剩余次数 = 150 + 已看广告 × 150 − 已用。 */
 export function quotaRemaining(quota) {
   return Math.max(0, DAILY_FREE + quota.adUsed * AD_BONUS - quota.used);
 }

@@ -82,6 +82,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { CONTENT_NOTICE, guideCategories, guideTopics } from '@/data/content.js';
 
 const category = ref(guideCategories[0]);
@@ -108,7 +109,7 @@ function go(path) {
   if (path) uni.navigateTo({ url: path });
 }
 
-onShareAppMessage(() => ({ title: '玩法指南 · 奇波小助手', path: '/pages/guide/guide' }));
+onShareAppMessage(shareCard('玩法指南 · 奇波小助手', '/pages/guide/guide'));
 </script>
 
 <style>

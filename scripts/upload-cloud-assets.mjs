@@ -32,7 +32,7 @@ const BUCKET = (cloudConfig.match(/=\s*'cloud:\/\/[^'.]+\.([^'/]+)\//) || [])[1]
 
 // detail-assets 合法分类目录（与 site-images.js DETAIL_CATEGORY_RULES 同源）：
 // 首段必须是分类目录才允许映射，防止历史批次（如 cloud-missing/<时间戳>/<域名>/ 结构）误传错目录。
-const CATEGORY_DIRS = new Set(['资质图标', '技能图标', '灵子', '奇波图标', '物品', '敌人', '装备', '美食', 'BWIKI采集图', '其他图标']);
+const CATEGORY_DIRS = new Set(['资质图标', '技能图标', '灵子', '奇波图标', '物品', '敌人', '装备', '美食', 'BWIKI采集图', '成就分类', '其他图标']);
 // 白名单映射：本地目录（含子目录按原相对路径）→ 云目录前缀。扩充必须同步 AGENTS.md 并经用户确认。
 const WHITELIST = [
   { local: 'assets/cloud-batch-detail', cloud: 'images/detail-assets/', requireCategory: true },
@@ -40,6 +40,20 @@ const WHITELIST = [
   { local: 'assets/qibo-cbt3-patches', cloud: 'images/qibo-cbt3/' },
   // wiki 原图补传（images/wiki/ 下的分类子目录整体缺失场景，2026-11-20 探测装备/物品/角色 245 个）
   { local: 'assets/wiki-missing', cloud: 'images/wiki/' },
+  // 奇波异色图 + 公共闪光光效（2026-11-24 用户已确认）：collect-qibo-variants.mjs --stage
+  // 产出的 WebP 按分类子目录（奇波/）上传 images/wiki/奇波/，与 H5 /static/wiki 同构
+  { local: 'assets/qibo-variants', cloud: 'images/wiki/', requireCategory: true, categories: new Set(['奇波']) },
+  // 地区阵营图标（2026-11-24，--yes 前需用户确认）：collect-region-icons.py 落盘的阵营徽记/地区官图
+  // 按分类子目录（资料图/）上传 images/detail-assets/资料图/，与 site-images.js 的
+  // DETAIL_CATEGORY_RULES patchwiki → 资料图 映射同名（微信端列表/详情经 cloudDetailAsset 解析）
+  { local: 'assets/cloud-missing/region-icons', cloud: 'images/detail-assets/', requireCategory: true, categories: new Set(['资料图']) },
+  // 首页顶部 banner（2026-11-25 用户已确认）：crop-home-banner.py 裁出的公测宣传图，
+  // 云函数 getHomeConfig.banner 下发 fileID，微信端 image 直接支持 cloud://
+  { local: 'assets/home-banner', cloud: 'images/home/' },
+  // 抽卡模拟（2026-11-26 用户在定时任务指令中确认「建议放云开发就放云开发」）：
+  // scripts/build-gacha-web.mjs 把 design/gacha-assets 的 70MB PNG 压成 WebP 落到此目录，
+  // 小程序端经 src/data/gacha/assets.js 的 cloud:// 映射读取
+  { local: 'assets/gacha-web', cloud: 'images/gacha/' },
 ];
 const IMG_RE = /\.(png|jpe?g|webp|gif)$/i;
 const argv = process.argv.slice(2);
@@ -66,8 +80,10 @@ function collect() {
         // 云路径统一为 <前缀><分类>/<文件名>；历史 netloc 批次与根目录散文件对不上分类被排除）
         let cloudPath = rule.cloud + rel;
         if (rule.requireCategory) {
+          // categories：规则级分类覆盖（缺省沿用 detail-assets 的 CATEGORY_DIRS）
+          const allowed = rule.categories || CATEGORY_DIRS;
           const segs = rel.split('/');
-          if (segs.length < 2 || !CATEGORY_DIRS.has(segs[segs.length - 2])) continue;
+          if (segs.length < 2 || !allowed.has(segs[segs.length - 2])) continue;
           cloudPath = rule.cloud + segs[segs.length - 2] + '/' + segs[segs.length - 1];
         }
         list.push({ local: full, cloudPath });

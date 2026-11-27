@@ -80,7 +80,7 @@
           <view class="beast-card__title">
             <text>{{ item.name }}</text>
             <text class="ct-tag" :class="item.category === '首领' ? 'ct-tag--warn' : ''">{{ item.category }}</text>
-            <text v-if="!item.verified" class="ct-tag ct-tag--warn">待核实</text>
+            <text v-if="!item.verified" class="ct-tag ct-tag--warn">待补充</text>
           </view>
           <view class="beast-card__summary">{{ item.summary }}</view>
           <view class="chip-row">
@@ -115,7 +115,7 @@
       </view>
     </view>
 
-    <view class="ct-source">条目为公测前示例，类型、元素与应对建议待官方图鉴核实。</view>
+    <view class="ct-source">条目持续整理，类型、元素与应对建议以游戏内实际为准。</view>
   </view>
 </template>
 
@@ -125,6 +125,7 @@ import { useTheme } from '@/utils/theme.js';
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { enemyCatalog } from '@/data/manual-catalogs.js';
 import { tint } from '@/utils/format.js';
 
@@ -210,7 +211,7 @@ function goEnemy() {
   uni.navigateTo({ url: '/pages/enemy/list' });
 }
 
-onShareAppMessage(() => ({ title: '凶兽生态 · 奇波小助手', path: '/pages/beast/beast' }));
+onShareAppMessage(shareCard('凶兽生态 · 奇波小助手', '/pages/beast/beast'));
 </script>
 
 <style>

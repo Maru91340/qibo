@@ -1,6 +1,7 @@
 <template>
   <page-meta :page-style="sheetOpen ? 'overflow: hidden;' : ''" />
   <catalog-list
+    ref="listRef"
     @sheet="sheetOpen = $event"
     type="fishing"
     search-placeholder="搜鱼类、鱼竿、钓点"
@@ -13,8 +14,12 @@
 
 <script setup>
 import { ref } from 'vue';
-import { onShareAppMessage } from '@dcloudio/uni-app';
+import { onReachBottom, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 
 const sheetOpen = ref(false);
-onShareAppMessage(() => ({ title: '钓鱼图鉴 · 奇波小助手', path: '/pages/fishing/list' }));
+const listRef = ref(null);
+onReachBottom(() => listRef.value?.loadMore());
+onShareAppMessage(shareCard('钓鱼图鉴 · 奇波小助手', '/pages/fishing/list'));
+onShareTimeline(() => ({ title: '钓鱼图鉴 · 奇波小助手' }));
 </script>

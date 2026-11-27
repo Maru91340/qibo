@@ -36,18 +36,36 @@ export function cardArt(item) {
     const id = ART_ROLE[item.name];
     return id ? gachaAsset('gacha-assets/card/char-' + id + '.webp') : '';
   }
-  const key = ART_SOUL[item.name];
+  const key = soulKeyOf(item.name);
   return key ? gachaAsset('gacha-assets/card/soul-' + key + '.webp') : '';
 }
 
-/** 竖板立绘（满幅镜头）：角色走 flip/<id>，灵子走卡面图。 */
+/** 灵子名 → 卡面键的别名：池名单与映射表存在个别写法差异（原样继承自设计稿）。 */
+const SOUL_ALIAS = {
+  禁咒: '禁呪' // pools.js 映射表沿用设计稿的日文「呪」，池名单是中文「咒」
+};
+
+/** 灵子名 → 卡面键：先查原名，再查别名。 */
+function soulKeyOf(name) {
+  return ART_SOUL[name] || (SOUL_ALIAS[name] && ART_SOUL[SOUL_ALIAS[name]]) || '';
+}
+
+/** 灵子拍立得卡面（十连结果竖板专用）：游戏原生白框卡片图（tex_icon_soulessences_），
+ *  透明底自带白框/倾斜/签名；缺图返回空串由页面退回平铺卡面 soul-<key>。 */
+export function soulPolaroidArt(item) {
+  if (!item || item.kind !== '灵子') return '';
+  const key = soulKeyOf(item.name);
+  return key ? gachaAsset('gacha-assets/card/soulp-' + key + '.webp') : '';
+}
+
+/** 竖板立绘（满幅镜头）：角色走 slab/<id>（预裁剪满幅立绘，效果与设计稿焦距镜头一致；flip/<id> 原图人物居中带透明边，直接填充会只裁出中间横带），灵子走卡面图。 */
 export function slabArt(item) {
   if (!item) return '';
   if (item.kind === '角色') {
     const id = ART_ROLE[item.name];
-    return id ? gachaAsset('gacha-assets/flip/' + id + '.webp') : '';
+    return id ? gachaAsset('gacha-assets/slab/' + id + '.webp') : '';
   }
-  const key = ART_SOUL[item.name];
+  const key = soulKeyOf(item.name);
   return key ? gachaAsset('gacha-assets/card/soul-' + key + '.webp') : '';
 }
 

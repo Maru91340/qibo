@@ -9,8 +9,8 @@ import uni from '@dcloudio/vite-plugin-uni';
 // 云端种子导出（seed:export）走 esbuild 不经过 vite，仍携带全量，通过 getCatalog 下发。
 
 // 生成 gzip+base64 内联模块（运行时用 pako inflate 解出 JSON）。
-function compressedJsonModule(filePath) {
-  const compressed = gzipSync(readFileSync(filePath), { level: 9 }).toString('base64');
+function compressedJsonString(raw) {
+  const compressed = gzipSync(Buffer.from(raw, 'utf8'), { level: 9 }).toString('base64');
   return `import { inflate } from 'pako/lib/inflate.js';
     const encoded = ${JSON.stringify(compressed)};
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -22,6 +22,10 @@ function compressedJsonModule(filePath) {
       if (out < bytes.length) bytes[out++] = bits;
     }
     export default JSON.parse(inflate(bytes, { to: 'string' }));`;
+}
+
+function compressedJsonModule(filePath) {
+  return compressedJsonString(readFileSync(filePath, 'utf8'));
 }
 
 function slimCatalogPlugin() {
@@ -107,6 +111,132 @@ function station2DataPlugin() {
   };
 }
 
+// 装备富数据（collect-bwiki-equipment.py 产物，143 条套装/词条/品质点）：仅 catalog.js 引用，gzip 内联。
+function equipmentBwikiDataPlugin() {
+  return {
+    name: 'qbxzs-equipment-bwiki',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === './generated/equipment-bwiki.json' && importer && /[\\/]data[\\/]catalog\.js$/.test(importer)) {
+        return 'qbxzs-virtual-equipment-bwiki';
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== 'qbxzs-virtual-equipment-bwiki') return null;
+      const wikiPath = join(process.cwd(), 'src', 'data', 'generated', 'equipment-bwiki.json');
+      this.addWatchFile(wikiPath);
+      return compressedJsonModule(wikiPath);
+    }
+  };
+}
+
+// 敌人图鉴数据（collect-cbt3-enemy.py 产物，321 条含描述/掉落/筛选字段）：仅 catalog.js 引用；
+// 原文 404 KB 直转会再次触发主包硬上限，与其他大 JSON 一致走 gzip 内联。
+// 成就图鉴数据（collect-cbt3-achievement.py 产物，355 条含描述/点数/分类）：仅 catalog.js 引用，gzip 内联。
+function achievementDataPlugin() {
+  return {
+    name: 'qbxzs-achievement-data',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === './generated/achievement-cbt3.json' && importer && /[\\/]data[\\/]catalog\.js$/.test(importer)) {
+        return 'qbxzs-compressed-achievement';
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== 'qbxzs-compressed-achievement') return null;
+      const achPath = join(process.cwd(), 'src', 'data', 'generated', 'achievement-cbt3.json');
+      this.addWatchFile(achPath);
+      return compressedJsonModule(achPath);
+    }
+  };
+}
+
+function enemyDataPlugin() {
+  return {
+    name: 'qbxzs-enemy-data',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === './generated/enemy-cbt3.json' && importer && /[\\/]data[\\/]catalog\.js$/.test(importer)) {
+        return '\0qbxzs-compressed-enemy';
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== '\0qbxzs-compressed-enemy') return null;
+      const enemyPath = join(process.cwd(), 'src', 'data', 'generated', 'enemy-cbt3.json');
+      this.addWatchFile(enemyPath);
+      return compressedJsonModule(enemyPath);
+    }
+  };
+}
+
+// 副本图鉴数据（collect-cbt3-dungeon.py 产物，170 条含敌人阵容/奖励/筛选字段）：仅 catalog.js 引用；
+// 原文 547 KB 直转会显著抬升主包，与敌人数据一致走 gzip 内联。
+function dungeonDataPlugin() {
+  return {
+    name: 'qbxzs-dungeon-data',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === './generated/dungeon-cbt3.json' && importer && /[\\/]data[\\/]catalog\.js$/.test(importer)) {
+        return '\0qbxzs-compressed-dungeon';
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== '\0qbxzs-compressed-dungeon') return null;
+      const dungeonPath = join(process.cwd(), 'src', 'data', 'generated', 'dungeon-cbt3.json');
+      this.addWatchFile(dungeonPath);
+      return compressedJsonModule(dungeonPath);
+    }
+  };
+}
+
+// 家园建筑图鉴数据（collect-cbt3-building.py 产物，46 条含等级信息/可制品 406 条）：
+// 仅 catalog.js 引用；原文 135 KB 直转会抬升主包（硬上限余量小），与副本数据一致走 gzip 内联。
+function buildingDataPlugin() {
+  return {
+    name: 'qbxzs-building-data',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === './generated/building-cbt3.json' && importer && /[\\/]data[\\/]catalog\.js$/.test(importer)) {
+        return '\0qbxzs-compressed-building';
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== '\0qbxzs-compressed-building') return null;
+      const buildingPath = join(process.cwd(), 'src', 'data', 'generated', 'building-cbt3.json');
+      this.addWatchFile(buildingPath);
+      return compressedJsonModule(buildingPath);
+    }
+  };
+}
+
+// content.js 只消费 catalogs.json 的 guideWiki（22 条一图流），构建时仅压缩该子集内联，
+// 避免原文 JSON（~50KB）进入主包（2026-11-24 主包瘦身）。
+function contentGuideDataPlugin() {
+  return {
+    name: 'qbxzs-content-guide-data',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === './generated/catalogs.json' && importer && /[\\/]data[\\/]content\.js$/.test(importer)) {
+        return '\0qbxzs-compressed-content-guide';
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== '\0qbxzs-compressed-content-guide') return null;
+      const fullPath = join(process.cwd(), 'src', 'data', 'generated', 'catalogs.json');
+      this.addWatchFile(fullPath);
+      const full = JSON.parse(readFileSync(fullPath, 'utf8'));
+      const guide = (full.types || {}).guideWiki || { items: [] };
+      return compressedJsonString(JSON.stringify({ types: { guideWiki: guide } }));
+    }
+  };
+}
+
 // H5 dev/preview：uni 静态中间件对含中文目录的 /static 路径会 SPA fallback（返回 text/html），
 // 本地图库（src/static/wiki/<中文分类>/…）全部无法显示；这里前置拦截该前缀，
 // 手动解码读盘并按扩展名回 content-type。微信端图库被剥离，不受影响。
@@ -152,6 +282,57 @@ function wikiStaticDevPlugin() {
   };
 }
 
+// H5 dev/preview：分包里的 static（pkg-gacha/static 的场景图、BGM、音效）在小程序里走
+// /pkg-xxx/static/…，H5 没有分包概念，该 URL 会被 SPA fallback 成 index.html，
+// 预览时表现为「图不显示、音乐不出声」。这里把它映射回 src/pkg-xxx/static/… 读盘。
+const PKG_MIME = {
+  webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  gif: 'image/gif', svg: 'image/svg+xml', mp3: 'audio/mpeg', m4a: 'audio/mp4',
+  wav: 'audio/wav', ogg: 'audio/ogg'
+};
+
+function subpackageStaticMiddleware() {
+  return function subpackageStaticHandler(req, res, next) {
+    if (!req.url) return next();
+    const matched = /^\/(pkg-[a-z0-9-]+)\/static\/(.+)$/.exec(req.url.split('?')[0]);
+    if (!matched) return next();
+    let relative;
+    try {
+      relative = decodeURIComponent(matched[2]);
+    } catch {
+      return next();
+    }
+    const root = join(process.cwd(), 'src', matched[1], 'static');
+    const filePath = join(root, relative);
+    if (!filePath.startsWith(root)) return next();
+    try {
+      const data = readFileSync(filePath);
+      const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': PKG_MIME[ext] || 'application/octet-stream',
+        'Cache-Control': 'no-cache',
+        'Access-Control-Allow-Origin': '*'
+      });
+      res.end(data);
+    } catch {
+      next();
+    }
+  };
+}
+
+function subpackageStaticPlugin() {
+  return {
+    name: 'qbxzs-subpackage-static',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(subpackageStaticMiddleware());
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(subpackageStaticMiddleware());
+    }
+  };
+}
+
 function wikiStaticPreviewPlugin() {
   return {
     name: 'qbxzs-wiki-static-preview',
@@ -186,7 +367,14 @@ function wikiIndexPlugin() {
 }
 
 export default defineConfig({
-  plugins: [wikiStaticDevPlugin(), wikiStaticPreviewPlugin(), slimCatalogPlugin(), combatDataPlugin(), soulDataPlugin(), station2DataPlugin(), wikiIndexPlugin(), {
+  // dev 服务器忽略 design/ 目录（线框图/设计稿被编辑器等程序占用时 Windows watcher 抛
+  // EBUSY 会直接崩掉 dev server，2026-11-25 两次崩溃均在 design/gacha-assets）。
+  server: {
+    watch: {
+      ignored: ['**/design/**']
+    }
+  },
+  plugins: [wikiStaticDevPlugin(), wikiStaticPreviewPlugin(), subpackageStaticPlugin(), slimCatalogPlugin(), contentGuideDataPlugin(), combatDataPlugin(), soulDataPlugin(), station2DataPlugin(), enemyDataPlugin(), dungeonDataPlugin(), buildingDataPlugin(), equipmentBwikiDataPlugin(), achievementDataPlugin(), wikiIndexPlugin(), {
     name: 'qbxzs-character-details',
     enforce: 'pre',
     resolveId(source, importer) {

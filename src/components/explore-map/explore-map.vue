@@ -1,82 +1,118 @@
 <template>
-  <view class="emap">
+  <view class="emap" :class="{ 'theme-dark': dark }">
     <view class="emap__stage">
       <canvas
-        id="exploreCanvas"
+        id="mapCanvas"
         type="2d"
         class="emap__canvas"
+        :style="{ height: canvasHeight + 'rpx' }"
         @touchstart="onTouchStart"
         @touchmove="onTouchMove"
         @touchend="onTouchEnd"
+        @mousedown="onMouseDown"
+        @mousemove="onMouseMove"
+        @mouseup="onMouseUp"
+        @wheel="onWheel"
       />
-      <view class="emap__ctrl emap__ctrl--top">
-        <text class="emap__badge">自绘示意底图 · 非官方</text>
+      <view v-if="!mapReady" class="emap__loading">
+        <text>{{ loadingText }}</text>
       </view>
-      <view class="emap__ctrl emap__ctrl--btns">
+      <view class="emap__badge">
+        <text>{{ region ? region.name : '' }} · 方案A底图</text>
+      </view>
+      <view class="emap__btns">
         <view class="emap__btn" hover-class="emap__btn--hover" @tap="zoomIn">＋</view>
         <view class="emap__btn" hover-class="emap__btn--hover" @tap="zoomOut">－</view>
         <view class="emap__btn emap__btn--wide" hover-class="emap__btn--hover" @tap="resetView">全图</view>
       </view>
-      <view class="emap__legend">
-        <text>显示 {{ clusterCount }} 簇 / {{ pointCount }} 点位 · 点簇可点按放大</text>
+      <view class="emap__status">
+        <text class="emap__status__coord">{{ statusText }}</text>
+        <text class="emap__status__count">{{ countText }}</text>
       </view>
-    </view>
-    <view v-if="!mapReady" class="emap__fallback">
-      <text>示意底图需在微信小程序端查看；点位坐标请使用下方清单（复制坐标后到游戏内定位）。</text>
     </view>
   </view>
 </template>
 
 <script>
-// R2-3 自绘示意底图：全部图形由代码绘制（色块/曲线/文字），不使用任何官方或第三方图片素材；
-// 点位来自 BWIKI Data:Map（本项目已采集 11,692 个真实坐标），类型编号语义官方未公开。
+// R3 地图组件（M2）：z2 整图底图 + 真实点位渲染，逻辑与 demo/index.html 对齐
+// （docs/地图功能_ap-map站点分析与实施计划_2026-11-24.md §8.6）。
+// 渲染策略与站点一致：视口剔除 + 缩放门控（栖息地/解谜/材料低倍隐藏）+ 密集类退化为色点。
 import { useTheme } from '@/utils/theme.js';
+
+const GATED_T = { 7: true, 8: true };           // 解谜/材料：低倍率隐藏
+const GATED_SUB = '5-3';                        // 奇波栖息地：低倍率隐藏
+const GATE_ZOOM = 1.5;
+const DOT_ZOOM = 2.2;                           // 材料低于此倍率画色点
+const ICON_CAP = 1400;                          // 单帧图标上限，超出画色点
+const CAT_COLOR = {
+  1: '#38bdf8', 3: '#f59e0b', 4: '#a855f7', 5: '#10b981',
+  6: '#ef4444', 7: '#06b6d4', 8: '#84cc16', 9: '#ec4899'
+};
+const SPR_BASE = '/static/map/sprites/';
+const ICON_BASE = '/static/map/icons/';
 
 export default {
   name: 'ExploreMap',
   props: {
-    points: { type: Array, default: () => [] }
+    region: { type: Object, default: null },      // MAP_REGIONS 条目
+    markers: { type: Array, default: () => [] },  // 已按图层/搜索过滤后的解码点位
+    bypassGate: { type: Boolean, default: false },// 搜索命中时绕过缩放门控
+    doneMap: { type: Object, default: () => ({}) } // 打卡表 { [点位id]: true }
   },
+  emits: ['select', 'stats'],
   data() {
     return {
+      dark: false,
       mapReady: false,
-      clusterCount: 0,
-      pointCount: 0,
-      // 视图状态（世界坐标 → 屏幕像素）
-      vcx: 0,
-      vcy: 0,
+      loadingText: '正在加载底图…',
+      canvasHeight: 620,
+      // 视图状态（底图 2048 空间 → 屏幕像素）
+      cx: 1024,
+      cy: 1024,
       zoom: 1,
-      bounds: null,
-      regionSeeds: [],
+      fitScale: 1,
       // 内部
       ctx: null,
+      canvasNode: null,
       canvasW: 0,
       canvasH: 0,
-      dpr: 1,
       rect: null,
+      img: null,
+      imgName: '',
+      icons: {},
+      sprites: {},
+      drawn: [],
+      mouseImg: null,
+      counts: { shown: 0, filtered: 0, total: 0 },
       drag: null,
-      dark: false,
+      pinch: null,
+      touches: {},
       pendingDraw: false
     };
   },
   computed: {
-    regionGroups() {
-      const map = new Map();
-      (this.points || []).forEach((p) => {
-        if (!map.has(p.regionCode)) map.set(p.regionCode, []);
-        map.get(p.regionCode).push(p);
-      });
-      return [...map.entries()].map(([code, list]) => ({ code, list }));
+    statusText() {
+      const m = this.mouseImg;
+      if (!m) return '拖动/缩放查看，点按点位打卡';
+      return `世界 X ${m.wx}, Z ${m.wz} · 像素 ${m.ix}, ${m.iy}`;
+    },
+    countText() {
+      const c = this.counts;
+      return `视口 ${c.shown} / 激活 ${c.filtered} / 共 ${c.total} · ${this.zoom.toFixed(2)}x`;
     }
   },
   watch: {
-    points() {
-      this.recomputeBounds();
+    region() {
+      this.loadImage();
+    },
+    markers() {
+      this.requestDraw();
+    },
+    doneMap() {
       this.requestDraw();
     }
   },
   mounted() {
-    // R2-T2/F5：静态 import 主题（此前 require 在 ESM 下静默失败导致画布不跟随深色）
     try {
       const t = useTheme();
       this.dark = Boolean(t && t.isDark && t.isDark.value);
@@ -88,302 +124,372 @@ export default {
     this.mapReady = false;
   },
   methods: {
+    // ---------- 初始化 ----------
     initCanvas(attempt) {
       const tryNo = attempt || 0;
-      try {
-        const query = uni.createSelectorQuery().in(this);
-        query.select('#exploreCanvas').node();
-        query.select('#exploreCanvas').boundingClientRect();
-        query.exec((res) => {
-          const nodeRes = res && res[0];
-          const rect = res && res[1];
-          const node = nodeRes && nodeRes.node;
-          if (!node || !rect || !rect.width) {
-            // 自动化/首帧场景节点可能未就绪，重试数次后再降级
-            if (tryNo < 4) setTimeout(() => this.initCanvas(tryNo + 1), 900);
-            else this.mapReady = false;
-            return;
-          }
-          try {
-            const dpr = (uni.getSystemInfoSync().pixelRatio) || 2;
-            node.width = Math.floor(rect.width * dpr);
-            node.height = Math.floor(rect.height * dpr);
-            const ctx = node.getContext('2d');
-            ctx.scale(dpr, dpr);
-            this.ctx = ctx;
-            this.canvasW = rect.width;
-            this.canvasH = rect.height;
-            this.dpr = dpr;
-            this.rect = rect;
-            this.mapReady = true;
-            this.recomputeBounds();
-            this.draw();
-          } catch (err2) {
-            if (tryNo < 4) setTimeout(() => this.initCanvas(tryNo + 1), 900);
-            else this.mapReady = false;
-          }
-        });
-      } catch (err) {
-        if (tryNo < 4) setTimeout(() => this.initCanvas(tryNo + 1), 900);
-        else this.mapReady = false;
-      }
-    },
-    recomputeBounds() {
-      const list = this.points || [];
-      this.pointCount = list.length;
-      if (!list.length) {
-        this.bounds = null;
-        return;
-      }
-      let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
-      list.forEach((p) => {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
-      });
-      const padX = (maxX - minX) * 0.05 || 100;
-      const padY = (maxY - minY) * 0.05 || 100;
-      this.bounds = { minX: minX - padX, maxX: maxX + padX, minY: minY - padY, maxY: maxY + padY };
-      this.regionSeeds = this.regionGroups.map((g) => g.code);
-      if (this.zoom === 1) {
-        this.vcx = (this.bounds.minX + this.bounds.maxX) / 2;
-        this.vcy = (this.bounds.minY + this.bounds.maxY) / 2;
-      }
-    },
-    scale() {
-      if (!this.bounds) return 1;
-      const spanX = this.bounds.maxX - this.bounds.minX;
-      const spanY = this.bounds.maxY - this.bounds.minY;
-      const base = Math.min(this.canvasW / spanX, this.canvasH / spanY);
-      return base * this.zoom;
-    },
-    toScreen(wx, wy) {
-      const s = this.scale();
-      return {
-        x: (wx - this.vcx) * s + this.canvasW / 2,
-        y: (wy - this.vcy) * s + this.canvasH / 2
-      };
-    },
-    toWorld(sx, sy) {
-      const s = this.scale();
-      return { x: (sx - this.canvasW / 2) / s + this.vcx, y: (sy - this.canvasH / 2) / s + this.vcy };
-    },
-    requestDraw() {
-      if (this.mapReady && this.ctx) this.draw();
-      else this.pendingDraw = true;
-    },
-    seedOf(code) {
-      let h = 0;
-      String(code || '').split('').forEach((ch) => { h = (h * 31 + ch.charCodeAt(0)) % 997; });
-      return h;
-    },
-    drawLand(ctx, bounds, seed) {
-      const cx = (bounds.minX + bounds.maxX) / 2;
-      const cy = (bounds.minY + bounds.maxY) / 2;
-      const c0 = this.toScreen(cx, cy);
-      const p1 = this.toScreen(bounds.maxX, cy);
-      const p2 = this.toScreen(cx, bounds.maxY);
-      const rx = Math.abs(p1.x - c0.x) * 0.92;
-      const ry = Math.abs(p2.y - c0.y) * 0.9;
-      if (rx < 8 || ry < 8) return;
-      ctx.beginPath();
-      const SEG = 28;
-      for (let i = 0; i <= SEG; i++) {
-        const t = (i / SEG) * Math.PI * 2;
-        const wob = 1 + 0.07 * Math.sin(3 * t + seed) + 0.045 * Math.sin(7 * t + seed * 1.7);
-        const x = c0.x + Math.cos(t) * rx * wob;
-        const y = c0.y + Math.sin(t) * ry * wob;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      ctx.fillStyle = this.dark ? '#173043' : '#a8d8b0';
-      ctx.fill();
-      ctx.strokeStyle = this.dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.65)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      // 两块自绘湖泊
-      for (let k = 0; k < 2; k++) {
-        const lx = cx + (k === 0 ? -0.22 : 0.18) * (bounds.maxX - bounds.minX);
-        const ly = cy + (k === 0 ? 0.12 : -0.2) * (bounds.maxY - bounds.minY);
-        const lc = this.toScreen(lx, ly);
-        const lr = Math.max(7, Math.min(rx, ry) * (k === 0 ? 0.16 : 0.11));
-        ctx.beginPath();
-        ctx.ellipse(lc.x, lc.y, lr * 1.35, lr, 0.5 + seed * 0.01, 0, Math.PI * 2);
-        ctx.fillStyle = this.dark ? '#0e3a52' : '#8fd0e6';
-        ctx.fill();
-      }
-      // 一条自绘河流曲线
-      const r1 = this.toScreen(cx - rx * 0.5, cy - ry * 0.6);
-      const r2 = this.toScreen(cx + rx * 0.4, cy + ry * 0.55);
-      ctx.beginPath();
-      ctx.moveTo(r1.x, r1.y);
-      ctx.bezierCurveTo(r1.x + rx * 0.4, r1.y + ry * 0.2, r2.x - rx * 0.5, r2.y - ry * 0.3, r2.x, r2.y);
-      ctx.strokeStyle = this.dark ? 'rgba(64,150,190,0.55)' : 'rgba(120,190,220,0.8)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    },
-    computeClusters() {
-      const list = this.points || [];
-      const CELL = 34;
-      const buckets = new Map();
-      list.forEach((p) => {
-        const sp = this.toScreen(p.x, p.y);
-        if (sp.x < -CELL || sp.y < -CELL || sp.x > this.canvasW + CELL || sp.y > this.canvasH + CELL) return;
-        const key = `${Math.floor(sp.x / CELL)},${Math.floor(sp.y / CELL)}`;
-        let b = buckets.get(key);
-        if (!b) {
-          b = { sx: 0, sy: 0, count: 0, types: {} };
-          buckets.set(key, b);
+      const query = uni.createSelectorQuery().in(this);
+      query.select('#mapCanvas').node();
+      query.select('#mapCanvas').boundingClientRect();
+      query.exec((res) => {
+        const nodeRes = res && res[0];
+        const rect = res && res[1];
+        const node = nodeRes && nodeRes.node;
+        if (!rect || !rect.width) {
+          if (tryNo < 4) setTimeout(() => this.initCanvas(tryNo + 1), 500);
+          return;
         }
-        b.sx += sp.x;
-        b.sy += sp.y;
-        b.count += 1;
-        b.types[p.type] = (b.types[p.type] || 0) + 1;
+        // #ifdef H5
+        const el = node || document.querySelector('#mapCanvas canvas');
+        const realCanvas = el && el.tagName === 'CANVAS' ? el : el && el.querySelector && el.querySelector('canvas');
+        // #endif
+        try {
+          const dpr = (uni.getSystemInfoSync().pixelRatio) || 2;
+          const target = node || realCanvas;
+          if (!target || !target.getContext) throw new Error('canvas node 不可用');
+          const w = Math.floor(rect.width * dpr);
+          const h = Math.floor((this.canvasHeight / 2) * dpr * (rect.width ? 1 : 1));
+          target.width = w;
+          target.height = Math.floor(rect.height * dpr) || h;
+          const ctx = target.getContext('2d');
+          ctx.scale(dpr, dpr);
+          this.ctx = ctx;
+          this.canvasNode = target;
+          this.canvasW = rect.width;
+          this.canvasH = rect.height;
+          this.rect = rect;
+          this.mapReady = true;
+          this.fitView();
+          this.loadImage();
+        } catch (err2) {
+          if (tryNo < 4) setTimeout(() => this.initCanvas(tryNo + 1), 500);
+          else this.loadingText = '当前环境暂不支持地图画布，请使用下方清单';
+        }
       });
-      const clusters = [];
-      buckets.forEach((b) => {
-        let dom = 0;
-        let domCount = -1;
-        Object.keys(b.types).forEach((t) => {
-          if (b.types[t] > domCount) { domCount = b.types[t]; dom = Number(t); }
-        });
-        clusters.push({ x: b.sx / b.count, y: b.sy / b.count, count: b.count, type: dom, wx: 0, wy: 0 });
+    },
+    createImage(src, onload, onerror) {
+      let img = null;
+      // #ifdef H5
+      img = new Image();
+      // #endif
+      // #ifndef H5
+      img = this.canvasNode && this.canvasNode.createImage ? this.canvasNode.createImage() : null;
+      if (!img) return null;
+      // #endif
+      img.onload = onload || (() => this.requestDraw());
+      img.onerror = onerror || (() => { img._failed = true; this.requestDraw(); });
+      img.src = src;
+      return img;
+    },
+    loadImage() {
+      if (!this.region || !this.ctx) return;
+      if (this.imgName === this.region.img && this.img) return;
+      this.mapReady = !!this.img;
+      this.loadingText = `正在加载 ${this.region.name} 底图…`;
+      const img = this.createImage('/static/map/' + this.region.img, () => {
+        this.img = img;
+        this.imgName = this.region.img;
+        this.loadingText = '';
+        this.mapReady = true;
+        this.fitView();
+        this.requestDraw();
+      }, () => {
+        this.loadingText = '底图加载失败（微信正式包需云存储管线就绪）';
       });
-      this.clusterCount = clusters.length;
-      return clusters;
+      if (!img) this.loadingText = '当前环境暂不支持地图画布';
+    },
+    // ---------- 视图换算 ----------
+    scale() {
+      return this.fitScale * this.zoom;
+    },
+    fitView() {
+      if (!this.canvasW) return;
+      this.fitScale = Math.min(this.canvasW, this.canvasH) / 2048;
+      this.zoom = 1;
+      this.cx = 1024;
+      this.cy = 1024;
+    },
+    toScreen(ix, iy) {
+      const s = this.scale();
+      return { x: (ix - this.cx) * s + this.canvasW / 2, y: (iy - this.cy) * s + this.canvasH / 2 };
+    },
+    toImg(sx, sy) {
+      const s = this.scale();
+      return { x: (sx - this.canvasW / 2) / s + this.cx, y: (sy - this.canvasH / 2) / s + this.cy };
+    },
+    // 世界坐标（站点公式，与 utils/map-coords.js 一致；此处用于状态栏实时读数）
+    pxToWorld(ix, iy) {
+      const R = this.region;
+      if (!R) return { wx: 0, wz: 0 };
+      const k = R.origW / R.imgSize;
+      const px = ix * k;
+      const py = iy * k;
+      const u = px - R.origW / 2;
+      const v = R.origW / 2 - py;
+      const rad = R.rotation * (Math.PI / 180);
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const b = (u / R.scale) * cos - (v / R.scale) * sin;
+      const c = (u / R.scale) * sin + (v / R.scale) * cos;
+      return { wx: (b + R.originX).toFixed(1), wz: (c + R.originZ).toFixed(1) };
+    },
+    clampCenter() {
+      this.cx = Math.max(-200, Math.min(2248, this.cx));
+      this.cy = Math.max(-200, Math.min(2248, this.cy));
+    },
+    // ---------- 资源缓存 ----------
+    iconEl(name) {
+      if (!name) return null;
+      const key = 'i:' + name;
+      if (this.icons[key] !== undefined) return this.icons[key];
+      const img = this.createImage(ICON_BASE + name + '.webp');
+      this.icons[key] = img; // 加载完成/失败后 requestDraw 重绘
+      return img;
+    },
+    spriteEl(t, sub) {
+      const key = 's:' + t + '-' + sub;
+      if (this.sprites[key] !== undefined) return this.sprites[key];
+      const img = this.createImage(SPR_BASE + 's-' + t + '-' + sub + '.png');
+      this.sprites[key] = img;
+      return img;
+    },
+    // ---------- 渲染 ----------
+    requestDraw() {
+      if (this.pendingDraw) return;
+      this.pendingDraw = true;
+      setTimeout(() => { this.pendingDraw = false; this.draw(); }, 16);
     },
     draw() {
       const ctx = this.ctx;
-      if (!ctx || !this.bounds) return;
+      if (!ctx || !this.canvasW) return;
       const W = this.canvasW;
       const H = this.canvasH;
-      // 海面
-      ctx.fillStyle = this.dark ? '#0a2233' : '#bfe3ee';
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = this.dark ? '#0a1626' : '#0d1828';
       ctx.fillRect(0, 0, W, H);
-      // 参考网格
-      ctx.strokeStyle = this.dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,60,90,0.08)';
-      ctx.lineWidth = 1;
-      for (let i = 1; i < 6; i++) {
-        ctx.beginPath(); ctx.moveTo((W / 6) * i, 0); ctx.lineTo((W / 6) * i, H); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, (H / 4) * i > H ? H : (H / 4) * i); ctx.lineTo(W, (H / 4) * i > H ? H : (H / 4) * i); ctx.stroke();
+      if (!this.img || !this.mapReady) return;
+      const s = this.scale();
+      const vx = this.cx - W / 2 / s;
+      const vy = this.cy - H / 2 / s;
+      ctx.drawImage(this.img, -vx * s, -vy * s, 2048 * s, 2048 * s);
+
+      const list = this.markers || [];
+      this.counts.filtered = list.length;
+      this.counts.total = list.length;
+      const drawn = [];
+      let icons = 0;
+      let dots = 0;
+      const zoom = this.zoom;
+      const PAD = 30;
+      const doneMap = this.doneMap || {};
+      ctx.font = '600 11px sans-serif';
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        // 缩放门控（搜索命中由页面置 bypassGate 绕过）
+        const gated = GATED_T[m.t] || (m.t === 5 && m.sub === 3);
+        if (gated && zoom < GATE_ZOOM && !this.bypassGate) continue;
+        const sp = this.toScreen(m.x, m.y);
+        if (sp.x < -PAD || sp.y < -PAD || sp.x > W + PAD || sp.y > H + PAD) continue;
+        drawn.push({ m, sp });
+        const color = CAT_COLOR[m.t] || '#888';
+        const isBoss = m.t === 6;
+        const asDot = (GATED_T[m.t] && zoom < DOT_ZOOM) || icons > ICON_CAP;
+        if (asDot) {
+          ctx.globalAlpha = 0.75;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          dots += 1;
+          continue;
+        }
+        let drew = false;
+        if (isBoss && m.iconBg) {
+          const bg = this.iconEl(m.iconBg);
+          if (bg && bg.complete && !bg._failed && bg.naturalWidth) {
+            ctx.drawImage(bg, sp.x - 20, sp.y - 20, 40, 40);
+          }
+        }
+        const icon = isBoss ? this.iconEl(m.icon) : null;
+        if (icon && icon.complete && !icon._failed && icon.naturalWidth) {
+          ctx.drawImage(icon, sp.x - 15, sp.y - 17, 30, 30);
+          drew = true;
+        }
+        if (!drew) {
+          const fr = this.spriteEl(m.t, m.sub);
+          if (fr && fr.complete && !fr._failed && fr.naturalWidth) {
+            const sc = Math.min(30 / fr.naturalWidth, 32 / fr.naturalHeight, 1.6);
+            const w2 = fr.naturalWidth * sc;
+            const h2 = fr.naturalHeight * sc;
+            ctx.drawImage(fr, sp.x - w2 / 2, sp.y - h2 / 2 - 1, w2, h2);
+          } else {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        // 已打卡角标
+        if (doneMap[m.id]) {
+          ctx.fillStyle = '#28b37a';
+          ctx.beginPath();
+          ctx.arc(sp.x + 9, sp.y + 9, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#04121a';
+          ctx.font = 'bold 8px sans-serif';
+          ctx.fillText('✓', sp.x + 6.4, sp.y + 12);
+          ctx.font = '600 11px sans-serif';
+        }
+        icons += 1;
       }
-      // 陆地（每区域一块自绘大陆）
-      this.regionGroups.forEach((g) => {
-        const b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
-        g.list.forEach((p) => {
-          if (p.x < b.minX) b.minX = p.x;
-          if (p.x > b.maxX) b.maxX = p.x;
-          if (p.y < b.minY) b.minY = p.y;
-          if (p.y > b.maxY) b.maxY = p.y;
-        });
-        if (b.minX === Infinity) return;
-        this.drawLand(ctx, b, this.seedOf(g.code));
-        const label = this.toScreen((b.minX + b.maxX) / 2, b.minY);
-        ctx.fillStyle = this.dark ? 'rgba(255,255,255,0.55)' : 'rgba(20,60,50,0.6)';
-        ctx.font = '600 11px sans-serif';
-        ctx.textAlign = 'center';
-        const nameMap = { xysg: '新芽山谷', fls: '弗利斯', xllc: '待核实区域' };
-        ctx.fillText(nameMap[g.code] || g.code, label.x, Math.max(14, label.y - 4));
-        ctx.textAlign = 'left';
-      });
-      // 点簇
-      const clusters = this.computeClusters();
-      const PALETTE = ['#2fa84f', '#3f7fd9', '#8a5fd6', '#e8842a', '#d94f6b', '#1fa88f'];
-      clusters.forEach((c) => {
-        const r = Math.min(26, 9 + Math.sqrt(c.count) * 2.2);
-        ctx.beginPath();
-        ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = PALETTE[c.type % PALETTE.length];
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '600 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(c.count > 999 ? '999+' : String(c.count), c.x, c.y);
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-      });
-      // 水印与缩放提示
-      ctx.fillStyle = this.dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,40,60,0.45)';
-      ctx.font = '10px sans-serif';
-      ctx.fillText(`×${this.zoom}`, W - 34, H - 8);
+      this.drawn = drawn;
+      this.counts.shown = drawn.length;
+      this.$emit('stats', { ...this.counts });
     },
-    zoomIn() {
-      this.zoom = Math.min(8, this.zoom * 2);
-      this.draw();
-    },
-    zoomOut() {
-      this.zoom = Math.max(1, this.zoom / 2);
-      if (this.zoom === 1) this.resetView();
-      else this.draw();
-    },
-    resetView() {
-      this.zoom = 1;
-      if (this.bounds) {
-        this.vcx = (this.bounds.minX + this.bounds.maxX) / 2;
-        this.vcy = (this.bounds.minY + this.bounds.maxY) / 2;
-      }
-      this.draw();
-    },
+    // ---------- 交互 ----------
     eventPoint(e) {
-      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || {};
+      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || (e.clientX != null ? e : {});
       const x = t.x != null ? t.x : (t.clientX || 0) - (this.rect ? this.rect.left || 0 : 0);
       const y = t.y != null ? t.y : (t.clientY || 0) - (this.rect ? this.rect.top || 0 : 0);
       return { x, y };
     },
+    updateHover(p) {
+      const img = this.toImg(p.x, p.y);
+      const ix = Math.max(0, Math.min(2048, img.x));
+      const iy = Math.max(0, Math.min(2048, img.y));
+      const world = this.pxToWorld(ix, iy);
+      this.mouseImg = { ix: ix.toFixed(0), iy: iy.toFixed(0), wx: world.wx, wz: world.wz };
+    },
     onTouchStart(e) {
-      const p = this.eventPoint(e);
-      this.drag = { sx: p.x, sy: p.y, ox: this.vcx, oy: this.vcy, moved: false };
+      if (!this.mapReady) return;
+      const ts = e.touches || [];
+      for (let i = 0; i < ts.length; i++) this.touches[ts[i].identifier != null ? ts[i].identifier : i] = { x: ts[i].clientX != null ? ts[i].clientX - (this.rect ? this.rect.left : 0) : ts[i].x, y: ts[i].clientY != null ? ts[i].clientY - (this.rect ? this.rect.top : 0) : ts[i].y };
+      const keys = Object.keys(this.touches);
+      if (keys.length === 1) {
+        const p = this.touches[keys[0]];
+        this.drag = { px: p.x, py: p.y, cx: this.cx, cy: this.cy, moved: false };
+      } else if (keys.length >= 2) {
+        const pts = keys.map((k) => this.touches[k]);
+        this.pinch = { d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), zoom: this.zoom };
+        this.drag = null;
+      }
     },
     onTouchMove(e) {
-      if (!this.drag || !this.ctx) return;
-      const p = this.eventPoint(e);
-      const dx = p.x - this.drag.sx;
-      const dy = p.y - this.drag.sy;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) this.drag.moved = true;
-      const s = this.scale();
-      this.vcx = this.drag.ox - dx / s;
-      this.vcy = this.drag.oy - dy / s;
-      this.draw();
+      if (!this.mapReady) return;
+      const ts = e.touches || [];
+      for (let i = 0; i < ts.length; i++) {
+        const id = ts[i].identifier != null ? ts[i].identifier : i;
+        if (this.touches[id]) this.touches[id] = { x: ts[i].clientX != null ? ts[i].clientX - (this.rect ? this.rect.left : 0) : ts[i].x, y: ts[i].clientY != null ? ts[i].clientY - (this.rect ? this.rect.top : 0) : ts[i].y };
+      }
+      const keys = Object.keys(this.touches);
+      if (keys.length >= 2 && this.pinch) {
+        const pts = keys.map((k) => this.touches[k]);
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        this.applyZoom(this.pinch.zoom * d / this.pinch.d, mid);
+        return;
+      }
+      if (this.drag) {
+        const p = this.eventPoint(e);
+        const dx = p.x - this.drag.px;
+        const dy = p.y - this.drag.py;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) this.drag.moved = true;
+        const s = this.scale();
+        this.cx = this.drag.cx - dx / s;
+        this.cy = this.drag.cy - dy / s;
+        this.clampCenter();
+      }
+      this.updateHover(this.eventPoint(e));
+      this.requestDraw();
     },
     onTouchEnd(e) {
-      if (this.drag && !this.drag.moved) {
-        const p = this.eventPoint({ touches: e.changedTouches || [] });
-        this.handleTap(p);
+      const ended = e.changedTouches || [];
+      if (ended.length && this.drag && !this.drag.moved) {
+        const t = ended[0];
+        const p = { x: (t.clientX != null ? t.clientX - (this.rect ? this.rect.left : 0) : t.x), y: (t.clientY != null ? t.clientY - (this.rect ? this.rect.top : 0) : t.y) };
+        this.hitTest(p);
       }
-      this.drag = null;
+      const ids = ended.map((t) => (t.identifier != null ? t.identifier : 0));
+      ids.forEach((id) => delete this.touches[id]);
+      if (Object.keys(this.touches).length < 2) this.pinch = null;
+      if (!Object.keys(this.touches).length) this.drag = null;
     },
-    handleTap(p) {
-      // 命中簇 → 以该簇为中心放大；空白处 → 平移中心
-      const clusters = this.computeClusters();
-      let hit = null;
-      let best = 24;
-      clusters.forEach((c) => {
-        const d = Math.hypot(c.x - p.x, c.y - p.y);
-        if (d < best) { best = d; hit = c; }
-      });
-      if (hit) {
-        const w = this.toWorld(hit.x, hit.y);
-        this.vcx = w.x;
-        this.vcy = w.y;
-        this.zoom = Math.min(8, this.zoom * 2);
-        this.draw();
+    // H5 桌面鼠标兜底（拖拽/滚轮/点按），微信端不会触发
+    onMouseDown(e) {
+      if (!this.mapReady) return;
+      const p = this.eventPoint(e);
+      this.drag = { px: p.x, py: p.y, cx: this.cx, cy: this.cy, moved: false, mouse: true };
+    },
+    onMouseMove(e) {
+      if (!this.mapReady) return;
+      const p = this.eventPoint(e);
+      this.updateHover(p);
+      if (this.drag && this.drag.mouse) {
+        const dx = p.x - this.drag.px;
+        const dy = p.y - this.drag.py;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) this.drag.moved = true;
+        const s = this.scale();
+        this.cx = this.drag.cx - dx / s;
+        this.cy = this.drag.cy - dy / s;
+        this.clampCenter();
+        this.requestDraw();
       }
+    },
+    onMouseUp(e) {
+      if (this.drag && this.drag.mouse) {
+        if (!this.drag.moved) this.hitTest(this.eventPoint(e));
+        this.drag = null;
+      }
+    },
+    onWheel(e) {
+      if (!this.mapReady) return;
+      const p = this.eventPoint(e);
+      const delta = (e.detail && e.detail.deltaY) != null ? e.detail.deltaY : e.deltaY;
+      this.applyZoom(this.zoom * (delta > 0 ? 1 / 1.15 : 1.15), p);
+    },
+    applyZoom(nextZoom, anchorScreen) {
+      const z = Math.max(1, Math.min(8, nextZoom));
+      if (z === this.zoom) return;
+      const before = this.toImg(anchorScreen.x, anchorScreen.y);
+      this.zoom = z;
+      const after = this.toImg(anchorScreen.x, anchorScreen.y);
+      this.cx += before.x - after.x;
+      this.cy += before.y - after.y;
+      this.clampCenter();
+      this.requestDraw();
+    },
+    zoomIn() {
+      this.applyZoom(this.zoom * 1.4, { x: this.canvasW / 2, y: this.canvasH / 2 });
+    },
+    zoomOut() {
+      this.applyZoom(this.zoom / 1.4, { x: this.canvasW / 2, y: this.canvasH / 2 });
+    },
+    resetView() {
+      this.fitView();
+      this.requestDraw();
+    },
+    hitTest(p) {
+      let best = null;
+      let bestD = 18;
+      for (let i = 0; i < this.drawn.length; i++) {
+        const d = Math.hypot(this.drawn[i].sp.x - p.x, this.drawn[i].sp.y - p.y);
+        if (d < bestD) { bestD = d; best = this.drawn[i].m; }
+      }
+      if (best) this.$emit('select', best);
+    },
+    // 供页面调用：定位到点位（搜索结果/清单点击）
+    locate(marker) {
+      this.cx = marker.x;
+      this.cy = marker.y;
+      if (this.zoom < 3) this.zoom = 3;
+      this.clampCenter();
+      this.requestDraw();
     }
   }
 };
 </script>
 
 <style>
-.emap {
-  margin-top: 8rpx;
-}
-
 .emap__stage {
   position: relative;
   border-radius: 20rpx;
@@ -393,18 +499,28 @@ export default {
 
 .emap__canvas {
   width: 100%;
-  height: 560rpx;
   display: block;
-  background: #bfe3ee;
+  background: #0d1828;
 }
 
-.emap__ctrl--top {
+.emap__loading {
   position: absolute;
-  left: 12rpx;
-  top: 12rpx;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(9, 17, 32, 0.6);
+  color: #9db0cf;
+  font-size: 24rpx;
 }
 
 .emap__badge {
+  position: absolute;
+  left: 12rpx;
+  top: 12rpx;
   display: inline-flex;
   padding: 4rpx 14rpx;
   border-radius: 999rpx;
@@ -413,10 +529,10 @@ export default {
   font-size: 20rpx;
 }
 
-.emap__ctrl--btns {
+.emap__btns {
   position: absolute;
   right: 12rpx;
-  bottom: 52rpx;
+  bottom: 76rpx;
   display: flex;
   flex-direction: column;
   gap: 10rpx;
@@ -446,22 +562,21 @@ export default {
   transform: scale(0.94);
 }
 
-.emap__legend {
-  margin-top: 10rpx;
-  font-size: 22rpx;
-  color: var(--ink-3, #8a97a5);
+.emap__status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 8rpx 14rpx;
+  background: rgba(8, 14, 28, 0.85);
+  font-size: 20rpx;
+  color: #9db0cf;
 }
 
-.emap__fallback {
-  padding: 40rpx 24rpx;
-  border-radius: 20rpx;
-  border: 1rpx dashed var(--line);
-  color: var(--ink-2, #5a6a78);
-  font-size: 24rpx;
-  text-align: center;
-}
-
-.theme-dark .emap__canvas {
-  background: #0a2233;
+.theme-dark .emap__status {
+  background: rgba(8, 14, 28, 0.92);
 }
 </style>

@@ -81,6 +81,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app';
+import { shareCard } from '@/utils/share.js';
 import { useTheme } from '@/utils/theme.js';
 import { listFavs, removeFav, favPath } from '@/utils/favorites.js';
 import { listRecent, clearRecent } from '@/utils/recent.js';
@@ -143,7 +144,7 @@ function goHome() {
 
 onShow(() => refresh());
 
-onShareAppMessage(() => ({ title: '我的收藏 · 奇波小助手', path: '/pages/index/index' }));
+onShareAppMessage(shareCard('我的收藏 · 奇波小助手', '/pages/index/index'));
 </script>
 
 <style>

@@ -32,8 +32,8 @@ export function getCatalog(type) {
   const content = stored ? stored.content : bundledCatalog[type];
   const normalized = type === 'character' && content ? {
     ...content,
-    notice: '角色资料以游戏实际内容为准。',
-    items: officialItems(content.items).filter((item) => item.id !== 'char-starborn-female' && item.id !== 'char-starborn-male')
+    notice: '', // 角色图鉴页不展示任何数据说明/来源脚注
+    items: officialItems(content.items)
   } : content;
   const data = applyStation2Overlay(type, normalized);
   return {
