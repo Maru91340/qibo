@@ -1,4 +1,4 @@
-export const META_NOTICE = '奇波与角色以公测数据为准。';
+export const META_NOTICE = '';
 
 // 分组顺序即首页展示顺序；mode: card=宫格卡片 / row=紧凑行
 export const sectionGroups = [
@@ -36,7 +36,7 @@ export const sections = [
   { key: 'versus', group: 'content', title: '奇波对决', desc: '对决规则与阵容', icon: 'bookmark', accent: '#8a93a8', path: '/pages/versus/versus' },
   { key: 'ridu', group: 'content', title: '日渡尘影', desc: '剧情分类目录', icon: 'bookmark', accent: '#8a93a8', path: '/pages/ridu/ridu' },
   { key: 'wallpaper', group: 'content', title: '壁纸画廊', desc: '官方壁纸浏览', icon: 'bookmark', accent: '#8a93a8', path: '/pages/wallpaper/list' },
-  { key: 'codes', group: 'content', title: '福利码', desc: '兑换码汇总', icon: 'bookmark', accent: '#8a93a8', path: '/pages/codes/codes' },
+  { key: 'codes', group: 'content', title: '兑换码', desc: '官方兑换码汇总', icon: 'bookmark', accent: '#8a93a8', path: '/pages/codes/codes' },
   { key: 'subscribe', group: 'content', title: '订阅提醒', desc: '订阅项管理', icon: 'bookmark', accent: '#8a93a8', path: '/pages/subscribe/subscribe' },
   { key: 'wiki', group: 'content', title: '奇波百科', desc: '百科说明', icon: 'bookmark', accent: '#8a93a8', path: '/pages/wiki/wiki' },
   { key: 'settings', group: 'content', title: '设置', desc: '主题与缓存管理', icon: 'bookmark', accent: '#8a93a8', path: '/pages/settings/settings' },

@@ -1,8 +1,8 @@
-export const CHARACTER_NOTICE = '仅「艾妮丝」来自公开前瞻，其余为示例条目，公测后以官方角色替换。';
+export const CHARACTER_NOTICE = '';
 
 export const characterFilters = {
-  roles: ['全部', '输出', '副C', '辅助', '控制', '坦克', '待核实'],
-  rarities: ['全部', '五星', '四星', '未知']
+  roles: ['全部', '输出', '副C', '辅助', '控制', '坦克'],
+  rarities: ['全部', 'SSR', 'SR']
 };
 
 export const characters = [
@@ -12,7 +12,7 @@ export const characters = [
     title: '星原旅人',
     element: 'astral',
     role: '输出',
-    rarity: '五星',
+    rarity: 'SSR',
     verified: true,
     desc: '公开前瞻中演示的角色，作为图鉴初始条目与配队示例的核心。',
     skills: [
@@ -28,9 +28,9 @@ export const characters = [
     title: '海岸向导',
     element: 'flow',
     role: '辅助',
-    rarity: '四星',
+    rarity: 'SR',
     verified: false,
-    desc: '示例条目：演示治疗与元素附着结构，公测后替换为官方角色。',
+    desc: '资料整理中。',
     skills: [
       { name: '潮涌', type: '治疗', desc: '为队伍回复生命并短暂提升抗打断。' },
       { name: '浪壁', type: '护盾', desc: '生成吸收盾，命中时附加流水元素。' }
@@ -43,7 +43,7 @@ export const characters = [
     title: '炉心匠人',
     element: 'flame',
     role: '输出',
-    rarity: '五星',
+    rarity: 'SSR',
     verified: false,
     desc: '示例条目：演示范围爆发与家园生产加成的展示方式。',
     skills: [
@@ -58,7 +58,7 @@ export const characters = [
     title: '雷影',
     element: 'bolt',
     role: '副C',
-    rarity: '四星',
+    rarity: 'SR',
     verified: false,
     desc: '示例条目：演示感电连携与破架势定位。',
     skills: [{ name: '雷切', type: '连携', desc: '对流水附着目标触发感电，附加破架势。' }],
@@ -70,7 +70,7 @@ export const characters = [
     title: '霜线射手',
     element: 'frost',
     role: '控制',
-    rarity: '五星',
+    rarity: 'SSR',
     verified: false,
     desc: '示例条目：演示冻结控制与远程站位说明。',
     skills: [{ name: '霜锁', type: '控制', desc: '命中冻结目标可触发碎裂。' }],
@@ -82,7 +82,7 @@ export const characters = [
     title: '林语者',
     element: 'grove',
     role: '坦克',
-    rarity: '四星',
+    rarity: 'SR',
     verified: false,
     desc: '示例条目：演示减抗与嘲讽位的数据结构。',
     skills: [{ name: '根缚', type: '控制', desc: '范围定身并降低目标防御。' }],

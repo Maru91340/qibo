@@ -65,7 +65,7 @@ const DETAIL_CATEGORY_RULES = [
   [/icons\/enemy\//, '敌人'],
   [/icons\/equip/, '装备'],
   [/icons\/food/, '美食'],
-  [/patchwiki\.biligame\.com/, 'BWIKI采集图'],
+  [/patchwiki\.biligame\.com/, '资料图'],
   [/icons\//, '其他图标']
 ];
 let DETAIL_ASSETS_PREFIX = '';
@@ -98,6 +98,47 @@ function resolveWikiAsset(rel) {
   return WIKI_PREFIX ? WIKI_PREFIX + rel : '';
 }
 
+// 家园建筑图标（assets/wiki-missing/家园 上传产物，images/wiki/家园/）：detail-assets 目录
+// 没有家园分类，走 wiki 图库前缀分流。H5 热链 CSXYLIC 原图；微信端转 cloud:// fileID。
+const WIKI_CATEGORY_RULES = [
+  [/icons\/home\//, '家园'],
+  [/icons\/item\//, '物品']
+];
+export function cloudWikiAsset(input) {
+  const raw = String(input || '');
+  if (!/^https?:\/\//.test(raw)) return raw;
+  let prefix = '';
+  // #ifdef MP-WEIXIN
+  prefix = WIKI_PREFIX && WIKI_PREFIX.startsWith('cloud://') ? WIKI_PREFIX : '';
+  // #endif
+  if (!prefix) return raw;
+  const rule = WIKI_CATEGORY_RULES.find(([pattern]) => pattern.test(raw));
+  if (!rule) return raw;
+  const fileName = decodeURIComponent(raw.split('/').pop() || '');
+  if (!fileName) return raw;
+  return prefix + rule[1] + '/' + fileName;
+}
+
+// 可制品图标（building-cbt3 products.icon：'<目录>:<文件名>'，item 目录可省前缀）。
+// 微信端统一取 images/wiki/物品/<文件名>（采集落盘即此目录，与原站目录无关）；
+// H5 按原目录热链（pet/home 与 item 目录不同）。
+export function wikiProductAsset(icon) {
+  const raw = String(icon || '');
+  if (!raw) return '';
+  const sep = raw.indexOf(':');
+  const dir = sep > -1 ? raw.slice(0, sep) : 'item';
+  const fileName = sep > -1 ? raw.slice(sep + 1) : raw;
+  // #ifdef MP-WEIXIN
+  return WIKI_PREFIX && WIKI_PREFIX.startsWith('cloud://') ? WIKI_PREFIX + '物品/' + fileName : '';
+  // #endif
+  return `https://ap-cbt3.csxylic.com/icons/${dir}/${fileName}`;
+}
+
+// 异色系槽位（iconYs/cardYs）追加 BWIKI 按需生成外链兜底：共享环境 getTempFileURL
+// 失败或超时时，<image> 直连 Special:Redirect 302 到 patchwiki 原图
+// （image 组件加载不受 downloadFile 域名白名单约束）；本地图/云图正常时不会走到该档。
+const WIKI_ALT_SLOTS = new Set(['iconYs', 'cardYs']);
+
 // 本地/云端原图候选（有序）：H5 命中 /static/wiki，mp 命中对应的 cloud:// 目录；
 // 配置或对象不存在时返回空串，候选链直接继续使用 BWIKI / CBT3 回退。
 function wikiSources(type, item, role) {
@@ -110,6 +151,10 @@ function wikiSources(type, item, role) {
   for (const slot of WIKI_ROLE_FALLBACK[role] || [role]) {
     const source = resolveWikiAsset(entry[slot]);
     if (source) list.push(source);
+    if (WIKI_ALT_SLOTS.has(slot) && entry[slot]) {
+      const base = String(entry[slot]).split('/').pop();
+      if (base) list.push(`${REDIRECT}${encodeURIComponent(base)}`);
+    }
   }
   return list;
 }
@@ -127,13 +172,28 @@ export function wikiSlotImage(type, item, roles = ['icon']) {
   return '';
 }
 
+// 奇波闪光公共光效（2026-11-24）：Tex_pet_card_shining* 四件套是全站共享素材，
+// 随 image-map 以 shine/kibo-shine 条目透传进 wiki-runtime；H5 命中 /static/wiki，
+// 微信端转 cloud://。无索引或未上传时对应槽位为空串，页面按缺失跳过该层。
+const SHINE_ENTRY_ID = 'kibo-shine';
+export function qiboShineSources() {
+  const entry = WIKI_TYPES.shine && WIKI_TYPES.shine[SHINE_ENTRY_ID];
+  if (!entry) return {};
+  const out = {};
+  ['frame', 'glow1', 'glow2', 'glow3'].forEach((slot) => {
+    const source = resolveWikiAsset(entry[slot]);
+    if (source) out[slot] = source;
+  });
+  return out;
+}
+
 export const IMAGE_RUNTIME_VERSION = runtime.v || '';
 
 // 内置子集把 icon 压成相对路径，云端全量是完整 URL；两种形态都统一成可请求的绝对地址
 function absoluteIcon(icon) {
   const raw = String(icon || '');
   if (!raw) return '';
-  if (/^https?:\/\//.test(raw)) return raw;
+  if (/^https?:\/\//.test(raw) || raw.startsWith('cloud://')) return raw;
   return CDN + raw.replace(/^\/+/, '');
 }
 

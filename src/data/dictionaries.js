@@ -24,7 +24,7 @@ export const BATTLE_ROLES = [
 export const COMBAT_POSITIONS = {
   total: 12,
   known: ['敌方减益', '生存防御'],
-  notice: '官方战斗定位共 12 种，其余 10 种待公测客户端数据补全。'
+  notice: '战斗定位共 12 种，其余 10 种持续补全。'
 };
 
 export const RARITY_ORDER = ['SSR', 'SR', 'R'];

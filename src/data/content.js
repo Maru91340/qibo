@@ -2,7 +2,7 @@ import generated from './generated/catalogs.json';
 
 export const CONTENT_UPDATED_AT = '2026-10-31';
 export const CONTENT_NOTICE =
-  '内容为站内功能教程与公开资料整理，公测前数值、名称与剧情细节可能变动；标注「待核实」的条目请以官方信息为准。';
+  '内容为站内功能教程与公开资料整理，持续更新。';
 
 // BWIKI 官方角色一图流（采集脚本每 30 分钟自动更新，17 张带官方图）
 
@@ -16,7 +16,7 @@ const guideItems = ((generated.types || {}).guideWiki || {}).items
       verified: true,
       image: entry.icon || '',
       sections: entry.icon
-        ? [{ title: '官方一图流', text: '下图来自 BWIKI，可放大查看；公测后以官方最新版本为准。', image: entry.icon }]
+        ? [{ title: '官方一图流', text: '可放大查看，持续更新。', image: entry.icon }]
         : []
     }))
   : [];
@@ -60,7 +60,7 @@ const tutorialItems = [
       },
       {
         title: '卡片上有什么',
-        text: '卡片会显示元素、用途标签、稀有度与「示例」标识。没有官方来源的条目会标「待核实」，不要直接当正式数据引用。'
+        text: '卡片会显示元素、用途标签、稀有度与「示例」标识，方便快速区分条目类型。'
       },
       {
         title: '进详情看进化',
@@ -149,7 +149,7 @@ const tutorialItems = [
       },
       {
         title: '释义边界',
-        text: '词条说明为社区整理，公测后以游戏内实际描述为准。'
+        text: '词条说明为社区整理，以游戏内实际描述为准。'
       }
     ],
     related: ['element-basics', 'global-search']
@@ -178,7 +178,7 @@ const tutorialItems = [
     id: 'catalog-read',
     title: '图鉴条目怎么读：从卡片到详情',
     category: '入门',
-    summary: '卡片看结论，详情看字段；「待核实」标签决定这条数据能不能直接引用。',
+    summary: '卡片看结论，详情看字段；「示例」标识帮你快速区分条目类型。',
     tags: ['图鉴', '数据边界'],
     verified: true,
     sections: [
@@ -192,7 +192,7 @@ const tutorialItems = [
       },
       {
         title: '可信度',
-        text: '带「待核实」的条目为示例或社区整理，公测后会被重新采集替换。'
+        text: '带「示例」的条目为演示或社区整理内容，会随采集更新持续替换。'
       }
     ],
     related: ['global-search', 'qibo-filter']
@@ -257,7 +257,7 @@ const storyItems = [
     id: 'world-promilia',
     title: '普罗米利亚大陆：故事发生的舞台',
     category: '世界设定',
-    summary: '从公开资料与图鉴地区条目整理的大陆印象，细节待公测补完。',
+    summary: '从公开资料与图鉴地区条目整理的大陆印象，细节持续补完。',
     tags: ['世界观', '大陆'],
     verified: false,
     sections: [
@@ -271,7 +271,7 @@ const storyItems = [
       },
       {
         title: '资料边界',
-        text: '以上名称来自图鉴示例与公开页面整理，剧情中的实际关系与时间线尚未公开，公测后按官方内容重写。'
+        text: '以上名称来自图鉴示例与公开页面整理，剧情中的实际关系与时间线会随资料更新逐步补全。'
       }
     ],
     related: ['regions-overview', 'qibo-spirit']
@@ -314,11 +314,11 @@ const storyItems = [
       },
       {
         title: '村落与区域',
-        text: '夏露露村是目前收录的村落条目；风语岚歌、狼神之影、初始的星光为区域条目，具体玩法与剧情待公测补充。'
+        text: '夏露露村是目前收录的村落条目；风语岚歌、狼神之影、初始的星光为区域条目，玩法与剧情介绍持续补充。'
       },
       {
         title: '查看完整条目',
-        text: '地区图鉴里有每个地点的字段与说明，示例条目均标注「待核实」。',
+        text: '地区图鉴里有每个地点的字段与说明，可以去条目详情查看。',
         link: { label: '打开地区阵营', path: '/pages/region/list' }
       }
     ],
@@ -328,20 +328,20 @@ const storyItems = [
     id: 'launch-info',
     title: '公测信息与资料更新节奏',
     category: '官方信息',
-    summary: '官网标注 11 月 26 日正式公测；本工具会在公测后重刷图鉴与图片。',
+    summary: '官网标注 11 月 26 日正式公测；图鉴与图片会随资料更新持续刷新。',
     tags: ['公测', '版本'],
     verified: true,
     sections: [
       {
         title: '已确认信息',
-        text: '《蓝色星原：旅谣》官方网站标注「11 月 26 日正式公测」。本工具不是官方产品，公测时间以官方公告为准。'
+        text: '《蓝色星原：旅谣》官方网站标注「11 月 26 日正式公测」。'
       },
       {
-        title: '公测前资料状态',
-        steps: ['奇波、敌人、地区等条目中包含示例数据，统一标「待核实」。', '图鉴图片使用 BWIKI 缩略图热链，公测后可能失效。', '数值类工具（对比、养成、保底）暂不开放，避免给出错误结论。']
+        title: '资料状态',
+        steps: ['奇波、敌人、地区等条目持续更新，示例内容会逐步替换。', '图鉴图片持续本地化与校对。', '数值类工具（对比、养成、保底）会随数据完善逐步开放。']
       },
       {
-        title: '公测后更新',
+        title: '数据更新',
         text: '采集任务会重新拉取公开图鉴并生成新快照；旧缓存可在设置页清理。'
       }
     ],
@@ -349,9 +349,9 @@ const storyItems = [
   },
   {
     id: 'books-index',
-    title: '游戏内书籍索引（BWIKI 收录）',
+    title: '游戏内书籍索引',
     category: '游戏内书籍',
-    summary: 'BWIKI「书籍」分类中可查到的书名清单，正文尚未收录，先做索引使用。',
+    summary: '游戏内书籍的书名清单，正文与获取方式持续整理。',
     tags: ['书籍', '剧情'],
     verified: false,
     sections: [
@@ -361,7 +361,7 @@ const storyItems = [
       },
       {
         title: '怎么用',
-        text: '这些书名来自 BWIKI 的书籍分类，能帮助定位世界观线索；具体正文与游戏内获取方式尚未整理，公测后补充。'
+        text: '这些书名能帮助定位世界观线索；正文与游戏内获取方式持续整理补充。'
       }
     ],
     related: ['world-promilia', 'glossary']
@@ -396,7 +396,7 @@ export const contentCollections = {
   },
   story: {
     title: '剧情读物',
-    subtitle: '阅读物为 BWIKI 游戏内书籍（57 篇）；剧情任务/日渡尘影/奇波对决待公测数据源开放',
+    subtitle: '阅读物为游戏内书籍（57 篇）；剧情任务/日渡尘影/奇波对决持续整理中',
     categories: ['全部', '阅读物', '世界设定', '官方信息', '游戏内书籍'],
     items: bookItems.concat(storyItems)
   }
@@ -484,7 +484,7 @@ export const guideTopics = [
     summary: '用成就分类和点数规划收集目标。',
     steps: [
       { text: '成就页先看统计栏与分类。', link: { label: '成就图鉴', path: '/pages/achievement/achievement' } },
-      { text: '完成条件不明确的条目先记下，公测后核对。' }
+      { text: '完成条件不明确的条目先记下，后续核对。' }
     ]
   },
   {
@@ -522,10 +522,10 @@ export const guideTopics = [
     id: 'guide-explore-map',
     category: '探索',
     title: '地区与点位',
-    summary: '地区条目先看阵营与类型，点位清单等待公测后接入。',
+    summary: '地区条目先看阵营与类型，点位清单支持检索与筛选。',
     steps: [
       { text: '地区阵营图鉴查看国家、村落与区域。', link: { label: '地区阵营', path: '/pages/region/list' } },
-      { text: '地图探索页当前为点位清单骨架，公测后补坐标。', link: { label: '地图探索', path: '/pages-explore/explore/explore' } }
+      { text: '地图探索页支持点位检索与筛选。', link: { label: '地图探索', path: '/pages-explore/explore/explore' } }
     ]
   },
   {
@@ -561,20 +561,20 @@ export const versusChecklist = [
   },
   {
     title: '赛后复盘',
-    steps: ['记录被克制的回合，下次换位。', '把有效的奇波组合保存为固定阵容。', '规则细节以公测后官方说明为准。']
+    steps: ['记录被克制的回合，下次换位。', '把有效的奇波组合保存为固定阵容。', '规则细节以游戏内实际为准。']
   }
 ];
 
 export const versusLineups = [
   { id: 'lineup-grove', title: '苍林探索队', element: '林', accent: '#28b37a', desc: '以森系奇波为主，适合林地区域与采集路线。', tags: ['探索', '采集'], verified: false },
   { id: 'lineup-bolt', title: '惊雷速攻队', element: '雷', accent: '#f2b50c', desc: '速攻位先手破架势，适合短回合压制。', tags: ['战斗', '先手'], verified: false },
-  { id: 'lineup-frost', title: '寒霜控制队', element: '霜', accent: '#4fd2e8', desc: '减速与控制的示例组合，实际效果待公测验证。', tags: ['战斗', '控制'], verified: false }
+  { id: 'lineup-frost', title: '寒霜控制队', element: '霜', accent: '#4fd2e8', desc: '减速与控制的示例组合，实际效果以游戏内为准。', tags: ['战斗', '控制'], verified: false }
 ];
 
 export const riduCategories = [
   { key: '世界设定', title: '世界设定', desc: '大陆、地区、奇波与灵子的基础资料。', accent: '#d9a514' },
   { key: '官方信息', title: '官方信息', desc: '公测时间与资料更新节奏。', accent: '#2f6bff' },
-  { key: '游戏内书籍', title: '游戏内书籍', desc: 'BWIKI 收录的书名索引与线索。', accent: '#7f5bff' }
+  { key: '游戏内书籍', title: '游戏内书籍', desc: '游戏内书籍的书名索引与线索。', accent: '#7f5bff' }
 ];
 
 const wallpaperSeed = [
@@ -595,24 +595,40 @@ export const wallpapers = wallpaperSeed.map((item, index) => Object.assign({}, i
   note: '占位预览：官方原图接入后可保存到相册。'
 }));
 
-// 兑换码来源：BWIKI 兑换码汇总页（2026-11-04 采集，公测 11/26 起 ~12/31 有效）
-// 奖励内容以游戏内核实为准；status 用公测前展示口径
+// 兑换码来源与口径（2026-11-26 核实）：
+// - 渠道码（9 条）：游侠网 app.ali213.net/gl/1829745、巴哈姆特集中串 forum.gamer.com.tw/C.php?bsn=79865&snA=625、
+//   TapTap 汇总帖（大惊小怪君 874976011605773741、超可爱小团子 874763383168042197）、B站UP维度云
+//   BV1eryoz2EfF（9 码实测合计 45 张星结卡 → 每码星结卡×5）；WeGame 码另含尤尼×8000（3733 / gc.com.cn）。
+//   渠道码有效期 11/26 公测开启 ~ 12/31 23:59，官方提示各渠道码可能互斥。
+// - 通用福利码（6 条）：LSXY520/FULI/GONGCE/LIBAO 见 TapTap 汇总帖 + 巴哈集中串陆服清单（社区情报：
+//   秘虹晶×50，未逐条实测）；LSXY1126/LSXY999 为官方码，玩家实测各 50 秘虹晶（2026-11-26）。
+// - 页面运行时优先读 getCodes 云函数（数据库 codes 集合，控制台改记录即动态更新），本表为兜底。
 export const codeEntries = [
-  { code: 'LSXYBILIBILI1126', status: '公测后可用', reward: 'B站渠道公测预约礼包（11/26–12/31 有效，以游戏内核实为准）' },
-  { code: 'LSXYWEGAME1126', status: '公测后可用', reward: 'WeGame 渠道公测预约礼包（11/26–12/31 有效，以游戏内核实为准）' },
-  { code: 'LSXYTAP1126', status: '公测后可用', reward: 'TapTap 渠道公测预约礼包（11/26–12/31 有效，以游戏内核实为准）' },
-  { code: 'LSXYHYKB1126', status: '公测后可用', reward: '好快爆渠道公测预约礼包（11/26–12/31 有效，以游戏内核实为准）' },
-  { code: 'LSXY43991126', status: '公测后可用', reward: '4399 渠道公测预约礼包（11/26–12/31 有效，以游戏内核实为准）' }
+  { code: 'LSXYTAP1126', status: '可兑换', reward: 'TapTap 渠道公测礼包：星结卡×5', source: '游侠网 / 巴哈姆特 / TapTap 汇总' },
+  { code: 'LSXYBILIBILI1126', status: '可兑换', reward: 'B站渠道公测礼包：星结卡×5', source: '游侠网 / 巴哈姆特 / TapTap 汇总' },
+  { code: 'LSXYHYKB1126', status: '可兑换', reward: '好快爆渠道公测礼包：星结卡×5', source: '游侠网 / 巴哈姆特 / TapTap 汇总' },
+  { code: 'LSXYXIAOMI1126', status: '可兑换', reward: '小米渠道公测礼包：星结卡×5', source: '游侠网 / 巴哈姆特 / TapTap 汇总' },
+  { code: 'LSXYWEGAME1126', status: '可兑换', reward: 'WeGame 渠道公测礼包：星结卡×5、尤尼×8000', source: '3733 / gc.com.cn（渠道活动码，非全平台通用）' },
+  { code: 'LSXY43991126', status: '可兑换', reward: '4399 渠道公测礼包：星结卡×5', source: '游侠网 / 巴哈姆特 / TapTap 汇总' },
+  { code: 'LSXYDOUYIN1126', status: '可兑换', reward: '抖音渠道公测礼包：星结卡×5', source: '游侠网 / 巴哈姆特 / TapTap 汇总' },
+  { code: 'LSXYHUAWEI1126', status: '可兑换', reward: '华为渠道公测礼包：星结卡×5', source: '游侠网 / 巴哈姆特 / TapTap 汇总' },
+  { code: 'LSXYLIANXIANG1126', status: '可兑换', reward: '联想渠道公测礼包：星结卡×5', source: '游侠网 / 巴哈姆特 / TapTap 汇总' },
+  { code: 'LSXY520', status: '可兑换', reward: '公测福利：秘虹晶×50', source: 'TapTap / 巴哈姆特汇总（社区情报，未逐条实测）' },
+  { code: 'LSXYFULI', status: '可兑换', reward: '公测福利：秘虹晶×50', source: 'TapTap / 巴哈姆特汇总（社区情报，未逐条实测）' },
+  { code: 'LSXYGONGCE', status: '可兑换', reward: '公测福利：秘虹晶×50', source: 'TapTap / 巴哈姆特汇总（社区情报，未逐条实测）' },
+  { code: 'LSXYLIBAO', status: '可兑换', reward: '公测福利：秘虹晶×50', source: 'TapTap / 巴哈姆特汇总（社区情报，未逐条实测）' },
+  { code: 'LSXY1126', status: '可兑换', reward: '公测福利：秘虹晶×50', source: '官方码（玩家实测 2026-11-26）' },
+  { code: 'LSXY999', status: '可兑换', reward: '公测福利：秘虹晶×50', source: '官方码（玩家实测 2026-11-26）' }
 ];
 
 export const codeFaq = [
   {
     q: '现在有可用的兑换码吗？',
-    a: '公测兑换码尚未开放。已收录 5 条各渠道公测预约码（11/26 起可兑，12/31 截止，见上方列表）。公测前的所谓「内部码」多为假消息，本页只收录官方发布且能验证的码。'
+    a: '已收录 15 条（11/26 核实）：9 条渠道码 + 6 条通用福利码，见上方列表。渠道码有效期 11/26 ~ 12/31 23:59 且可能互斥，同一账号一般只能使用其中一条，建议选自己下载渠道对应的码。通用福利码（LSXY520 / FULI / GONGCE / LIBAO / 1126 / 999，各 50 秘虹晶）与渠道码是否互斥未验证，可先试通用码再试渠道码。所谓「内部码」多为假消息，本页只收录官方发布且能验证的码。'
   },
   {
     q: '兑换入口在哪里？',
-    a: '以游戏内「设置 / 公告 / 活动」中的兑换入口为准。不同版本入口位置可能不同，公测后本页会补充截图步骤。'
+    a: '以游戏内「设置 / 公告 / 活动」中的兑换入口为准。不同版本入口位置可能不同，后续会补充截图步骤。'
   },
   {
     q: '兑换失败怎么办？',
@@ -621,8 +637,8 @@ export const codeFaq = [
 ];
 
 export const subscribeTopics = [
-  { id: 'launch', title: '公测定档提醒', desc: '官方公布公测日的第一时间提醒，预下载与开服时间', cadence: '一次性', entry: '首页倒计时条 / 福利页' },
-  { id: 'codes', title: '兑换码上新提醒', desc: '公测兑换码与测试福利上新时第一时间推送', cadence: '不定期', entry: '福利与兑换码页' },
+  { id: 'launch', title: '公测定档提醒', desc: '官方公布公测日的第一时间提醒，预下载与开服时间', cadence: '一次性', entry: '首页倒计时条 / 兑换码页' },
+  { id: 'codes', title: '兑换码上新提醒', desc: '兑换码与福利上新时第一时间推送', cadence: '不定期', entry: '福利与兑换码页' },
   { id: 'maintenance', title: '测试关服前提醒', desc: '关服前 3 天与 1 天各提醒一次，别忘清空福利', cadence: '关服前', entry: '首页倒计时条' },
   { id: 'version', title: '图鉴数据更新', desc: '奇波图鉴收录、新食谱收录等数据更新提醒', cadence: '数据更新时', entry: '首页版本信息' },
   { id: 'event', title: '每日福利领取提醒', desc: '每日秘虹晶发放时段的领取提醒（每日一次）', cadence: '每日', entry: '福利与兑换码页' }

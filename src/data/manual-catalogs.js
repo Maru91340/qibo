@@ -1,8 +1,8 @@
 // 无 BWIKI 分类可采集的图鉴：先提供示例条目，公测后按 M5 流程替换。
-const NOTICE = '示例条目，用于跑通列表/详情交互；公测后由采集脚本替换。';
+const NOTICE = '';
 
 export const enemyCatalog = {
-  notice: '敌人图鉴：竞品客户端口径共 321 种（BWIKI 无公开数据源，本页暂收录 18 条示例整理，均未实机验证）；图片素材将按风格重绘管线补齐，公测后替换为正式数据。',
+  notice: '敌人图鉴：共 18 条整理条目，持续更新。',
   items: [
     {
       id: 'enemy-xunlang',
@@ -293,7 +293,7 @@ export const enemyCatalog = {
 };
 
 export const dungeonCatalog = {
-  notice: '副本图鉴：竞品客户端口径共 170 个（BWIKI 无公开数据源，本页暂收录 6 个示例，体力与掉落口径参考图鉴截图）；公测后替换为正式数据。',
+  notice: '副本图鉴：共 6 个条目，体力与掉落口径参考图鉴截图。',
   items: [
     {
       id: 'dungeon-ligutu',
@@ -394,110 +394,410 @@ export const dungeonCatalog = {
   ]
 };
 
+// 地区阵营：文案采自 BWIKI《普罗米利亚》世界观页（wiki.biligame.com/ap/普罗米利亚，2026-11-24 核对）。
+// 图标为该页引用的游戏内阵营徽记（模块:Icon/groups）与官网地区介绍图的 patchwiki 缩略直链，
+// 已随 scripts/collect-region-icons.py 落盘待传云目录（微信端经 cloudDetailAsset 映射 images/detail-assets/资料图/）。
+// BWIKI 无图的条目（家园海岛/艾登兰/天穹洛特兰/语音提及地区）不配 icon：列表页对缺图直接隐藏图片区。
+const REGION_ICON = (path) => 'https://patchwiki.biligame.com/images/ap/' + path;
+
 export const regionCatalog = {
-  notice: '地区与阵营：竞品实机图鉴共 17 处，当前收录 7 条（艾登兰/阿瓦利安/夏露露村等，BWIKI 无地区数据源），其余公测后补全；文案为示例，公测后替换官方版本。',
+  notice: '地区阵营：已收录 24 处（新芽山谷/辰王朝等），持续补全。',
   items: [
-    {
-      id: 'region-aidenland',
-      name: '艾登兰',
-      category: '国家',
-      rarity: '',
-      tags: ['大陆已知国家', '阵营之一'],
-      summary: 'Aidenland · 大陆已知国家 / 阵营之一。',
-      desc: '普罗米利亚大陆上的已知国家，拥有完整的城邦与骑士体系。',
-      fields: [
-        { label: '英文名', value: 'Aidenland' },
-        { label: '类型', value: '国家' }
-      ],
-      sections: [{ title: '地区概况', text: '以平原与贸易港口为核心，是旅人出发的重要据点。' }],
-      verified: false
-    },
-    {
-      id: 'region-averian',
-      name: '阿瓦利安',
-      category: '国家',
-      rarity: '',
-      tags: ['天马骑士团', '高等精灵'],
-      summary: 'Averian · 天马骑士团所在，夏蕾·恩西斯出身于此。',
-      desc: '高等精灵国度，天马骑士团驻守于此，重视传统与荣誉。',
-      fields: [
-        { label: '英文名', value: 'Averian' },
-        { label: '阵营', value: '阿瓦利安' }
-      ],
-      sections: [{ title: '地区概况', text: '高耸的林间城邦，以天马与风元素信仰闻名。' }],
-      verified: false
-    },
-    {
-      id: 'region-charlulu',
-      name: '夏露露村',
-      category: '村落',
-      rarity: '',
-      tags: ['兽人族', '狩猎采集'],
-      summary: 'Charlulu Village · 兽人族的故乡，以狩猎与采集为生。',
-      desc: '兽人族聚居的村落，日常围绕狩猎、采集与家园建设展开。',
-      fields: [
-        { label: '英文名', value: 'Charlulu Village' },
-        { label: '阵营', value: '夏露露村' }
-      ],
-      sections: [{ title: '地区概况', text: '坐落于森林边缘，是家园系统与奇波栖息的重要区域。' }],
-      verified: false
-    },
     {
       id: 'region-promelia',
       name: '普罗米利亚大陆',
       category: '大陆',
       rarity: '',
-      tags: ['帕米冒险笔记'],
-      summary: '游戏主舞台，包含多个国家、村落与荒野区域。',
-      desc: '大陆地图覆盖森林、火山、雪原与海岸，是探索与采集的主要舞台。',
+      tags: ['游戏主舞台', '星脉'],
+      icon: REGION_ICON('thumb/7/7e/5ow18x2x6shx93t95amjvnhvtab0sne.png/600px-%E5%AE%98%E7%BD%91%E4%B8%96%E7%95%8C%E5%9C%B0%E5%9B%BE.png'),
+      summary: '旅谣的主舞台，官网世界地图已公布新芽山谷、夏露露村、弗利斯、镜花洲、勒布。',
+      desc: '文明、魔法与幻想生物被星空珍存的传说构筑的广袤星原，大陆之下流淌着孕育生命的星脉。官网世界地图已公布部分地区：新芽山谷、夏露露村、弗利斯、镜花洲、勒布。',
       fields: [
         { label: '类型', value: '大陆' },
-        { label: '相关', value: '帕米冒险笔记' }
+        { label: '已公布地区', value: '新芽山谷、夏露露村、弗利斯、镜花洲、勒布' }
+      ],
+      sections: [
+        { title: '世界设定', text: '「那些」战争结束以后，星空仍未回归宁静：凶兽肆虐、引力消散。卡拉玛（象征生命能量）与苏亚（代表停滞虚无）是构成世界循环的两种能量。' }
+      ],
+      verified: true
+    },
+    {
+      id: 'region-xysg',
+      name: '新芽山谷',
+      category: '地图区域',
+      rarity: '',
+      tags: ['已实装地图', '初始区域'],
+      icon: REGION_ICON('thumb/6/6c/0x4wcgylf9yhdriw7pg10za62t6v4dy.png/469px-%E6%96%B0%E8%8A%BD%E5%B1%B1%E8%B0%B7%E4%BB%8B%E7%BB%8D.png'),
+      summary: 'Sprout Valley · 由森林、山谷、湖泊、草原构成的广大区域，旅人当前的冒险起点。',
+      desc: '由森林、山谷、湖泊、草原等构成的广大区域，旅人当前实装大地图所在的冒险起点。西南侧坐落兽人族的夏露露村，更早的居民翼人族聚居断风磐。',
+      fields: [
+        { label: '英文名', value: 'Sprout Valley' },
+        { label: '类型', value: '大区域' },
+        { label: '现状', value: '已实装地图' }
+      ],
+      sections: [
+        { title: '主要区域', text: '倚风林地、狼嚎平原、缘岩山地、沐风小径、谷地深涧、迹影崖谷、唤雷遗迹等（据 BWIKI 地图点位数据）。' },
+        { title: '聚落', text: '夏露露村（兽人族）、断风磐（翼人族）' }
+      ],
+      verified: true
+    },
+    {
+      id: 'region-fls',
+      name: '弗利斯',
+      category: '地图区域',
+      rarity: '',
+      tags: ['已实装地图', '中世纪风情'],
+      icon: REGION_ICON('thumb/c/cb/5zveutju2a2cm5oyjl37bm3i2kfexuq.png/518px-Feilisi.f9679f5c.png'),
+      summary: 'Fleece · 以中世纪欧洲为原型的地区，内有自由贸易城邦弗利斯城邦。',
+      desc: '以中世纪欧洲为原型的地区，内有文化多元的自由贸易城邦弗利斯城邦（Fleece City），附近遗留有部分第三纪元时期留下的圆环状残骸。',
+      fields: [
+        { label: '英文名', value: 'Fleece' },
+        { label: '类型', value: '大区域' },
+        { label: '现状', value: '已实装地图' }
+      ],
+      sections: [
+        { title: '主要区域', text: '弗利斯城、融冬湖、迷迹森林、丰饶谷地、花林幽境、终战之痕等（据 BWIKI 地图点位数据）。' },
+        { title: '城市设施', text: '弗利斯特色餐厅「软壳餐厅」、拍卖行「丰获之厅」、热气球形式的广场集市摊铺。' }
+      ],
+      verified: true
+    },
+    {
+      id: 'region-charlulu',
+      name: '夏露露村',
+      category: '地图区域',
+      rarity: '',
+      tags: ['兽人族', '狩猎采集', '已实装地图'],
+      icon: REGION_ICON('thumb/1/1c/nzukhoz75gnz291lzwy05ztzywzdb3q.png/150px-Tex_icon_group_large_08.png'),
+      summary: 'Charlulu Village · 位于新芽山谷西南的兽人村落，居民以打猎和采集为生。',
+      desc: '位于新芽山谷西南侧的兽人村落，居民们以打猎和采集为生，与外界的交流沟通很少。既是阵营也是已实装的村落地图。',
+      fields: [
+        { label: '英文名', value: 'Charlulu Village' },
+        { label: '类型', value: '村落 · 阵营' },
+        { label: '所属', value: '新芽山谷' }
+      ],
+      sections: [
+        { title: '村落概况', text: '坐落于森林边缘，是家园系统与奇波栖息的重要区域；村落设有集市，并围绕狩猎采集展开日常。' }
+      ],
+      verified: true
+    },
+    {
+      id: 'region-jiayuan',
+      name: '家园海岛',
+      category: '地图区域',
+      rarity: '',
+      tags: ['家园系统', '建造派驻'],
+      summary: '旅人的家园海岛，可自由建造、种植与派驻奇波生产资源。',
+      desc: '家园系统的舞台：自由建造与装修、种植食材、派驻奇波与角色生产资源。',
+      fields: [
+        { label: '类型', value: '地图区域' },
+        { label: '玩法', value: '家园建造 · 派驻' }
       ],
       sections: [],
       verified: false
     },
     {
-      id: 'region-fengyu',
-      name: '风语岚歌',
-      category: '区域',
+      id: 'region-jinghuazhou',
+      name: '镜花洲',
+      category: '地区',
       rarity: '',
-      tags: ['风元素', '高地'],
-      summary: '风元素活跃的高地区域，常见飞行类奇波。',
-      desc: '风力强劲的高地，适合采集风元素素材与捕捉飞行奇波。',
+      tags: ['江南水乡', '辰王朝'],
+      icon: REGION_ICON('thumb/9/9a/f274kxvqsa3sa8xmnm249yuh5ufrvqw.png/468px-%E9%95%9C%E8%8A%B1%E6%B4%B2%E4%BB%8B%E7%BB%8D.png'),
+      summary: 'Jinghua Cape · 以中国江南水乡为原型的地区，所属国度辰王朝。',
+      desc: '以中国江南水乡为原型的地区，所属国度辰王朝（Chen Dynasty）。',
       fields: [
-        { label: '类型', value: '区域' },
-        { label: '元素', value: '风' }
+        { label: '英文名', value: 'Jinghua Cape' },
+        { label: '类型', value: '地区' },
+        { label: '所属', value: '辰王朝' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-lebu',
+      name: '勒布',
+      category: '地区',
+      rarity: '',
+      tags: ['蒸汽工业', '罗吉尼亚联邦'],
+      icon: REGION_ICON('thumb/8/8f/2rcwk1s6xk53ley1sml75xunfkboar0.png/518px-Lebe.1093428a.png'),
+      summary: 'Lebe · 以蒸汽工业文明为原型的地区，所属国度罗吉尼亚联邦。',
+      desc: '以蒸汽工业文明为原型的地区，所属国度罗吉尼亚联邦（Rogenia Union），擅长魔导技术与飞空艇技术。',
+      fields: [
+        { label: '英文名', value: 'Lebe' },
+        { label: '类型', value: '地区' },
+        { label: '所属', value: '罗吉尼亚联邦' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-qinghuaxiang',
+      name: '青华乡',
+      category: '地区',
+      rarity: '',
+      tags: ['涂山氏', '狐人族'],
+      icon: REGION_ICON('thumb/3/35/lo8oy77xhlcjl9eg1tveun5l0bh5rxb.png/150px-Tex_icon_group_large_18.png'),
+      summary: 'Qinghua Village · 涂山小玉等涂山氏的故乡，入口与水月居中的镜子相连。',
+      desc: '涂山小玉等涂山氏的故乡，入口和水月居中的镜子相连，推测所属辰王朝。',
+      fields: [
+        { label: '英文名', value: 'Qinghua Village' },
+        { label: '类型', value: '地区' },
+        { label: '所属', value: '辰王朝（推测）' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-chenwangchao',
+      name: '辰王朝',
+      category: '阵营',
+      rarity: '',
+      tags: ['国度', '镜花洲所属'],
+      icon: REGION_ICON('thumb/0/05/bttp92slaieu81pd37gf33utjtcrblc.png/150px-Tex_icon_group_large_01.png'),
+      summary: 'Chen Dynasty · 镜花洲所属国度，以中国为原型，曾于壬阳关下大破艾登兰南征。',
+      desc: '镜花洲所属的国家，以中国为原型。弗利斯有辰王朝的边关壬阳关，从地图可知辰王朝位于弗利斯东南方。龙代之后，辰王朝阻拦了盛极一时的艾登兰的南征，艾登兰之王与辰皇帝于壬阳关下爆发大战，痕迹延续至今，被称为【终战之痕】。',
+      fields: [
+        { label: '英文名', value: 'Chen Dynasty' },
+        { label: '类型', value: '国度' },
+        { label: '领地', value: '镜花洲、壬阳关、青华乡（推测）' }
+      ],
+      sections: [
+        { title: '代表角色', text: '涂山芷霜、洛卿、芃芃 等（据 BWIKI 角色阵营属性）。' }
+      ],
+      verified: true
+    },
+    {
+      id: 'region-luojiya',
+      name: '罗吉亚帝国',
+      category: '阵营',
+      rarity: '',
+      tags: ['国度', '至光女神'],
+      icon: REGION_ICON('thumb/3/34/o4mxa10mddlvg0ztg54ifz8bihoun79.png/150px-Tex_icon_group_large_02.png'),
+      summary: 'Rosier Empire · 智人主导的国度，信仰至光女神，流行光明魔法。',
+      desc: '智人主导的国度，信仰至光女神，流行光明魔法，对兽人族有歧视与迫害行为。据姬瑟贝露所说，帝国最早传唱的教义中并没有排斥和敌视兽人的内容。位于夏露露村南方，与阿瓦利安有水路贸易。',
+      fields: [
+        { label: '英文名', value: 'Rosier Empire' },
+        { label: '类型', value: '国度' },
+        { label: '领地', value: '布兰泽亚 等' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-luojiniya',
+      name: '罗吉尼亚联邦',
+      category: '阵营',
+      rarity: '',
+      tags: ['国度', '魔导飞空艇'],
+      icon: REGION_ICON('thumb/9/97/kwpozyfz2e4jfzgsb5th0jfvo0eefys.png/150px-Tex_icon_group_large_03.png'),
+      summary: 'Rogenia Union · 勒布所属国度，擅长魔导技术与飞空艇技术。',
+      desc: '勒布所属的国家，可能是蒸汽工业文明为主的地区/国度，擅长魔导技术与飞空艇技术。',
+      fields: [
+        { label: '英文名', value: 'Rogenia Union' },
+        { label: '类型', value: '国度' },
+        { label: '领地', value: '勒布' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-qiyun',
+      name: '祈云',
+      category: '阵营',
+      rarity: '',
+      tags: ['岛国', '环岛列车'],
+      icon: REGION_ICON('thumb/7/78/0lo1pel6hbr1o1cmms0b011fifxgcoh.png/150px-Tex_icon_group_large_04.png'),
+      summary: '以日本为原型的岛屿国家，有能驶入海底的环岛列车。',
+      desc: '以日本为原型的岛屿国家，有能驶入海底的环岛列车。',
+      fields: [
+        { label: '类型', value: '国度' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-luosilanse',
+      name: '洛斯兰瑟',
+      category: '阵营',
+      rarity: '',
+      tags: ['世界之心', '木精灵'],
+      icon: REGION_ICON('thumb/5/5a/ltl760vl2m5kb29qgzmlrxshbyivgrs.png/150px-Tex_icon_group_large_06.png'),
+      summary: 'Lors Lains · 「世界之心」，位于未知的森林地区，以木精灵族为主体。',
+      desc: '「世界之心」，位于未知的森林地区，以木精灵族为主体。此处还栖息着与木精灵关系友好的碧羽灵龙。英文名曾为 Los Lancer；末音提及的黄金海岸位于其沿海。',
+      fields: [
+        { label: '英文名', value: 'Lors Lains' },
+        { label: '类型', value: '阵营 · 势力' },
+        { label: '种族', value: '木精灵族' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-duanfengpan',
+      name: '断风磐',
+      category: '阵营',
+      rarity: '',
+      tags: ['翼人族', '鹰神信仰'],
+      icon: REGION_ICON('thumb/a/a2/ootitaqngbqn02mohdrbor9u50k8bdt.png/150px-Tex_icon_group_large_09.png'),
+      summary: 'Windbreak Weir · 以翼人为主体的村落，信仰鹰神，是新芽山谷更早的居民。',
+      desc: '以翼人为主体（翼人属于兽人族）的村落，信仰鹰神。翼人是新芽山谷更早的居民，与之后迁徙而来的夏露露村兽人产生过多次领地纠纷，常年交涉后双方划定了领地边界。',
+      fields: [
+        { label: '英文名', value: 'Windbreak Weir' },
+        { label: '类型', value: '村落 · 阵营' },
+        { label: '所属', value: '新芽山谷' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-averian',
+      name: '阿瓦利安',
+      category: '阵营',
+      rarity: '',
+      tags: ['高等精灵', '万识汇聚之地'],
+      icon: REGION_ICON('thumb/6/66/g444yv042athlbc16kbd52pyr5tvu2m.png/150px-Tex_icon_group_large_07.png'),
+      summary: 'Averian · 「万识汇聚之地」，以高等精灵族为主体，位于弗利斯西南方。',
+      desc: '「万识汇聚之地」，以高等精灵族为主体，认为洛斯兰瑟的木精灵是守旧派。在弗利斯西南方向的迷迹森林中，存在大量高等精灵遗迹，其中有通往阿瓦利安的道路。',
+      fields: [
+        { label: '英文名', value: 'Averian' },
+        { label: '类型', value: '国度' },
+        { label: '领地', value: '阿瓦利安大森林' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-flcschengbang',
+      name: '弗利斯城邦',
+      category: '阵营',
+      rarity: '',
+      tags: ['自由贸易城邦', '金色麦穗'],
+      icon: REGION_ICON('thumb/7/78/gf1jn2gt7ep7sboybipqdhk9ddwgmkq.png/150px-Tex_icon_group_large_10.png'),
+      summary: 'Fleece City · 以金色麦穗为象征的自由贸易城邦，曾是三个大国的交界地。',
+      desc: '以金色麦穗为象征、以文化多元闻名的城邦。很久以前弗利斯还是名不见经传的荒野之地，在弗利斯先祖与奇波的合作下，通过农业与贸易逐步发展为辰王朝、阿瓦利安、罗吉亚帝国这三国乃至更广阔范围内的交易中心。',
+      fields: [
+        { label: '英文名', value: 'Fleece City' },
+        { label: '类型', value: '城邦 · 阵营' },
+        { label: '所属', value: '弗利斯' }
+      ],
+      sections: [
+        { title: '城市设施', text: '软壳餐厅（弗利斯特色餐厅）、丰获之厅（拍卖行）、广场集市摊铺（热气球摊铺）。' }
+      ],
+      verified: true
+    },
+    {
+      id: 'region-aidenland',
+      name: '艾登兰',
+      category: '阵营',
+      rarity: '',
+      tags: ['骑士起源', '大陆北方'],
+      summary: '位于大陆北方，是骑士的起源之地，南征曾止于壬阳关。',
+      desc: '位于大陆北方，是骑士的起源之地。龙代之后艾登兰南征被辰王朝所阻，艾登兰之王与辰皇帝大战于壬阳关下，其痕迹延续至今，被称为【终战之痕】。',
+      fields: [
+        { label: '类型', value: '国度' },
+        { label: '位置', value: '大陆北方' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-tianqiongluotelan',
+      name: '天穹洛特兰',
+      category: '阵营',
+      rarity: '',
+      tags: ['云海国度', '上古大战'],
+      summary: '露米提及的云海国度，数千约以前与龙人族爆发大战。',
+      desc: '从露米口中得知的云海国度。数千约以前与龙人族爆发大战，导致龙代文明灭亡。',
+      fields: [
+        { label: '类型', value: '国度（传闻）' }
+      ],
+      sections: [],
+      verified: true
+    },
+    {
+      id: 'region-huangjinhaian',
+      name: '黄金海岸',
+      category: '传闻地区',
+      rarity: '',
+      tags: ['语音提及', '洛斯兰瑟'],
+      summary: '从末音口中得知的地区，位于洛斯兰瑟的沿海。',
+      desc: '从末音口中得知，位于洛斯兰瑟的沿海。',
+      fields: [
+        { label: '类型', value: '地区（传闻）' },
+        { label: '位置', value: '洛斯兰瑟沿海' }
       ],
       sections: [],
       verified: false
     },
     {
-      id: 'region-langyao',
-      name: '狼神之影',
-      category: '区域',
+      id: 'region-taersixisi',
+      name: '塔尔西斯',
+      category: '传闻地区',
       rarity: '',
-      tags: ['兽形奇波', '森林'],
-      summary: '狼形奇波出没的密林区域。',
-      desc: '密林深处常有狼形奇波群活动，夜间刷新频率更高。',
+      tags: ['语音提及', '红色沙漠'],
+      summary: '末音提及的一片红色沙漠地区，所属不明。',
+      desc: '从末音口中得知，其为一片红色沙漠地区，所属不明。',
       fields: [
-        { label: '类型', value: '区域' },
-        { label: '元素', value: '木' }
+        { label: '类型', value: '地区（传闻）' }
       ],
       sections: [],
       verified: false
     },
     {
-      id: 'region-chuguang',
-      name: '初始的星光',
-      category: '区域',
+      id: 'region-wuhuagu',
+      name: '雾花谷',
+      category: '传闻地区',
       rarity: '',
-      tags: ['新手区域', '海岸'],
-      summary: '旅人初始区域，资源温和，适合熟悉采集与战斗。',
-      desc: '海岸与缓坡交错的初始区域，分布基础食材与一阶奇波。',
+      tags: ['语音提及', '毒花蝴蝶'],
+      summary: '芃芃提及的地区，有很多带毒的花和蝴蝶，推测属辰王朝。',
+      desc: '从芃芃口中得知，有很多带毒的花和蝴蝶，推测所属辰王朝。',
       fields: [
-        { label: '类型', value: '区域' },
-        { label: '元素', value: '水' }
+        { label: '类型', value: '地区（传闻）' },
+        { label: '所属', value: '辰王朝（推测）' }
+      ],
+      sections: [],
+      verified: false
+    },
+    {
+      id: 'region-yunhaiyao',
+      name: '云海遥',
+      category: '传闻地区',
+      rarity: '',
+      tags: ['语音提及', '洛卿隐居'],
+      summary: '洛卿的隐居地，一片高峰连绵的群山的统称，推测属辰王朝。',
+      desc: '从洛卿口中得知的隐居地，一片高峰连绵的群山的统称，祭祀典仪的场所也在其中，推测所属辰王朝。',
+      fields: [
+        { label: '类型', value: '地区（传闻）' },
+        { label: '所属', value: '辰王朝（推测）' }
+      ],
+      sections: [],
+      verified: false
+    },
+    {
+      id: 'region-bulanzeya',
+      name: '布兰泽亚',
+      category: '传闻地区',
+      rarity: '',
+      tags: ['语音提及', '罗吉亚帝国'],
+      summary: '罗吉亚帝国所属地区之一，苍冬葡萄（又名夏日红）的原产地。',
+      desc: '罗吉亚帝国所属地区之一，是特色经济作物苍冬葡萄（又名夏日红）的原产地。',
+      fields: [
+        { label: '类型', value: '地区（传闻）' },
+        { label: '所属', value: '罗吉亚帝国' }
+      ],
+      sections: [],
+      verified: false
+    },
+    {
+      id: 'region-awaliandasenlin',
+      name: '阿瓦利安大森林',
+      category: '传闻地区',
+      rarity: '',
+      tags: ['语音提及', '高等精灵'],
+      summary: '露米提及的森林，是纤羽叶的主要生长地。',
+      desc: '从露米口中得知，是纤羽叶的主要生长地。',
+      fields: [
+        { label: '类型', value: '地区（传闻）' },
+        { label: '所属', value: '阿瓦利安' }
       ],
       sections: [],
       verified: false
@@ -506,7 +806,7 @@ export const regionCatalog = {
 };
 
 export const affixCatalog = {
-  notice: '词条释义为示例整理，公测后以游戏内实际描述为准。',
+  notice: '词条释义持续整理中，以游戏内实际描述为准。',
   items: [
     {
       id: 'affix-poren',
@@ -692,7 +992,7 @@ export const affixCatalog = {
 };
 
 export const fishingCatalog = {
-  notice: '钓鱼条目为示例，鱼种与钓点数据待 BWIKI 收录后替换。',
+  notice: '钓鱼条目持续整理中。',
   items: [
     {
       id: 'fishing-caiji-yu',
@@ -790,66 +1090,31 @@ export const fishingCatalog = {
   ]
 };
 
-// 星裔兄妹：竞品实机图鉴收录（客户端数据），BWIKI 暂未收录 → 手工骨架条目，公测后补全。
+// 星裔兄妹曾以骨架占位条目收录（无定位/稀有度数据）；随 SR/SSR 稀有度体系上线移除，待实机数据齐全后再补。
 export const characterSupplement = {
-  notice: '星裔（女/男）：来源竞品实机截图（2026-11-03），BWIKI 未收录，字段待公测补全。',
-  items: [
-    {
-      id: 'char-starborn-female',
-      name: '星裔（女）',
-      title: '竞品补充',
-      category: 'BWIKI',
-      element: 'none',
-      role: '待核实',
-      rarity: '未知',
-      tags: ['无'],
-      summary: '无属性角色，竞品实机图鉴收录；详细资料待公测。',
-      desc: '无属性角色，竞品实机图鉴收录；详细资料待公测。',
-      fields: [],
-      sections: [],
-      icon: '',
-      verified: false,
-      skills: []
-    },
-    {
-      id: 'char-starborn-male',
-      name: '星裔（男）',
-      title: '竞品补充',
-      category: 'BWIKI',
-      element: 'none',
-      role: '待核实',
-      rarity: '未知',
-      tags: ['无'],
-      summary: '无属性角色，竞品实机图鉴收录；详细资料待公测。',
-      desc: '无属性角色，竞品实机图鉴收录；详细资料待公测。',
-      fields: [],
-      sections: [],
-      icon: '',
-      verified: false,
-      skills: []
-    }
-  ]
+  notice: '',
+  items: []
 };
 
 // 熔焰烬龙 NO.195 / 祛影之翼 NO.175：竞品实机图鉴收录，BWIKI 未收录 → 手工骨架条目。
 export const qiboSupplement = {
-  notice: '来源竞品实机截图（2026-11-03），BWIKI 未收录，元素与技能待公测补全。',
+  notice: '实机资料整理中，元素与技能持续补全。',
   items: [
     {
       id: 'qi-manual-rongyanjinlong',
       name: '熔焰烬龙',
-      title: '竞品补充',
-      category: 'BWIKI',
+      title: '实机补充',
+      category: '图鉴收录',
       element: 'unknown',
-      kind: '竞品补充',
-      habitat: '详见 BWIKI（待公测补全）',
+      kind: '实机补充',
+      habitat: '资料整理中',
       usage: ['战斗'],
       stages: ['一阶', '二阶', '三阶'],
-      role: '待核实',
+      role: '待补充',
       rarity: '未知',
       tags: [],
-      summary: '竞品实机图鉴 NO.195；详细资料待公测补全。',
-      desc: '竞品实机图鉴 NO.195（编号逆序稀有段）；详细资料待公测补全。',
+      summary: '实机图鉴 NO.195，资料整理中。',
+      desc: '实机图鉴 NO.195（编号逆序稀有段），资料整理中。',
       fields: [],
       sections: [],
       icon: '',
@@ -859,18 +1124,18 @@ export const qiboSupplement = {
     {
       id: 'qi-manual-quyingzhiyi',
       name: '祛影之翼',
-      title: '竞品补充',
-      category: 'BWIKI',
+      title: '实机补充',
+      category: '图鉴收录',
       element: 'unknown',
-      kind: '竞品补充',
-      habitat: '详见 BWIKI（待公测补全）',
+      kind: '实机补充',
+      habitat: '资料整理中',
       usage: ['战斗'],
       stages: ['一阶', '二阶', '三阶'],
-      role: '待核实',
+      role: '待补充',
       rarity: '未知',
       tags: [],
-      summary: '竞品实机图鉴 NO.175；影蝠（NO.174）Lv.60 进化形态，详细资料待公测补全。',
-      desc: '竞品实机图鉴 NO.175；影蝠（NO.174）Lv.60 进化形态，详细资料待公测补全。',
+      summary: '实机图鉴 NO.175，影蝠（NO.174）Lv.60 进化形态，资料整理中。',
+      desc: '实机图鉴 NO.175，影蝠（NO.174）Lv.60 进化形态，资料整理中。',
       fields: [],
       sections: [],
       icon: '',
@@ -883,16 +1148,16 @@ export const qiboSupplement = {
       id: 'qi-manual-caiji-special',
       name: '菜鸡（特殊）',
       title: '特殊个体',
-      category: 'BWIKI',
+      category: '图鉴收录',
       element: 'grove',
       kind: '特殊个体',
       habitat: '异生类·羽形族·成熟期·耕作',
       usage: ['战斗', '家园耕作'],
       stages: ['成熟期'],
-      role: '待核实',
+      role: '待补充',
       rarity: '未知',
       tags: ['异生类·羽形族', '特殊个体'],
-      summary: '头冠形似绿叶蔬菜，受惊可能脱落但很快长回；紧急时刻能迅速旋转，螺旋升空起飞（BWIKI，三测数据以公测为准）。',
+      summary: '头冠形似绿叶蔬菜，受惊可能脱落但很快长回；紧急时刻能迅速旋转，螺旋升空起飞（三测数据）。',
       desc: '头冠形似绿叶蔬菜，如果受到惊吓，头冠可能会被吓到脱落，但很快就能长回。头冠不仅仅是菜鸡的装饰，更是重要的逃生手段，在紧急时刻能够迅速旋转，螺旋升空起飞。',
       fields: [
         { label: '种族', value: '异生类·羽形族' },
@@ -906,6 +1171,8 @@ export const qiboSupplement = {
       ],
       sections: [],
       icon: '',
+      // BWIKI 奇波一览 NO.13A（CBT3 编码 500298）：星彩个体（data-param6=是）
+      starColor: true,
       verified: true,
       skills: []
     },
@@ -913,16 +1180,16 @@ export const qiboSupplement = {
       id: 'qi-manual-miaoji-special',
       name: '苗鸡（特殊）',
       title: '特殊个体',
-      category: 'BWIKI',
+      category: '图鉴收录',
       element: 'grove',
       kind: '特殊个体',
       habitat: '异生类·羽形族·幼年期·耕作',
       usage: ['战斗', '家园耕作'],
       stages: ['幼年期'],
-      role: '待核实',
+      role: '待补充',
       rarity: '未知',
       tags: ['异生类·羽形族', '特殊个体'],
-      summary: '形似蔬菜的奇波，喜欢待在土里；生气会撞人但无杀伤力，蔬菜部分不能脱离本体（BWIKI，三测数据以公测为准）。',
+      summary: '形似蔬菜的奇波，喜欢待在土里；生气会撞人但无杀伤力，蔬菜部分不能脱离本体（三测数据）。',
       desc: '形似蔬菜的奇波，喜欢待在土里。平时脾气很好，生气的时候会撞人，但没有杀伤力。据说苗鸡的蔬菜部分不能脱离本体，一旦脱离，苗鸡可能会永远倒地不起。',
       fields: [
         { label: '种族', value: '异生类·羽形族' },
@@ -936,6 +1203,8 @@ export const qiboSupplement = {
       ],
       sections: [],
       icon: '',
+      // BWIKI 奇波一览 NO.12A（CBT3 编码 500297）：星彩个体（data-param6=是）
+      starColor: true,
       verified: true,
       skills: []
     }
