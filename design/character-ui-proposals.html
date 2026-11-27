@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>角色图鉴 · 图鉴页 + 详情页 UI 重设计方案</title>
+<style>
+  :root {
+    --brand: #2f6bff; --brand-deep: #1f3d9e; --brand-soft: #eaf0ff;
+    --ink: #1a2138; --ink-2: #5a6480; --ink-3: #97a0b5;
+    --bg: #f3f5fb; --line: #e8ebf3; --card-bg: #ffffff; --soft: #f2f4f9;
+    --mint: #22b891; --gold: #e9a93b;
+    --ssr: #e9a93b; --ssr-soft: #fdf3d8; --sr: #8a6cff; --sr-soft: #f0ecff; --r: #2f9bff; --r-soft: #eaf4ff;
+  }
+  body.dark {
+    --brand-soft: #22304f; --ink: #edf2ff; --ink-2: #b9c3da; --ink-3: #8d98b2;
+    --bg: #111621; --line: #2b354b; --card-bg: #1a2232; --soft: #222c40;
+    --ssr-soft: #3a2a12; --sr-soft: #2a2440; --r-soft: #16273a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #dde3f0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #1a2138; padding: 32px 16px 80px; transition: background .2s; }
+  body.dark { background: #05070d; }
+  .topbar { max-width: 1200px; margin: 0 auto 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .topbar h1 { font-size: 22px; }
+  .topbar .sub { font-size: 13px; color: #5a6480; }
+  body.dark .topbar .sub { color: #b9c3da; }
+  .toggle { margin-left: auto; border: 1px solid #b9c3da; background: transparent; color: inherit; border-radius: 20px; padding: 8px 18px; cursor: pointer; font-size: 13px; }
+  .notes { max-width: 1200px; margin: 0 auto 32px; background: #fff; border-radius: 14px; padding: 18px 22px; font-size: 13.5px; line-height: 1.9; box-shadow: 0 4px 20px rgba(31,61,158,.06); }
+  body.dark .notes { background: #1a2232; color: #edf2ff; }
+  .notes b { color: #2f6bff; } body.dark .notes b { color: #9db8ff; }
+  .sec-title { max-width: 1200px; margin: 40px auto 8px; font-size: 19px; }
+  .sec-sub { max-width: 1200px; margin: 0 auto 20px; font-size: 13px; color: #5a6480; }
+  body.dark .sec-sub { color: #8d98b2; }
+  .row { max-width: 1200px; margin: 0 auto; display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .proposal { flex: 1 1 340px; max-width: 420px; }
+  .proposal > .label { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .proposal > .desc { font-size: 12.5px; color: #5a6480; margin-bottom: 10px; line-height: 1.7; }
+  body.dark .proposal > .desc { color: #8d98b2; }
+  .phone { width: 100%; border-radius: 28px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.25); border: 6px solid #10131a; background: var(--bg); }
+  .screen { min-height: 640px; display: flex; flex-direction: column; background: var(--bg); }
+  .navbar { background: var(--brand-deep); color: #fff; padding: 14px 16px; font-size: 16px; font-weight: 600; text-align: center; position: relative; }
+  .navbar .back { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 18px; opacity: .9; }
+  .body-pad { padding: 12px 12px 20px; flex: 1; }
+
+  /* —— 通用零件 —— */
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: var(--soft); color: var(--ink-2); white-space: nowrap; }
+  .chip img { width: 15px; height: 15px; }
+  .chip.elem { font-weight: 600; }
+  .badge-ssr, .badge-sr, .badge-r { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; letter-spacing: .5px; }
+  .badge-ssr { background: var(--ssr); color: #fff; }
+  .badge-sr { background: var(--sr); color: #fff; }
+  .badge-r { background: var(--r); color: #fff; }
+  .fav-star { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.85); color: #b9c3da; display: flex; align-items: center; justify-content: center; font-size: 15px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  body.dark .fav-star { background: rgba(34,44,64,.85); }
+
+  /* ====== 列表卡片 方案A：轻改良 ====== */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cardA { background: var(--card-bg); border-radius: 16px; padding: 12px; box-shadow: 0 6px 24px rgba(31,61,158,.08); position: relative; }
+  .cardA .fig { height: 128px; border-radius: 10px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+  .cardA .fig img { height: 92%; object-fit: contain; }
+  .cardA .fig .fav { position: absolute; top: 18px; right: 18px; }
+  .cardA .nm { margin-top: 8px; font-size: 15px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+  .cardA .meta { margin-top: 4px; font-size: 12px; color: var(--ink-2); display: flex; gap: 6px; align-items: center; }
+  .cardA .chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; }
+
+  /* ====== 列表卡片 方案B：竞品式沉浸 ====== */
+  .cardB { border-radius: 18px; overflow: hidden; position: relative; height: 240px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .cardB .bgwave { position: absolute; inset: 0; }
+  .cardB img.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 10px 10px 0; }
+  .cardB .fav { position: absolute; top: 10px; right: 10px; z-index: 3; }
+  .cardB .overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 12px; background: linear-gradient(transparent, rgba(5,8,16,.92) 62%); color: #fff; z-index: 2; }
+  .cardB .nm { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+  .cardB .en { font-size: 11px; opacity: .65; font-weight: 400; margin-left: 2px; }
+  .cardB .chips { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .cardB .chip { background: rgba(255,255,255,.14); color: #eef2ff; backdrop-filter: blur(4px); }
+  .cardB .chip.elem { background: rgba(255,255,255,.18); }
+
+  /* ====== 列表卡片 方案C：横版紧凑 ====== */
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+  .cardC { display: flex; gap: 12px; background: var(--card-bg); border-radius: 14px; padding: 10px; align-items: center; box-shadow: 0 4px 16px rgba(31,61,158,.07); }
+  .cardC .thumb { width: 84px; height: 84px; border-radius: 10px; flex: none; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; position: relative; }
+  .cardC .thumb img { height: 88%; }
+  .cardC .thumb .rbadge { position: absolute; top: 5px; left: 5px; }
+  .cardC .info { flex: 1; min-width: 0; }
+  .cardC .nm { font-size: 15px; font-weight: 700; color: var(--ink); display: flex; gap: 6px; align-items: center; }
+  .cardC .meta { font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+  .cardC .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
+  /* ====== 详情 hero 方案A：竞品式沉浸 ====== */
+  .heroA { position: relative; height: 400px; overflow: hidden; }
+  .heroA .bg { position: absolute; inset: 0; }
+  .heroA img.art { position: absolute; inset: 0 0 60px; width: 100%; height: calc(100% - 60px); object-fit: contain; padding: 16px 26px 0; z-index: 1; }
+  .heroA .arrow { position: absolute; top: 42%; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; display: flex; align-items: center; justify-content: center; z-index: 2; backdrop-filter: blur(3px); }
+  .heroA .arrow.l { left: 12px; } .heroA .arrow.r { right: 12px; }
+  .heroA .fav { position: absolute; top: 12px; right: 12px; z-index: 3; }
+  .heroA .info { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 16px 14px; background: linear-gradient(transparent, rgba(5,8,16,.94) 58%); color: #fff; z-index: 2; }
+  .heroA .nm { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .heroA .en { font-size: 12px; opacity: .6; font-weight: 400; }
+  .heroA .chips { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .heroA .chip { background: rgba(255,255,255,.14); color: #eef2ff; }
+  .heroA .zoom { position: absolute; right: 12px; bottom: 68px; z-index: 2; font-size: 11px; color: #fff; background: rgba(255,255,255,.16); padding: 4px 10px; border-radius: 999px; backdrop-filter: blur(3px); }
+  .tabs { display: flex; gap: 2px; background: var(--card-bg); padding: 8px 10px; }
+  .tabs .t { flex: 1; text-align: center; font-size: 13px; color: var(--ink-2); padding: 6px 0; border-radius: 999px; }
+  .tabs .t.on { background: var(--brand); color: #fff; font-weight: 600; }
+
+  /* ====== 详情 hero 方案B：元素渐变卡 ====== */
+  .heroB { margin: 12px; border-radius: 18px; overflow: hidden; background: var(--card-bg); box-shadow: 0 8px 28px rgba(31,61,158,.12); }
+  .heroB .stage { position: relative; height: 280px; display: flex; align-items: flex-end; justify-content: center; }
+  .heroB .stage img { height: 94%; object-fit: contain; z-index: 1; }
+  .heroB .fav { position: absolute; top: 10px; right: 10px; }
+  .heroB .zoomtag { position: absolute; right: 10px; bottom: 10px; font-size: 11px; color: #fff; background: rgba(0,0,0,.35); padding: 3px 9px; border-radius: 999px; z-index: 2; }
+  .heroB .info { padding: 12px 14px 16px; }
+  .heroB .nm { font-size: 20px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .heroB .chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* ====== 详情 hero 方案C：浅色分层 ====== */
+  .heroC { margin: 12px; border-radius: 18px; background: var(--card-bg); box-shadow: 0 8px 28px rgba(31,61,158,.1); overflow: hidden; }
+  .heroC .stage { display: flex; height: 240px; }
+  .heroC .stage .imgside { flex: 1.2; display: flex; align-items: flex-end; justify-content: center; }
+  .heroC .stage .imgside img { height: 92%; }
+  .heroC .stage .side { flex: .8; padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+  .heroC .nm { font-size: 19px; font-weight: 800; color: var(--ink); }
+  .heroC .rline { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+  .heroC .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .legend { font-size: 12px; color: var(--ink-3); margin-top: 8px; line-height: 1.7; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>角色图鉴 · UI 重设计方案</h1>
+    <button class="toggle" onclick="document.body.classList.toggle('dark')">🌙 切换深色/浅色</button>
+  </div>
+  <div class="topbar"><span class="sub">覆盖三处需求：① 稀有度文案 五星→<b>SSR</b> / 四星→<b>SR</b> / 三星→R；② 元素改为「图标 + 底色 + 单字名」chip（与奇波图鉴同款）；③ 去掉「图鉴收录」字样。右图（竞品）为本方案对齐的基准。</span></div>
+
+  <div class="notes">
+    <b>全局约定（三个方案共用）：</b><br>
+    · 稀有度徽章色：SSR = 金、SR = 紫、R = 蓝（竞品 SSR 金色对齐；徽章直接放名字旁，不再写「五星」）；<br>
+    · 元素 chip = 图标（/static/element/*.png，与奇波图鉴同一套文件）+ 底色 tint + 单字名（地 / 木 / 水…），弃用「厚土」这类雅称；光/暗暂无图标，用彩色圆点兜底；<br>
+    · 「图鉴收录」kind 字样全部移除，meta 行只保留 职业 · 稀有度；<br>
+    · 英文名（如 Abby）目前数据里没有，示意位置已留，接入 BWIKI 英文名字段后可直接渲染；<br>
+    · 立绘取的是刚裁完留白的图，沉浸式方案里主体比例已达标。
+  </div>
+
+  <!-- ==================== 图鉴页（列表） ==================== -->
+  <div class="sec-title">一、角色图鉴页 · 列表卡片</div>
+  <div class="sec-sub">当前：白卡 + 图鉴收录 · 输出 · 五星 + 「厚土」文字 chip。以下三个方案均去掉「图鉴收录」、改 SR/SSR、元素 icon 化。</div>
+  <div class="row">
+
+    <div class="proposal">
+      <div class="label">方案 A · 轻改良（改动最小）</div>
+      <div class="desc">保留现有白卡结构，meta 行变「输出 · SSR」，元素 chip 换 icon+底色+单字。适合快速上线。</div>
+      <div class="phone"><div class="screen">
+        <div class="navbar"><span class="back">‹</span>角色图鉴</div>
+        <div class="body-pad"><div class="grid2">
+          <div class="cardA">
+            <div class="fig" style="background:#eaf4ff;"><img src="../src/static/wiki/角色/Tex_icon_hero_get_107003-art.webp" alt=""></div>
+            <div class="nm">阿比 <span class="badge-ssr">SSR</span></div>
+            <div class="meta">输出 · 水+木</div>
+            <div class="chips">
+              <span class="chip elem" style="background:#eaf4ff;color:#2f9bff;"><img src="../src/static/element/flow.png">水</span>
+              <span class="chip elem" style="background:#e9f8f1;color:#28b37a;"><img src="../src/static/element/grove.png">木</span>
+              <span class="chip">爆发</span><span class="chip">洛斯兰瑟</span>
+            </div>
+          </div>
+          <div class="cardA">
+            <div class="fig" style="background:#f6efe7;"><img src="../src/static/wiki/角色/Tex_icon_hero_get_101008-art.webp" alt=""></div>
+            <div class="nm">佩佩 <span class="badge-ssr">SSR</span></div>
+            <div class="meta">输出 · 地+光</div>
+            <div class="chips">
+              <span class="chip elem" style="background:#f6efe7;color:#a0714f;"><img src="../src/static/element/earth.png">地</span>
+              <span class="chip elem" style="background:#f0ecff;color:#8a6cff;">●光</span>
+              <span class="chip">格斗武器</span><span class="chip">辰王朝</span>
+            </div>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div class="proposal">
+      <div class="label">方案 B · 竞品式沉浸卡（推荐）</div>
+      <div class="desc">对齐竞品：立绘大幅铺满、底部渐变压字，名字 + SSR 徽章 + 元素 icon chip 全在卡内。观感最接近竞品小程序，信息密度高。</div>
+      <div class="phone"><div class="screen">
+        <div class="navbar"><span class="back">‹</span>角色图鉴</div>
+        <div class="body-pad"><div class="grid2">
+          <div class="cardB">
+            <div class="bgwave" style="background:linear-gradient(180deg,#7fb5ff 0%,#2f9bff 100%);"></div>
+            <img class="art" src="../src/static/wiki/角色/Tex_icon_hero_get_107003-art.webp" alt="">
+            <div class="fav fav-star">☆</div>
+            <div class="overlay">
+              <div class="nm">阿比 <span class="en">Abby</span> <span class="badge-ssr">SSR</span></div>
+              <div class="chips">
+                <span class="chip elem"><img src="../src/static/element/flow.png">水</span>
+                <span class="chip elem"><img src="../src/static/element/grove.png">木</span>
+                <span class="chip">镰刀</span><span class="chip">爆发</span>
+              </div>
+            </div>
+          </div>
+          <div class="cardB">
+            <div class="bgwave" style="background:linear-gradient(180deg,#c9a06e 0%,#8a5f3b 100%);"></div>
+            <img class="art" src="../src/static/wiki/角色/Tex_icon_hero_get_101008-art.webp" alt="">
+            <div class="fav fav-star">☆</div>
+            <div class="overlay">
+              <div class="nm">佩佩 <span class="badge-ssr">SSR</span></div>
+              <div class="chips">
+                <span class="chip elem"><img src="../src/static/element/earth.png">地</span>
+                <span class="chip elem">●光</span>
+                <span class="chip">格斗武器</span><span class="chip">输出</span>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div class="proposal">
+      <div class="label">方案 C · 横版紧凑列表</div>
+      <div class="desc">单列横卡，一屏展示更多角色，适合角色数继续增长后用；每行徽章 + 元素 icon 一目了然。</div>
+      <div class="phone"><div class="screen">
+        <div class="navbar"><span class="back">‹</span>角色图鉴</div>
+        <div class="body-pad"><div class="rows">
+          <div class="cardC">
+            <div class="thumb" style="background:#eaf4ff;"><img src="../src/static/wiki/角色/Tex_icon_hero_get_107003-art.webp" alt=""><span class="rbadge badge-ssr">SSR</span></div>
+            <div class="info">
+              <div class="nm">阿比 <span style="font-size:11px;color:var(--ink-3);font-weight:400;">Abby</span></div>
+              <div class="meta">输出 · 镰刀 · 洛斯兰瑟</div>
+              <div class="chips">
+                <span class="chip elem" style="background:#eaf4ff;color:#2f9bff;"><img src="../src/static/element/flow.png">水</span>
+                <span class="chip elem" style="background:#e9f8f1;color:#28b37a;"><img src="../src/static/element/grove.png">木</span>
+              </div>
+            </div>
+          </div>
+          <div class="cardC">
+            <div class="thumb" style="background:#f6efe7;"><img src="../src/static/wiki/角色/Tex_icon_hero_get_101008-art.webp" alt=""><span class="rbadge badge-ssr">SSR</span></div>
+            <div class="info">
+              <div class="nm">佩佩</div>
+              <div class="meta">输出 · 格斗武器 · 辰王朝</div>
+              <div class="chips">
+                <span class="chip elem" style="background:#f6efe7;color:#a0714f;"><img src="../src/static/element/earth.png">地</span>
+                <span class="chip elem" style="background:#f0ecff;color:#8a6cff;">●光</span>
+              </div>
+            </div>
+          </div>
+          <div class="cardC">
+            <div class="thumb" style="background:#e8fbff;"><img src="../src/static/wiki/角色/Tex_icon_hero_get_108003-art.webp" alt=""><span class="rbadge badge-sr">SR</span></div>
+            <div class="info">
+              <div class="nm">米蒂</div>
+              <div class="meta">辅助 · 法器 · 辰王朝</div>
+              <div class="chips">
+                <span class="chip elem" style="background:#e8fbff;color:#4fd2e8;"><img src="../src/static/element/frost.png">冰</span>
+                <span class="chip elem" style="background:#fff7e0;color:#f2b50c;"><img src="../src/static/element/bolt.png">雷</span>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- ==================== 详情页 ==================== -->
+  <div class="sec-title">二、角色详情页 · Hero 区</div>
+  <div class="sec-sub">当前：白底 aspectFit 横幅 + 「图鉴收录 · 输出 · 五星」+ 文字标签行。以下方案均内置 SR/SSR 徽章与元素 icon chip。</div>
+  <div class="row">
+
+    <div class="proposal">
+      <div class="label">方案 A · 竞品式沉浸 hero（推荐）</div>
+      <div class="desc">对齐竞品：元素色渐变全幅背景 + 大立绘 + 底部渐变压字（名字/英文名/SSR 徽章/元素 icon chips），左右切换多套立绘，收藏星右上角。转化感最强。</div>
+      <div class="phone"><div class="screen">
+        <div class="navbar"><span class="back">‹</span>角色详情</div>
+        <div style="flex:1;display:flex;flex-direction:column;">
+          <div class="heroA">
+            <div class="bg" style="background:linear-gradient(180deg,#6aa8ff 0%,#2f6bff 78%,#16273a 100%);"></div>
+            <img class="art" src="../src/static/wiki/角色/Tex_icon_hero_get_107003-art.webp" alt="">
+            <div class="arrow l">‹</div><div class="arrow r">›</div>
+            <div class="fav fav-star">☆</div>
+            <div class="zoom">🔍 查看大图</div>
+            <div class="info">
+              <div class="nm">阿比 <span class="en">Abby</span> <span class="badge-ssr">SSR</span></div>
+              <div class="chips">
+                <span class="chip elem"><img src="../src/static/element/flow.png">水</span>
+                <span class="chip elem"><img src="../src/static/element/grove.png">木</span>
+                <span class="chip">镰刀</span><span class="chip">爆发</span><span class="chip">洛斯兰瑟</span>
+              </div>
+            </div>
+          </div>
+          <div class="tabs">
+            <div class="t on">总览</div><div class="t">属性</div><div class="t">技能</div><div class="t">养成</div><div class="t">配置</div><div class="t">档案</div>
+          </div>
+          <div style="flex:1;background:var(--bg);padding:12px;">
+            <div style="background:var(--card-bg);border-radius:14px;padding:12px;color:var(--ink);font-size:13px;font-weight:600;">角色简介</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="proposal">
+      <div class="label">方案 B · 元素渐变圆角卡</div>
+      <div class="desc">hero 收进圆角卡，背景用元素色柔和渐变（非全屏沉浸），信息区在卡内浅色排版。深浅色主题下都稳，实现成本中等。</div>
+      <div class="phone"><div class="screen">
+        <div class="navbar"><span class="back">‹</span>角色详情</div>
+        <div style="flex:1;background:var(--bg);display:flex;flex-direction:column;">
+          <div class="heroB">
+            <div class="stage" style="background:linear-gradient(160deg,#eaf4ff 0%,#d6e8ff 55%,#cfe0f5 100%);">
+              body.dark 时自动换深色渐变
+              <img src="../src/static/wiki/角色/Tex_icon_hero_get_101008-art.webp" alt="">
+              <div class="fav fav-star">☆</div>
+              <div class="zoomtag">🔍 查看大图</div>
+            </div>
+            <div class="info">
+              <div class="nm">佩佩 <span class="badge-ssr">SSR</span></div>
+              <div class="chips">
+                <span class="chip elem" style="background:#f6efe7;color:#a0714f;"><img src="../src/static/element/earth.png">地</span>
+                <span class="chip elem" style="background:#f0ecff;color:#8a6cff;">●光</span>
+                <span class="chip">输出</span><span class="chip">格斗武器</span><span class="chip">辰王朝</span><span class="chip">帕米族</span>
+              </div>
+              <div class="legend">生日 8月30日 · 元素底色渐变随角色主元素联动</div>
+            </div>
+          </div>
+          <div class="tabs" style="margin:0 12px;border-radius:999px;">
+            <div class="t on">总览</div><div class="t">属性</div><div class="t">技能</div><div class="t">养成</div><div class="t">配置</div><div class="t">档案</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="proposal">
+      <div class="label">方案 C · 左图右档分层卡</div>
+      <div class="desc">图与档案并排：立绘占左，右侧直接放名字/SSR/元素 chips/生日，首屏即可读全资料。最省纵向空间，适合小屏。</div>
+      <div class="phone"><div class="screen">
+        <div class="navbar"><span class="back">‹</span>角色详情</div>
+        <div style="flex:1;background:var(--bg);display:flex;flex-direction:column;">
+          <div class="heroC">
+            <div class="stage">
+              <div class="imgside" style="background:linear-gradient(180deg,#f6efe7,#efe3d2);"><img src="../src/static/wiki/角色/Tex_icon_hero_get_101008-art.webp" alt=""></div>
+              <div class="side">
+                <div class="nm">佩佩</div>
+                <div class="rline"><span class="badge-ssr">SSR</span> 输出 · 格斗武器</div>
+                <div class="chips">
+                  <span class="chip elem" style="background:#f6efe7;color:#a0714f;"><img src="../src/static/element/earth.png">地</span>
+                  <span class="chip elem" style="background:#f0ecff;color:#8a6cff;">●光</span>
+                </div>
+                <div class="rline">🎂 8月30日</div>
+                <div class="rline">🏰 辰王朝 · 帕米族</div>
+              </div>
+            </div>
+          </div>
+          <div class="tabs" style="margin:0 12px;border-radius:999px;">
+            <div class="t on">总览</div><div class="t">属性</div><div class="t">技能</div><div class="t">养成</div><div class="t">配置</div><div class="t">档案</div>
+          </div>
+          <div style="flex:1;padding:12px;color:var(--ink-3);font-size:12px;display:flex;align-items:center;justify-content:center;">↓ 属性/技能面板沿用现有结构</div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="notes" style="margin-top:36px;">
+    <b>落地说明（确认方案后再动代码）：</b><br>
+    1. 数据层：characters / charWiki 的 rarity 值「五星/四星/三星」→「SSR/SR/R」（catalog.js mapWikiChar 与 character.js、以及详情/列表/compare/tools 等所有比较点同步改）；<br>
+    2. 元素 chip：奇波的 ELEMENT_ICONS + element.js tint 直接复用，角色 fields 元素解析已存在（wikiEle），改渲染模板即可；「厚土」等 label 仅在筛选面板可能保留全称；<br>
+    3. 「图鉴收录」kind 值不再渲染（保留数据兼容，仅模板去掉）；<br>
+    4. 英文名需新增数据字段（BWIKI 有英文名列），可先留空隐藏。
+  </div>
+
+<script>/* 深浅色切换仅为预览用 */</script>
+</body>
+</html>

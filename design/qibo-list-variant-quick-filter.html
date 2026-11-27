@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>奇波图鉴 · 异色快捷筛选 — 交互式效果图</title>
+<style>
+  :root{
+    --brand:#2f6bff; --brand-deep:#1f3d9e; --brand-soft:#eaf0ff;
+    --ink:#1a2138; --ink2:#5a6480; --ink3:#97a0b5;
+    --bg:#f3f5fb; --line:#e8ebf3; --card:#fff; --soft:#f2f4f9;
+    --mint:#22b891; --ok-soft:#e5f6ec; --gold:#e9a93b; --reward-soft:#fdf3d8;
+    --el-wood:#1fa06a; --el-fire:#e05a3a; --el-water:#3d84e8;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:#141a26; color:#dfe6f5; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; padding:28px 20px 60px;}
+  .wrap{max-width:1440px; margin:0 auto;}
+  h1{font-size:22px; font-weight:700; color:#fff;}
+  h1 .tag{display:inline-block; vertical-align:3px; margin-left:10px; padding:3px 10px; border-radius:12px; background:rgba(47,107,255,.18); color:#9db8ff; font-size:12px; font-weight:500;}
+  .sub{margin-top:8px; color:#8d98b2; font-size:13px; line-height:1.7;}
+  .sub b{color:#c9d4ee; font-weight:600;}
+  .reco{display:flex; align-items:center; gap:10px; margin:18px 0 26px; padding:12px 16px; border-radius:14px; background:rgba(47,107,255,.12); border:1px solid rgba(47,107,255,.35); font-size:13.5px; color:#c9d4ee;}
+  .reco b{color:#fff;}
+  .reco .pill{flex:none; padding:2px 10px; border-radius:11px; background:var(--brand); color:#fff; font-size:12px; font-weight:700;}
+
+  .cols{display:flex; gap:26px; align-items:flex-start; flex-wrap:wrap;}
+  .col{flex:1 1 420px; min-width:400px; display:flex; flex-direction:column; align-items:center; gap:16px;}
+  .col-title{display:flex; align-items:center; gap:10px; font-size:15px; font-weight:700; color:#fff;}
+  .col-title .pill{padding:2px 10px; border-radius:11px; font-size:12px; font-weight:700;}
+  .pill-good{background:#16813f; color:#fff;}
+  .pill-mid{background:#8d98b2; color:#10151f;}
+
+  /* ============ 手机框 ============ */
+  .phone{width:392px; border-radius:48px; border:10px solid #06080f; background:var(--bg); overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,.5); position:relative;}
+  .p-status{position:relative; display:flex; justify-content:space-between; align-items:center; height:30px; padding:0 24px 0 30px; background:#fff; color:#1a2138; font-size:12.5px; font-weight:700;}
+  .p-island{position:absolute; left:50%; top:6px; transform:translateX(-50%); width:108px; height:20px; border-radius:11px; background:#06080f;}
+  .p-status .ico{display:flex; gap:5px; align-items:center;}
+  .sig{width:16px; height:10px; background:
+    linear-gradient(#1a2138,#1a2138) 0 100%/3px 5px no-repeat,
+    linear-gradient(#1a2138,#1a2138) 4px 100%/3px 7px no-repeat,
+    linear-gradient(#1a2138,#1a2138) 8px 100%/3px 10px no-repeat;}
+  .bat{width:20px; height:10px; border:1px solid #9aa2b5; border-radius:3px; position:relative;}
+  .bat::before{content:""; position:absolute; inset:1.5px 6px 1.5px 1.5px; background:#1a2138; border-radius:1px;}
+  .bat::after{content:""; position:absolute; right:-3px; top:2.5px; width:2px; height:4px; background:#9aa2b5; border-radius:1px;}
+
+  .p-nav{display:flex; align-items:center; height:44px; padding:0 12px; background:linear-gradient(180deg,#2e63f0,#2a55d2); color:#fff; position:relative;}
+  .p-nav .back{font-size:19px; width:26px;}
+  .p-nav .ttl{flex:1; text-align:center; font-size:15.5px; font-weight:600; margin-left:-26px;}
+  .p-nav .caps{flex:none; display:flex; align-items:center; height:26px; border-radius:13px; border:1px solid rgba(255,255,255,.5); background:rgba(255,255,255,.15); overflow:hidden;}
+  .p-nav .caps i{width:30px; text-align:center; font-style:normal; font-size:12px; line-height:26px;}
+  .p-nav .caps i:first-child{border-right:1px solid rgba(255,255,255,.35);}
+
+  .p-body{height:640px; overflow-y:auto; padding:12px 10px 14px; scrollbar-width:none;}
+  .p-body::-webkit-scrollbar{display:none;}
+
+  /* 搜索 */
+  .search{display:flex; align-items:center; gap:8px; height:40px; padding:0 12px; border-radius:20px; background:var(--card); border:1px solid var(--line); box-shadow:0 2px 7px rgba(31,42,68,.05); color:var(--ink3); font-size:12.5px;}
+
+  /* 筛选行 */
+  .frow{display:flex; align-items:center; gap:5px; height:38px; margin-top:8px;}
+  .fchip{flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:center; height:32px; padding:0 4px; border-radius:16px; background:var(--soft); border:1px solid var(--line); color:var(--ink2); font-size:11.3px; white-space:nowrap; overflow:hidden;}
+  .fmore{flex:none; display:flex; align-items:center; gap:2px; height:32px; padding:0 9px; border-radius:16px; background:var(--soft); border:1px solid var(--line); color:var(--brand-deep); font-size:11.3px; white-space:nowrap;}
+  .fmore .ar{font-size:14px; line-height:1;}
+
+  /* 方案A：形态快捷行 */
+  .vrow{display:flex; gap:6px; margin-top:8px; overflow-x:auto; scrollbar-width:none; padding-bottom:1px;}
+  .vrow::-webkit-scrollbar{display:none;}
+  .vchip{flex:none; display:flex; align-items:center; gap:4px; height:34px; padding:0 12px; border-radius:17px; background:var(--card); border:1px solid var(--line); color:var(--ink2); font-size:11.5px; cursor:pointer; user-select:none; -webkit-user-select:none; transition:all .15s;}
+  .vchip:active{transform:scale(.96);}
+  .vchip .sp{font-size:12px;}
+  .vchip .ct{font-weight:700; color:var(--ink3); font-variant-numeric:tabular-nums;}
+  .vchip.on{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600;}
+  .vchip.on .ct{color:#fff;}
+
+  /* 统计行 */
+  .stat{display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:8px 4px 8px;}
+  .cnt{margin-right:auto; color:var(--ink); font-size:12px; font-weight:600;}
+  .cnt .tt{color:var(--ink2); font-size:11px; font-weight:400;}
+  .schip{display:inline-flex; align-items:center; gap:3px; height:30px; padding:0 8px; border-radius:15px; border:1px solid var(--line); font-size:10.5px;}
+  .schip .ic{width:13px; height:13px; border-radius:50%; background:var(--mint); position:relative; flex:none;}
+  .schip .ic::before{content:""; position:absolute; left:3px; top:4.5px; width:6px; height:3.5px; border-left:1.5px solid #fff; border-bottom:1.5px solid #fff; transform:rotate(-45deg);}
+  .schip.ck{background:var(--ok-soft); color:#16813f;}
+  .schip.fav{background:var(--reward-soft); color:#a06b00;}
+  .schip.fav .ic{border-radius:0; background:var(--gold); clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}
+  .schip .num{font-weight:700;}
+  .schip.alt{background:#fff; color:var(--ink2); cursor:pointer;}
+  .schip.alt .ic{border-radius:0; background:var(--gold); clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}
+  .schip.alt.on{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600;}
+  .schip.alt.on .ic{background:#fff;}
+  .sort{flex:none; margin-left:auto; display:flex; align-items:center; height:30px; padding:0 8px; border-radius:15px; background:var(--soft); color:var(--brand-deep); font-size:11px; white-space:nowrap;}
+
+  /* 进度 */
+  .prog{display:flex; align-items:center; gap:7px; padding:0 4px 10px;}
+  .prog .lb{flex:none; color:var(--ink2); font-size:11px;}
+  .prog .bar{flex:1; height:6px; border-radius:99px; background:var(--soft); overflow:hidden;}
+  .prog .fill{width:0%; height:100%; border-radius:99px; background:var(--mint);}
+  .prog .num{flex:none; color:var(--ink2); font-size:11px;}
+
+  /* 卡片网格 */
+  .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 8px 9px; box-shadow:0 4px 16px rgba(31,61,158,.06);}
+  .chead{display:flex; align-items:center; justify-content:space-between; min-height:16px;}
+  .cno{color:var(--ink2); font-size:10px; font-weight:600; font-variant-numeric:tabular-nums;}
+  .cctrl{display:flex; align-items:center; gap:5px;}
+  .plus{width:13px; height:13px; border-radius:50%; background:var(--ok-soft); border:1.2px solid var(--mint); position:relative;}
+  .plus::before,.plus::after{content:""; position:absolute; background:var(--mint); border-radius:1px;}
+  .plus::before{left:5px; top:2.5px; width:1.6px; height:6px;}
+  .plus::after{top:5px; left:2.5px; width:6px; height:1.6px;}
+  .fstar{width:13px; height:13px; background:var(--ink3); opacity:.55; clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}
+  .media{position:relative; height:82px; border-radius:9px; margin-top:6px; display:flex; align-items:center; justify-content:center; font-size:40px; line-height:1;}
+  .media.alt-bg{background-image:linear-gradient(135deg, rgba(233,169,59,.16), rgba(160,120,255,.16)); background-blend-mode:normal;}
+  .media .em{filter:saturate(1.05);}
+  .media.alt-bg .em{filter:hue-rotate(150deg) saturate(1.25);}
+  .sbadge{position:absolute; top:4px; right:4px; width:18px; height:18px; border-radius:50%; background:rgba(255,255,255,.94); box-shadow:0 1px 4px rgba(31,42,68,.18); display:flex; align-items:center; justify-content:center;}
+  .sbadge::before{content:""; width:10px; height:10px; background:var(--gold); clip-path:polygon(50% 0%,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);}
+  .cname{margin-top:7px; text-align:center; color:var(--ink); font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .ctags{display:flex; flex-wrap:wrap; justify-content:center; gap:3px; margin-top:6px; min-height:20px;}
+  .elb{display:inline-flex; align-items:center; gap:2px; height:18px; padding:0 4px; border-radius:9px; font-size:9.5px; color:var(--brand-deep); background:var(--brand-soft);}
+  .elb i{width:10px; height:10px; border-radius:50%; background:var(--ec); color:#fff; font-style:normal; font-size:7px; display:flex; align-items:center; justify-content:center;}
+  .stag{display:inline-flex; align-items:center; height:18px; padding:0 4px; border-radius:6px; font-size:9.5px; color:var(--ink); background:var(--brand-soft);}
+  .foot{padding:12px 0 4px; text-align:center; color:var(--ink3); font-size:10.5px;}
+
+  /* 说明卡 */
+  .notes{width:392px; border-radius:14px; background:#1b2334; border:1px solid #2b3548; padding:14px 16px; font-size:12.5px; line-height:1.8; color:#aeb9d2;}
+  .notes h3{font-size:13px; color:#fff; margin-bottom:8px;}
+  .notes li{margin-left:18px; margin-bottom:2px;}
+  .notes .ok::marker{content:"✅ ";}
+  .notes .warn::marker{content:"⚠️ ";}
+  .notes .bad::marker{content:"❌ ";}
+  .notes .code{color:#9db8ff; font-family:Consolas,monospace; font-size:11.5px;}
+
+  /* 底部设计要点 */
+  .sec{margin-top:40px; border-radius:16px; background:#1b2334; border:1px solid #2b3548; padding:20px 24px;}
+  .sec h2{font-size:16px; color:#fff; margin-bottom:12px;}
+  .sec p, .sec li{font-size:13px; line-height:1.9; color:#aeb9d2;}
+  .sec b{color:#e2e9f8;}
+  .sec .code{color:#9db8ff; font-family:Consolas,monospace; font-size:12px;}
+  .sec ul{margin-left:20px;}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; margin:10px 0;}
+  .legend span{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:#aeb9d2;}
+  .dot{width:12px; height:12px; border-radius:4px; display:inline-block;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>奇波图鉴 · 异色快捷筛选<span class="tag">交互式效果图 · 点击 ✨ 胶囊可实际筛选</span></h1>
+  <p class="sub">
+    背景：列表数据已新增 <b>异色 / 闪光 / 星彩</b> 三个形态标记（BWIKI 采集，204 只中 <b>49 只有异色</b>、193 有闪光、14 有星彩），
+    目前只能进「更多筛选」面板勾选。本页演示 3 种把「有异色」提到一层的方案，机内数据与筛选行为可交互，异色名单取自真实采集数据。
+  </p>
+  <div class="reco"><span class="pill">推荐</span><b>方案 A · 独立形态快捷行</b>—— 异色作为最高频条件拥有专属一行，点击即筛、带数量、可横滑扩展；筛选语义与现有「属性=蓝、我的标记=绿/金」分层一致。B 过挤、C 语义混杂，详见各自说明。</div>
+
+  <div class="cols">
+
+    <!-- ================= 方案 A ================= -->
+    <div class="col">
+      <div class="col-title"><span class="pill pill-good">方案 A · 推荐</span>筛选行下方独立「形态」快捷行</div>
+      <div class="phone">
+        <div class="p-status"><span>11:46</span><span class="p-island"></span><span class="ico"><span class="sig"></span><span class="bat"></span></span></div>
+        <div class="p-nav"><span class="back">‹</span><span class="ttl">奇波图鉴</span><span class="caps"><i>•••</i><i>◎</i></span></div>
+        <div class="p-body">
+          <div class="search">⌕ 搜索名称或编号，如 13A</div>
+          <div class="frow">
+            <div class="fchip">元素：全部 ▾</div>
+            <div class="fchip">阶段：全部 ▾</div>
+            <div class="fmore">更多筛选 <span class="ar">›</span></div>
+          </div>
+          <div class="vrow">
+            <div class="vchip" data-phone="A" data-flag="alt"><span class="sp">✨</span>异色 <span class="ct">49</span></div>
+            <div class="vchip" data-phone="A" data-flag="shiny"><span class="sp">💫</span>闪光 <span class="ct">193</span></div>
+            <div class="vchip star" data-phone="A" data-flag="star"><span class="sp">🌟</span>星彩 <span class="ct">14</span></div>
+          </div>
+          <div class="stat">
+            <span class="cnt" data-count="A">共 204 只奇波</span>
+            <span class="schip ck"><span class="ic"></span>已收集 <span class="num">0</span></span>
+            <span class="schip fav"><span class="ic"></span>已收藏 <span class="num">0</span></span>
+            <span class="sort">编号升序 ▾</span>
+          </div>
+          <div class="prog"><span class="lb">收集进度</span><span class="bar"><span class="fill"></span></span><span class="num">0 / 204</span></div>
+          <div class="grid" data-grid="A"></div>
+          <div class="foot" data-foot="A"></div>
+        </div>
+      </div>
+      <div class="notes">
+        <h3>方案 A 说明</h3>
+        <ul>
+          <li class="ok">最高频条件一层可达：不用进「更多筛选」，点一下即筛、再点取消</li>
+          <li class="ok">chip 直接标注数量（49/193/14），先知道"有多少"再决定筛不筛</li>
+          <li class="ok">横滑行结构可扩展：以后「特殊形态」等高频条件直接追加，不再动主行</li>
+          <li class="ok">激活色 = 品牌蓝，与「元素/阶段」属性筛选同语义；已收集=绿、已收藏=金的分层不破坏</li>
+          <li class="warn">多占一行约 36px 高度</li>
+          <li>落点：<span class="code">list.vue</span> 在 <span class="code">cl-filter-quick</span> 下方加一行，点击写 <span class="code">variants.value</span>；数据流零改动</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ================= 方案 B ================= -->
+    <div class="col">
+      <div class="col-title"><span class="pill pill-mid">方案 B</span>挤入现有筛选行（零增行）</div>
+      <div class="phone">
+        <div class="p-status"><span>11:46</span><span class="p-island"></span><span class="ico"><span class="sig"></span><span class="bat"></span></span></div>
+        <div class="p-nav"><span class="back">‹</span><span class="ttl">奇波图鉴</span><span class="caps"><i>•••</i><i>◎</i></span></div>
+        <div class="p-body">
+          <div class="search">⌕ 搜索名称或编号，如 13A</div>
+          <div class="frow" style="gap:4px;">
+            <div class="fchip" style="font-size:10.5px; padding:0 2px;">元素：全部 ▾</div>
+            <div class="fchip" style="font-size:10.5px; padding:0 2px;">阶段：全部 ▾</div>
+            <div class="vchip" data-phone="B" data-flag="alt" style="height:32px; padding:0 8px; font-size:10.5px; gap:2px;"><span class="sp">✨</span>异色</div>
+            <div class="fmore" style="font-size:10.5px; padding:0 7px;">更多 <span class="ar">›</span></div>
+          </div>
+          <div class="stat">
+            <span class="cnt" data-count="B">共 204 只奇波</span>
+            <span class="schip ck"><span class="ic"></span>已收集 <span class="num">0</span></span>
+            <span class="schip fav"><span class="ic"></span>已收藏 <span class="num">0</span></span>
+            <span class="sort">编号升序 ▾</span>
+          </div>
+          <div class="prog"><span class="lb">收集进度</span><span class="bar"><span class="fill"></span></span><span class="num">0 / 204</span></div>
+          <div class="grid" data-grid="B"></div>
+          <div class="foot" data-foot="B"></div>
+        </div>
+      </div>
+      <div class="notes">
+        <h3>方案 B 说明</h3>
+        <ul>
+          <li class="ok">零增行，页面总高度不变</li>
+          <li class="bad">375px 宽度下四个控件互相挤压：「元素：全部」已被截断，小屏 iPhone SE 更差</li>
+          <li class="bad">放不下数量提示，也再无空间容纳后续高频条件</li>
+          <li class="bad">「✨异色」与两个下拉筛选样式语言不同（开关 vs 弹窗），同行易误读</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ================= 方案 C ================= -->
+    <div class="col">
+      <div class="col-title"><span class="pill pill-mid">方案 C</span>统计行追加切换胶囊</div>
+      <div class="phone">
+        <div class="p-status"><span>11:46</span><span class="p-island"></span><span class="ico"><span class="sig"></span><span class="bat"></span></span></div>
+        <div class="p-nav"><span class="back">‹</span><span class="ttl">奇波图鉴</span><span class="caps"><i>•••</i><i>◎</i></span></div>
+        <div class="p-body">
+          <div class="search">⌕ 搜索名称或编号，如 13A</div>
+          <div class="frow">
+            <div class="fchip">元素：全部 ▾</div>
+            <div class="fchip">阶段：全部 ▾</div>
+            <div class="fmore">更多筛选 <span class="ar">›</span></div>
+          </div>
+          <div class="stat" style="row-gap:6px;">
+            <span class="cnt" data-count="C">共 204 只奇波</span>
+            <span class="schip ck"><span class="ic"></span>已收集 <span class="num">0</span></span>
+            <span class="schip fav"><span class="ic"></span>已收藏 <span class="num">0</span></span>
+            <span class="schip alt" data-phone="C" data-flag="alt"><span class="ic"></span>异色 <span class="num">49</span></span>
+            <span class="sort" style="margin-left:0;">编号升序 ▾</span>
+          </div>
+          <div class="prog"><span class="lb">收集进度</span><span class="bar"><span class="fill"></span></span><span class="num">0 / 204</span></div>
+          <div class="grid" data-grid="C"></div>
+          <div class="foot" data-foot="C"></div>
+        </div>
+      </div>
+      <div class="notes">
+        <h3>方案 C 说明</h3>
+        <ul>
+          <li class="ok">与「已收集/已收藏」同语言，复用现成胶囊样式，改动最小</li>
+          <li class="bad">该行语义是「结果计数 + 我的标记 + 排序」，混入属性筛选后一行放不下，排序键被挤到第二行（见图）</li>
+          <li class="bad">激活色冲突：已收集=绿、已收藏=金，异色若也用彩色填充则一行三色；若统一蓝则与左右邻语义混淆</li>
+          <li class="bad">「异色 49」看起来像像个人进度（已收集 0），易被误读为"我收集了 49 只异色"</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 共同设计要点 ================= -->
+  <div class="sec">
+    <h2>三个方案共同的设计要点（建议随方案 A 一并落地）</h2>
+    <ul>
+      <li><b>卡片 ✨ 角标（推荐一并做）</b>：有异色的奇波，卡片图区右上角常驻金色四角星徽标——不筛选也能扫读出"哪些有异色"。快捷筛选解决"筛得快"，角标解决"看得见"，两者互补。示意图中角标 + 图底淡金紫渐变示意"异色配色"。</li>
+      <li><b>语义分层</b>：属性筛选激活 = 品牌蓝（元素/阶段/异色）；我的标记 = 绿（已收集）/ 金（已收藏）。异色快捷胶囊归"属性"侧，用蓝。</li>
+      <li><b>数量口径</b>：胶囊上的 49 / 193 / 14 为单条件全量数（来自 <span class="code">qibo-variants.json</span> 统计）；组合条件（如 异色+水）以结果行「找到 N 只奇波（全部 204 只）」为准，文案复用现有逻辑。</li>
+      <li><b>与「更多筛选」同一数据源</b>：快捷胶囊点击直接写 <span class="code">variants.value</span>；从面板里勾了「异色」，快捷胶囊同步高亮，反之亦然，不会出现两套状态。</li>
+      <li><b>不重复进「已选条件」行</b>：快捷胶囊自身即开关（与已收集/已收藏一致），激活时不再往已选条件行里重复塞一枚「异色 ×」，避免视觉冗余。</li>
+      <li><b>闪光不做卡片角标</b>：193/204 都有闪光，角标无信息量；星彩（14 只）后续可在同一位置加紫色 ✦ 低优先级支持。</li>
+      <li><b>空态与深色</b>：组合条件为 0 时走现有 <span class="code">cx-empty</span> 空态并提供「重置筛选」；深色主题下激活胶囊用 <span class="code">--brand-bright</span> 文字，参考现有 <span class="code">cl-stat-chip</span> 的深色适配。</li>
+    </ul>
+    <p style="margin-top:10px;">数据说明：机内异色名单与数量取自真实采集数据 <span class="code">src/data/generated/qibo-variants.json</span>（204 只中 49 只有异色）；卡片中的元素/阶段标签与图形仅为示意占位，不代表实际资料。改动范围预计仅 <span class="code">pages/qibo/list.vue</span> 模板 + 页内样式，筛选数据流已就绪、零改动。</p>
+    <div class="legend">
+      <span><span class="dot" style="background:#2f6bff;"></span>属性筛选激活色（蓝）</span>
+      <span><span class="dot" style="background:#22b891;"></span>已收集（绿）</span>
+      <span><span class="dot" style="background:#e9a93b;"></span>已收藏 / 异色角标（金）</span>
+      <span><span class="dot" style="background:#7a5bd6;"></span>星彩（预留紫）</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- 示意数据：异色名单与编号来自 src/data/generated/qibo-variants.json；元素/阶段为示意 ----
+// [编号, 后缀, 名称, 元素, 阶段, 异色, 星彩, 占位图形]
+const QIBOS = [
+  [1,'','小芽狐','木','幼年期',0,0,'🦊'],
+  [2,'','蓬尾狐','木','成长期',0,0,'🦊'],
+  [3,'','萝冠灵狐','木','成熟期',0,0,'🦊'],
+  [4,'','焰哞哞','火','幼年期',0,0,'🐏'],
+  [5,'','焰牛牛','火','成长期',0,0,'🐮'],
+  [6,'','烈焰角牛','火','成熟期',0,0,'🐂'],
+  [7,'','河狸仔','水','幼年期',0,0,'🦫'],
+  [8,'','波河狸','水','成长期',0,0,'🦫'],
+  [9,'','河狸大师','水','成熟期',0,0,'🦫'],
+  [10,'','嘟噜','木','成熟期',1,0,'🐌'],
+  [11,'A','糖啾啾','木','成长期',0,1,'🐥'],
+  [12,'','苗鸡','木','幼年期',1,0,'🐤'],
+  [12,'A','苗鸡（特殊）','木','幼年期',0,1,'🐤'],
+  [13,'','菜鸡','木','成熟期',1,0,'🐔'],
+  [13,'A','菜鸡（特殊）','木','成熟期',0,1,'🐔'],
+  [14,'','椒鸡','木','幼年期',0,0,'🐓'],
+  [15,'','辣鸡','木','成长期',0,0,'🐓'],
+  [18,'','目绒兔','木','幼年期',1,0,'🐰'],
+  [19,'','菇噜噜','木','幼年期',1,0,'🍄'],
+  [32,'','水灵仔','水','幼年期',1,0,'🫧'],
+  [33,'','水灵偶','水','成长期',1,0,'🫧'],
+  [34,'','汐灵偶','水','成熟期',1,0,'🫧'],
+  [38,'','哈加','木','成熟期',1,0,'🦌'],
+  [39,'','叶冠驼','木','成熟期',1,0,'🐪'],
+  [43,'','木灵苞','木','幼年期',1,0,'🌱'],
+  [44,'','木灵朵','木','成长期',1,0,'🌸'],
+  [45,'','蔓音花','木','成熟期',1,0,'🌺'],
+  [49,'','火花雀','火','幼年期',1,0,'🐤'],
+  [50,'','焰火雀','火','成长期',1,0,'🦜'],
+  [51,'','火烈鹰','火','成熟期',1,0,'🦅'],
+  [57,'','加多利','火','成长期',1,0,'🦜'],
+  [58,'','加杜','火','成熟期',1,0,'🦜'],
+  [62,'','驮驮龙','木','成长期',1,0,'🐉'],
+  [78,'','焰羊羊','火','幼年期',1,0,'🐑'],
+  [79,'','尾火羊','火','成长期',1,0,'🐑'],
+  [80,'','炎灼角羊','火','成熟期',1,0,'🐐'],
+  [112,'','兔耳鳐','水','幼年期',1,0,'🐟'],
+  [113,'','飞鳐','水','成长期',1,0,'🐠'],
+  [114,'','星鳐','水','成熟期',1,0,'🐬'],
+  [137,'','布鲁达','水','幼年期',1,0,'🐙'],
+  [138,'','蓝羽西格尼','水','成长期',1,0,'🦜'],
+  [145,'','猪古力','木','幼年期',1,0,'🐗'],
+  [146,'','拉加野猪','木','成长期',1,0,'🐖'],
+  [147,'','铁鬃霸主','木','成熟期',1,0,'🐗'],
+  [160,'','铁球蜥','火','幼年期',1,0,'🦎'],
+  [161,'','三角蜥','火','成长期',1,0,'🦎'],
+  [162,'','角斗蜥','火','成熟期',1,0,'🦎'],
+  [168,'','小浮蝶','木','幼年期',1,0,'🦋'],
+  [169,'','浮蝶','木','成长期',1,0,'🦋'],
+  [170,'','幻蝶','木','成熟期',1,0,'🦋'],
+  [171,'','森彩灵蝶','木','成熟期',1,0,'🦋'],
+  [172,'','小夜蝠','水','幼年期',1,0,'🦇'],
+  [173,'','夜蝠','水','成长期',1,0,'🦇'],
+  [174,'','影蝠','水','成熟期',1,0,'🦇'],
+  [175,'','怯影之翼','水','成熟期',1,0,'🦇'],
+  [187,'','库库','水','幼年期',1,0,'🐒'],
+  [188,'','库库尔','水','成长期',1,0,'🐒'],
+  [189,'','库库尔克','水','成熟期',1,0,'🦍'],
+  [199,'','星云伊欧','水','成熟期',1,0,'🌌'],
+  [200,'','绒心布里尼','木','成熟期',1,0,'🧸'],
+];
+const TOTAL = 204;
+const REAL = { alt:49, shiny:193, star:14 };
+// 闪光字段示意：真实数据 193/204 有闪光，此处标注少数"无闪光"名单（示意）
+const NO_SHINY = new Set(['13A','15','58','80','114','137','138','174','175','199','200']);
+const EL = { '木':{c:'#1fa06a', s:'#e5f6ec'}, '火':{c:'#e05a3a', s:'#fdece7'}, '水':{c:'#3d84e8', s:'#e8f1fd'} };
+const TINT = { '木':'#e6f5ea', '火':'#fdeee4', '水':'#e8f1fd' };
+const state = { A:{alt:0,shiny:0,star:0}, B:{alt:0,shiny:0,star:0}, C:{alt:0,shiny:0,star:0} };
+
+function padNo(n){ return 'NO.' + String(n).padStart(3,'0'); }
+function filtered(key){
+  const f = state[key];
+  return QIBOS.filter(q => {
+    const shiny = !NO_SHINY.has(q[0] + q[1]);
+    return (!f.alt || q[5]) && (!f.shiny || shiny) && (!f.star || q[6]);
+  }).sort((a,b) => a[0]-b[0] || a[1].localeCompare(b[1]));
+}
+function cardHTML(q){
+  const el = EL[q[3]], tint = TINT[q[3]];
+  const altBadge = q[5] ? '<span class="sbadge"></span>' : '';
+  const altBg = q[5] ? ' alt-bg' : '';
+  return `<div class="card">
+    <div class="chead"><span class="cno">${padNo(q[0])}${q[1]}</span><span class="cctrl"><span class="plus"></span><span class="fstar"></span></span></div>
+    <div class="media${altBg}" style="background-color:${tint}"><span class="em">${q[7]}</span>${altBadge}</div>
+    <div class="cname">${q[2]}</div>
+    <div class="ctags">
+      <span class="elb" style="--ec:${el.c}; background:${el.s}; color:${q[3]==='木'?'#1fa06a':q[3]==='火'?'#e05a3a':'#3d84e8'}"><i style="background:${el.c}">${q[3]}</i>${q[3]}</span>
+      <span class="stag">${q[4]}</span>
+    </div>
+  </div>`;
+}
+const PAGE = 12;
+function render(key){
+  const list = filtered(key);
+  const f = state[key];
+  const flagsOn = f.alt + f.shiny + f.star;
+  const shown = list.slice(0, PAGE);
+  document.querySelector(`[data-grid="${key}"]`).innerHTML = shown.map(cardHTML).join('');
+  // 结果行：与现有代码一致 —— 无筛选「共 N 只」，有筛选「找到 N 只（全部 204 只）」
+  const cntEl = document.querySelector(`[data-count="${key}"]`);
+  if (!flagsOn) cntEl.innerHTML = `共 ${TOTAL} 只奇波`;
+  else {
+    // 单一形态条件用真实全量数，组合条件用示意数据计数
+    let n = list.length;
+    if (f.alt && !f.shiny && !f.star) n = REAL.alt;
+    if (!f.alt && f.shiny) n = REAL.shiny;
+    cntEl.innerHTML = `找到 ${n} 只奇波 <span class="tt">（全部 ${TOTAL} 只）</span>`;
+  }
+  const footEl = document.querySelector(`[data-foot="${key}"]`);
+  footEl.textContent = list.length > PAGE
+    ? `上拉加载更多（已显示 ${PAGE} / ${list.length} 条）`
+    : `已加载全部 ${list.length} 条`;
+  // 胶囊激活态
+  document.querySelectorAll(`.vchip[data-phone="${key}"], .schip[data-phone="${key}"]`).forEach(chip => {
+    chip.classList.toggle('on', !!state[key][chip.dataset.flag]);
+  });
+}
+document.querySelectorAll('[data-flag]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const key = chip.dataset.phone, flag = chip.dataset.flag;
+    state[key][flag] = !state[key][flag];
+    render(key);
+  });
+});
+render('A'); render('B'); render('C');
+</script>
+</body>
+</html>

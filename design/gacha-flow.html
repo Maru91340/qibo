@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f1ee">
+  <title>星原观测 · 抽卡流程</title>
+  <style>
+    :root { color-scheme: light; --ink:#243449; --muted:#75808d; --line:#e2e5e5; --paper:#fffefa; --bg:#f3f4f0; --accent:#88739c; --soft:#eee9f2; --gold:#a47727; --purple:#865da5; --blue:#56809b; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif; }
+    button,select { font:inherit; }
+    button { cursor:pointer; }
+    button:disabled { cursor:not-allowed; opacity:.45; }
+    button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible { outline:3px solid #5c98b4; outline-offset:3px; }
+    [hidden] { display:none !important; }
+    h1,h2,h3,p { margin:0; }
+    .overline { color:var(--muted); letter-spacing:2px; font-size:10px; }
+
+    /* ============ 沉浸式卡池场景 ============ */
+    .scene { position:relative; overflow:hidden; min-height:max(620px, 100vh); background:linear-gradient(112deg, #fbf9f4 0%, var(--soft) 52%, color-mix(in srgb, var(--accent) 16%, #fdfcf9) 100%); }
+    .scene::before { content:""; position:absolute; inset:0; background:radial-gradient(58% 74% at 34% 62%, #ffffffcc 0%, transparent 70%); pointer-events:none; }
+    .scene-art { position:absolute; inset:0; background-repeat:no-repeat; pointer-events:none; }
+    .scene-art[data-mode="contain"] { background-size:auto 96%; background-position:24% 100%; }
+    .scene-art[data-mode="cover"] { background-size:cover; background-position:center 22%; }
+
+    /* ============ 封面合成：柔化背景（灵子卡面底图）+ 官方相框卡 ============ */
+    .scene-bg { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+    .scene-bg i { position:absolute; inset:-12%; display:block; background-repeat:no-repeat; background-position:center 44%; background-size:cover; filter:blur(17px) saturate(1.14) brightness(1.05); transform:scale(1.04); opacity:0; transition:opacity .55s ease; }
+    .scene-bg i[data-on="1"] { opacity:1; }
+    .scene-bg::after { content:""; position:absolute; inset:0; background:radial-gradient(74% 84% at 38% 52%, #ffffff5e 0%, #ffffff1f 44%, #ffffff00 78%); }
+    .scene-bg::before { content:""; position:absolute; inset:0; background:linear-gradient(100deg, #ffffff8c 0%, #ffffff00 30%, #ffffff00 62%, #fffcf599 90%); }
+    .scene[data-cover="1"]::before { background:radial-gradient(58% 74% at 34% 62%, #ffffff7a 0%, transparent 70%); }
+
+    .scene-cards { position:absolute; inset:0; overflow:hidden; pointer-events:none; opacity:0; transition:opacity .5s ease; }
+    .scene-cards[data-on="1"] { opacity:1; }
+    .cover-stage { position:absolute; left:var(--stage-x, 44%); top:var(--stage-y, 49%); width:0; height:0; font-size:clamp(9px, .95vw, 18px); }
+    .cover-stage::before { content:""; position:absolute; left:0; top:0; width:46em; height:34em; transform:translate(-50%,-50%); background:radial-gradient(closest-side, #ffffff96, #ffffff00 72%); border-radius:50%; }
+    .cover-card { position:absolute; left:0; top:0; width:calc(var(--w, 18) * 1em); transform:translate(-50%,-50%) translate(calc(var(--x, 0) * 1em), calc(var(--y, 0) * 1em)) rotate(calc(var(--r, 0) * 1deg)); opacity:var(--o, 1); }
+    .cover-card img { display:block; width:100%; height:auto; filter:drop-shadow(0 16px 30px rgba(44,34,66,.26)); }
+    .cover-card[data-main="1"] img { filter:drop-shadow(0 22px 44px rgba(44,34,66,.32)); }
+    @media (max-width:1400px) { .cover-card[data-far="1"] { display:none; } }
+    .scene-face { position:absolute; inset:0; background-repeat:no-repeat; background-size:auto 112%; background-position:86% -6%; opacity:.16; filter:saturate(.9); -webkit-mask-image:linear-gradient(100deg, transparent 34%, #000 72%); mask-image:linear-gradient(100deg, transparent 34%, #000 72%); pointer-events:none; }
+    .scene-glyph { position:absolute; right:4%; bottom:-10%; font:52vh/1 Georgia,serif; color:var(--accent); opacity:.07; pointer-events:none; }
+    .scene-grain { position:absolute; inset:0; width:100%; height:100%; z-index:1; opacity:.05; mix-blend-mode:multiply; pointer-events:none; }
+    .scene-veil { position:absolute; inset:0; z-index:1; background:linear-gradient(94deg, rgba(251,248,242,0) 44%, rgba(250,246,238,.5) 62%, rgba(250,246,238,.94) 78%); pointer-events:none; }
+    .scene-theme { position:absolute; z-index:2; left:max(23%, 352px); bottom:10%; text-align:left; pointer-events:none; }
+    .scene-theme .en { color:#ffffffd9; letter-spacing:5px; font-size:13px; text-shadow:0 1px 10px #24304d66; }
+    .scene-theme .zh { font-family:"Songti SC","SimSun",serif; font-size:clamp(30px,3vw,44px); font-weight:600; letter-spacing:6px; margin:4px 0 6px; }
+    .scene-theme .cap { font-size:12px; letter-spacing:2px; }
+    .scene-theme[data-onart="1"]::before { content:""; position:absolute; inset:-22px -34px; z-index:-1; background:radial-gradient(closest-side, rgba(36,44,66,.2), rgba(36,44,66,.08) 62%, transparent); filter:blur(8px); }
+    .scene-theme[data-onart="1"] .zh { color:#fff; text-shadow:0 2px 20px #182034a6, 0 0 6px #18203459; }
+    .scene-theme[data-onart="1"] .cap { color:#f6e6c2; text-shadow:0 1px 12px #18203499, 0 0 6px #18203440; }
+    .scene-theme[data-onart="1"] .en { color:#fff; text-shadow:0 1px 12px #18203499; }
+    .scene-theme[data-onart="0"] .zh { color:var(--accent); }
+    .scene-theme[data-onart="0"] .en, .scene-theme[data-onart="0"] .cap { color:#8d8779; }
+
+    .scene-top { position:absolute; z-index:3; top:18px; left:24px; right:24px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .brand-chip { display:flex; align-items:center; gap:10px; background:rgba(30,36,52,.5); color:#fdfcf7; backdrop-filter:blur(8px); border-radius:999px; padding:8px 18px 8px 14px; font-size:13px; letter-spacing:2px; }
+    .brand-chip .mark { color:#f0d9a6; font-size:16px; }
+    .brand-chip small { font-size:10px; opacity:.72; letter-spacing:1px; }
+    .scene-brand { display:flex; align-items:center; gap:10px; min-width:0; }
+
+    /* 音乐开关：唱片式圆形按钮，播放时顺时针旋转，静音时停在当前角度 */
+    .audio-toggle { position:relative; flex:0 0 auto; width:36px; height:36px; padding:0; display:grid; place-items:center; border:1px solid rgba(255,255,255,.4); border-radius:50%; color:#f0d9a6; background:radial-gradient(circle at 34% 26%, rgba(88,79,108,.78), rgba(26,30,44,.66)); backdrop-filter:blur(8px); box-shadow:0 5px 16px #1c274026, inset 0 0 12px #f0d9a61f; cursor:pointer; transition:border-color .22s ease, box-shadow .22s ease, color .22s ease; }
+    .audio-toggle:hover { border-color:#f0d9a6a8; box-shadow:0 6px 20px #1c274033, inset 0 0 16px #f0d9a636; }
+    .audio-toggle:focus-visible { outline:2px solid #f0d9a6aa; outline-offset:2px; }
+    .audio-toggle .disc { font-size:16px; line-height:1; transform:translateY(-.5px); }
+    /* 一圈带缺口的弧光顺时针旋转，音符本身保持正立 */
+    .audio-toggle::after { content:""; position:absolute; inset:2px; border-radius:50%; border:1px solid transparent; border-top-color:#f0d9a6c4; border-right-color:#f0d9a65c; pointer-events:none; animation:disc-spin 7.5s linear infinite; animation-play-state:paused; }
+    .audio-toggle[data-on="1"]::after { animation-play-state:running; }
+    .audio-toggle[data-on="0"] { color:#c6c2b9; border-color:rgba(255,255,255,.26); }
+    .audio-toggle[data-on="0"] .disc { opacity:.6; }
+    .audio-toggle[data-on="0"]::after { opacity:0; }
+    @keyframes disc-spin { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .audio-toggle[data-on="1"]::after { animation-duration:26s; } }
+
+    .scene-top-right { display:flex; align-items:center; gap:14px; }
+    .storage-state { color:#5d6774; font-size:11px; background:#fffdf8c9; border-radius:999px; padding:6px 14px; backdrop-filter:blur(6px); }
+    .storage-state::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:#a6bdab; margin-right:7px; }
+
+    /* 左侧卡池列表：深色圆角矩形 + 三层文字（对齐官方） */
+    .pool-rail { position:absolute; z-index:3; left:24px; top:54%; transform:translateY(-50%); display:grid; gap:14px; width:300px; }
+    .pool-chip { position:relative; display:flex; align-items:center; gap:14px; text-align:left; border:1px solid rgba(255,255,255,.22); border-radius:22px; padding:8px 30px 8px 8px; background:rgba(40,46,66,.55); color:#f5f3ed; backdrop-filter:blur(10px); box-shadow:0 6px 18px #1c274026; transition:transform .18s, background .18s; }
+    .pool-chip:hover { transform:translateX(3px); }
+    .pool-chip .en { display:block; font-size:9px; letter-spacing:2.5px; color:#ffffffb8; margin-bottom:2px; }
+    .pool-chip strong { display:block; font-size:19px; font-weight:600; letter-spacing:2px; color:#fff; }
+    .pool-chip .cap { position:absolute; left:94px; bottom:-5px; font-size:9px; letter-spacing:2px; color:#d6d3cd; text-shadow:0 1px 4px #1c274099; white-space:nowrap; }
+    .pool-chip.active::after { content:"▶"; position:absolute; right:13px; top:50%; transform:translateY(-50%); font-size:10px; color:#fff; }
+    .pool-thumb { width:72px; height:72px; flex-shrink:0; border-radius:16px; object-fit:cover; object-position:center; border:1px solid rgba(255,255,255,.35); background:var(--pool-soft, #e8e4ee); }
+    .pool-thumb[data-fit="contain"] { object-fit:contain; padding:2px; }
+    span.pool-thumb { display:grid; place-items:center; font:26px Georgia,serif; color:var(--pool-color, #757); }
+    .pool-chip.active { background:color-mix(in srgb, var(--pool-color) 46%, #ffffffd9); border-color:#ffffff; transform:scale(1.05); box-shadow:0 10px 26px #1c27402e; }
+    .pool-chip.active .en, .pool-chip.active strong { color:#fff; }
+    .pool-chip.active .cap { color:#fff; opacity:.8; }
+
+    /* 右侧信息浮层 */
+    .scene-info { position:absolute; z-index:2; right:4.5%; top:50%; transform:translateY(-52%); width:min(420px, 38%); text-align:center; }
+    .scene-info::before { content:""; position:absolute; left:50%; top:44%; width:640px; height:640px; transform:translate(-50%,-50%); border:1px solid #d5c9b8; border-radius:50%; opacity:.5; pointer-events:none; }
+    .scene-info .overline { color:#8b8271; }
+    .pool-title { font-family:"Songti SC","SimSun",serif; font-size:clamp(40px, 4.6vw, 62px); font-weight:700; letter-spacing:6px; color:var(--accent); margin:8px 0 12px; text-shadow:0 2px 18px #ffffffb8; }
+    .pool-tag { display:inline-flex; align-items:center; gap:7px; background:linear-gradient(120deg, color-mix(in srgb, var(--accent) 72%, #fff) 0%, var(--accent) 70%); color:#fdfcf8; border-radius:999px; padding:5px 16px; font-size:12px; letter-spacing:2px; box-shadow:0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
+    .info-divider { position:relative; height:1px; margin:18px 0 16px; background:linear-gradient(to right, transparent 0%, #c8a86b99 22%, #c8a86b99 82%, transparent 100%); }
+    .info-divider i { position:absolute; right:-4px; top:-7px; font-style:normal; font-size:12px; color:#b98f3e; }
+    .pool-desc { margin-top:14px; color:#6d6a72; text-shadow:0 1px 8px #fff9; }
+    .odds-line { margin-top:14px; font-size:12.5px; color:#7a7681; }
+    .odds-line b { font-weight:600; margin:0 2px; }
+    .up-block { margin-top:16px; text-align:right; }
+    .up-faces { display:flex; gap:14px; justify-content:flex-end; }
+    .up-face { display:grid; justify-items:center; gap:4px; }
+    .up-face img, .up-face b { width:52px; height:52px; border-radius:50%; object-fit:cover; object-position:top center; border:2px solid var(--purple); box-shadow:0 4px 12px #865da52e; background:#f4eff8; }
+    .up-face b { display:grid; place-items:center; font:20px Georgia,serif; color:var(--purple); font-weight:400; }
+    .up-face i { font-style:normal; font-size:10px; color:#8b828e; }
+    .up-caption { margin-top:8px; font-size:11px; letter-spacing:2px; color:#a094ab; }
+    .up-caption::before, .up-caption::after { content:"—"; color:#c9bed2; margin:0 8px; }
+    .guarantee { margin-top:14px; display:grid; gap:4px; font-size:13.5px; font-weight:600; }
+    .guarantee .gold-line { color:var(--gold); }
+    .guarantee .purple-line { color:var(--purple); }
+
+    /* 左下角功能入口 */
+    .scene-corner { position:absolute; z-index:3; left:24px; bottom:24px; display:grid; gap:10px; justify-items:start; }
+    .corner-buttons { display:flex; gap:10px; }
+    .corner-button { display:flex; align-items:center; gap:8px; border:1px solid #ffffff90; background:#fffdf8b8; color:#4c4a55; backdrop-filter:blur(6px); border-radius:999px; padding:9px 20px; font-size:12.5px; box-shadow:0 6px 18px #1c27401a; }
+    .corner-button:hover { background:#fffdf8; }
+    .corner-button .dot { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:color-mix(in srgb, var(--accent) 14%, #fff); color:var(--accent); font-size:12px; }
+    .corner-note { font-size:10.5px; color:#8d877f; }
+
+    /* 右下角抽卡按钮 */
+    .scene-actions { position:absolute; z-index:3; right:5%; bottom:26px; display:flex; align-items:stretch; gap:14px; }
+    .gacha-btn { display:flex; align-items:center; justify-content:center; min-width:204px; border-radius:999px; padding:11px 28px; box-shadow:0 14px 34px #1c274033; outline:1px solid #e8ddc6; outline-offset:3px; transition:transform .15s, filter .15s; }
+    .gacha-btn:hover:not(:disabled) { transform:translateY(-2px); filter:brightness(1.03); }
+    .gacha-btn .line { display:flex; align-items:center; gap:7px; font-size:18px; font-weight:600; letter-spacing:2px; }
+    .gacha-btn .line .vsep { width:0; height:23px; margin:0 4px; border-left:1px dashed currentColor; opacity:.45; }
+    .gacha-btn .line .icon { width:26px; height:26px; flex:0 0 auto; object-fit:contain; display:block; filter:drop-shadow(0 1px 2px #6b4a1238); }
+    .gacha-btn .line .count { font-family:Georgia,serif; font-size:20px; letter-spacing:0; }
+    .gacha-btn small { font-size:10px; opacity:.66; letter-spacing:1px; }
+    .gacha-btn.solo { background:#fffdf8d9; border:1px solid #ffffff; color:#5a5560; }
+    .gacha-btn.solo .count { color:#8a6420; }
+    .gacha-btn.golden { background:linear-gradient(135deg, #f9e79a 0%, #eecf5e 55%, #e0ba4a 100%); border:1px solid #f3dfa0; color:#5d4423; }
+    .gacha-btn.golden .line .icon { filter:drop-shadow(0 1px 2px #6b4a1280) saturate(1.06) contrast(1.06); }
+
+    /* ============ 首屏下方的统计与结果 ============ */
+    .page { max-width:1200px; margin:0 auto; padding:26px 30px 60px; }
+    .panel { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:22px; }
+    .section-title { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:24px 0 12px; }
+    .section-title h2 { font-size:16px; font-weight:500; }
+    .section-title small { color:var(--muted); font-size:11px; }
+    .below-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:26px; }
+    .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .metric { border-right:1px solid var(--line); }
+    .metric:last-child { border:0; }
+    .metric span { color:var(--muted); font-size:11px; }
+    .metric b { display:block; font-weight:500; font-size:27px; margin:3px 0; font-variant-numeric:tabular-nums; }
+    .gold { color:var(--gold); }
+    .purple { color:var(--purple); }
+    .progress-label { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:var(--muted); margin:18px 0 7px; }
+    .progress-label b { color:var(--ink); font-weight:500; }
+    .progress { height:5px; background:#eeeef0; border-radius:10px; overflow:hidden; }
+    .progress i { display:block; height:100%; background:var(--accent); border-radius:10px; width:0; }
+    .pity-note { margin-top:10px; font-size:11px; color:var(--muted); }
+    .result-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+    .result-card { position:relative; padding:13px 12px; border:1px solid #dbe2e6; border-top:3px solid #9eafbb; background:#fafcfd; border-radius:6px; min-width:0; }
+    .result-card.rarity-5 { background:#fffbf0; border-color:#dfc999; border-top-color:#bf9248; }
+    .result-card.rarity-4 { background:#faf6fe; border-color:#ded0e9; border-top-color:#9874b6; }
+    .card-top { display:flex; justify-content:space-between; color:#84919c; font-size:10px; }
+    .rarity-5 .stars { color:var(--gold); }
+    .rarity-4 .stars { color:var(--purple); }
+    .result-symbol { font-size:27px; margin:12px 0 7px; color:#9cabb4; font-family:Georgia,serif; }
+    .rarity-5 .result-symbol { color:#be9959; }
+    .rarity-4 .result-symbol { color:#a084b6; }
+    .result-card h3 { font-size:12px; font-weight:500; overflow-wrap:anywhere; }
+    .result-card small { font-size:10px; color:var(--muted); display:block; margin-top:5px; }
+    .empty { text-align:center; color:var(--muted); padding:38px 18px; border:1px dashed #dce1df; background:#fafbf8; border-radius:8px; }
+    .empty .empty-symbol { display:block; font:36px Georgia,serif; color:#bcc5c5; margin-bottom:9px; }
+    .empty small { display:block; font-size:11px; margin-top:5px; }
+    .result-note { font-size:11px; color:var(--muted); margin-top:10px; }
+    .footer-note { display:flex; flex-wrap:wrap; gap:5px 16px; justify-content:space-between; margin-top:26px; padding-top:16px; border-top:1px solid var(--line); font-size:10px; color:#89918f; }
+
+    /* ============ 观测记录：从抽卡页推入的浮层 ============ */
+    #history-view { position:fixed; inset:0; z-index:40; overflow:auto; overflow-x:hidden; overscroll-behavior:contain; color-scheme:light;
+      background:radial-gradient(64% 52% at 16% 0%, #fffdf7 0%, #f8f3ea 44%, #efe7da 100%);
+      animation:sheet-in .3s cubic-bezier(.22,.61,.36,1) both; }
+    #history-view::before { content:""; position:absolute; inset:0; pointer-events:none;
+      background:radial-gradient(46% 34% at 84% 4%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 72%); }
+    @keyframes sheet-in { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
+    @media (prefers-reduced-motion: reduce) { #history-view { animation:none; } }
+    .history-wrap { position:relative; max-width:1120px; margin:0 auto; padding:16px 28px 60px; }
+
+    .history-bar { position:sticky; top:0; z-index:6; display:flex; align-items:center; gap:13px; padding:14px 0 13px; }
+    /* 吸顶底色铺满整个视口宽度，避免滚动时出现一条带硬边的色块 */
+    .history-bar::before { content:""; position:absolute; z-index:-1; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%);
+      background:linear-gradient(#f9f5eeff 0%, #f9f5eeff 86%, #f9f5ee00 100%);
+      -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px);
+      -webkit-mask-image:linear-gradient(#000 0%, #000 84%, transparent 100%); mask-image:linear-gradient(#000 0%, #000 84%, transparent 100%); }
+    .back-button { flex:0 0 auto; width:40px; height:40px; padding:0 2px 3px 0; display:grid; place-items:center;
+      border:1px solid #ffffffb8; border-radius:50%; background:#fffdf8c4; color:#4c4a55; font:24px/1 Georgia,serif;
+      box-shadow:0 6px 18px #1c27401a, inset 0 0 12px #fff; backdrop-filter:blur(6px); transition:background .18s, transform .18s; }
+    .back-button:hover { background:#fffdf8; transform:translateX(-2px); }
+    .history-title h1 { margin-top:2px; font-family:"Songti SC","SimSun",serif; font-size:25px; font-weight:600; letter-spacing:5px; color:var(--accent); }
+    .history-title .overline { color:#8b8271; }
+    .history-bar .spacer { flex:1; }
+    .ghost-button { border:1px solid #ffffffa6; border-radius:999px; padding:8px 17px; background:#fffdf8a8; color:#6d6772;
+      font-size:12.5px; letter-spacing:1px; backdrop-filter:blur(6px); transition:background .18s, color .18s; }
+    .ghost-button:hover { background:#fffdf8; color:#3f3b45; }
+    .ghost-button.gold { border-color:#cfa96b; background:#f7e8c7b0; color:#8a6a2c; }
+    .ghost-button.gold:hover { background:#f7e8c7; color:#6d5420; }
+
+    .filter-tabs { display:flex; gap:8px; overflow-x:auto; margin:10px 0 14px; padding:2px 2px 6px; scrollbar-width:none; }
+    .filter-tabs::-webkit-scrollbar { display:none; }
+    .filter-tab { flex:0 0 auto; border:1px solid #e6ddcf; border-radius:999px; padding:7px 16px; background:#ffffffb4;
+      color:#756e70; font-size:12.5px; letter-spacing:.6px; transition:background .18s, color .18s, box-shadow .18s; }
+    .filter-tab:hover { background:#fffdf8; }
+    .filter-tab.active { color:#5d4423; border-color:#e8d59c; background:linear-gradient(135deg, #f9e79a 0%, #eecf5e 58%, #e0ba4a 100%); box-shadow:0 5px 14px #c9a34a3d; }
+
+    .history-summary { display:flex; align-items:center; flex-wrap:wrap; gap:9px 16px; padding:14px 18px; border:1px solid #ffffffb8;
+      border-radius:14px; background:#fffdf9c4; box-shadow:0 8px 24px #1c27400f; backdrop-filter:blur(8px); }
+    .sum { display:flex; align-items:baseline; gap:6px; color:#8b837c; font-size:11.5px; letter-spacing:.5px; }
+    .sum b { font:600 19px/1 Georgia,"Songti SC",serif; color:#3a3a44; font-variant-numeric:tabular-nums; }
+    .sum b.gold { color:var(--gold); }
+    .sum b.purple { color:var(--purple); }
+    .sum .sep { width:1px; height:15px; background:#e7dfd2; align-self:center; }
+    .sum .mat { display:inline-flex; align-items:center; gap:4px; }
+    .sum .mat img { width:17px; height:17px; object-fit:contain; filter:drop-shadow(0 1px 2px #6b4a1230); }
+    .history-note { margin:10px 2px 0; color:#8a8278; font-size:11px; line-height:1.75; }
+
+    .history-section { margin-top:22px; }
+    .history-section .section-title { margin:0 0 11px; align-items:baseline; }
+    .history-section .section-title h2 { font-family:"Songti SC","SimSun",serif; font-size:17px; font-weight:600; letter-spacing:2px; color:#3f3b45; }
+    .history-section .section-title h2 small { margin-left:8px; font-family:inherit; font-size:11px; font-weight:400; letter-spacing:0; color:#a89f95; }
+    .history-section .section-title > small { color:#a89f95; font-size:10.5px; }
+
+    .item-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:13px 12px; }
+    .item-grid.five { grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); }
+    .item-card { display:grid; justify-items:center; gap:5px; min-width:0; }
+    .item-frame { position:relative; width:100%; aspect-ratio:4 / 5; border:1px solid #ece0cb; border-radius:11px; overflow:hidden;
+      background:linear-gradient(158deg, #fffdf6 0%, #f5ecda 100%); box-shadow:0 6px 16px #6b4a1214; }
+    .item-card[data-rarity="5"] .item-frame { border-color:#e2c286; background:linear-gradient(158deg, #fffbf0 0%, #f5e6c2 100%);
+      box-shadow:0 8px 20px #c9a34a2b, inset 0 0 0 1px #ffffff; }
+    .item-card[data-rarity="4"] .item-frame { border-color:#d9cceb; background:linear-gradient(158deg, #fdfbff 0%, #f0e8f8 100%);
+      box-shadow:0 6px 16px #865da514, inset 0 0 0 1px #ffffff; }
+    .item-frame img { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 10%; }
+    .item-card[data-kind="灵子"] .item-frame img { object-position:50% 50%; }
+    .item-fallback { display:grid; place-items:center; width:100%; height:100%; font-family:"Songti SC",serif; font-size:28px; color:#c3b28c;
+      background:linear-gradient(160deg, #fffdf6, #f2e8d4); }
+    .item-name { max-width:100%; color:#3f3b45; font-size:12px; line-height:1.35; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .item-meta { max-width:100%; color:#a89f95; font-size:10px; line-height:1.3; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .gap-badge, .count-badge, .up-badge { position:absolute; padding:2px 7px; border-radius:999px; font-size:9.5px; line-height:1.5; letter-spacing:.3px; }
+    .gap-badge { right:5px; bottom:5px; color:#fff; background:#20242ea6; }
+    .count-badge { right:5px; bottom:5px; color:#5b3f86; background:#ffffffe0; border:1px solid #e3d6f2; font-weight:600; }
+    .up-badge { right:5px; top:5px; color:#6b4a12; background:linear-gradient(135deg, #ffeeb8, #f2cf6c); border:1px solid #fff3ce; font-weight:600; }
+    .luck-badge { position:absolute; left:5px; top:5px; padding:2px 8px; border-radius:999px; font-size:9.5px; line-height:1.5; letter-spacing:1px;
+      color:#6b4410; background:linear-gradient(135deg, #fff0b8 0%, #f4cf6b 100%); border:1px solid #fff6d8; box-shadow:0 2px 8px #c9a34a4a; }
+    .luck-badge[data-tier="legend"] { color:#5d2b04; background:linear-gradient(135deg, #ffd79a 0%, #f0a73c 100%); border-color:#ffe6bd; }
+
+    .item-grid > .empty { grid-column:1 / -1; }
+    .empty.mini { padding:20px 16px; border-radius:12px; background:#fdfbf6a8; }
+    .empty.mini .empty-symbol { font-size:24px; margin-bottom:4px; }
+
+    .log-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+    .log-toolbar .overline { color:#a89f95; }
+    select { border:1px solid #e4dccd; border-radius:999px; background:#fffdf8; padding:6px 12px; color:#3f3b45; font-size:12px; }
+    .log-list { margin:0; padding:0; list-style:none; border:1px solid #ffffffb8; border-radius:14px; background:#fffdf9c0; overflow:hidden; box-shadow:0 8px 24px #1c27400d; }
+    .log-row { display:grid; grid-template-columns:38px minmax(0,1fr) auto; align-items:center; gap:11px; padding:9px 15px; border-bottom:1px solid #f2ece2; }
+    .log-row:last-child { border-bottom:0; }
+    .log-thumb, .log-fallback { width:38px; height:47px; border-radius:6px; object-fit:cover; object-position:50% 10%; background:#f4ece0; border:1px solid #ece0cb; }
+    .log-row[data-rarity="5"] .log-thumb, .log-row[data-rarity="5"] .log-fallback { border-color:#e2c286; }
+    .log-row[data-rarity="4"] .log-thumb, .log-row[data-rarity="4"] .log-fallback { border-color:#d9cceb; }
+    .log-fallback { display:grid; place-items:center; font-family:"Songti SC",serif; font-size:16px; color:#c3b28c; }
+    .log-main { min-width:0; }
+    .log-main b { font-size:12.5px; font-weight:500; color:#3f3b45; }
+    .log-main .luck { margin-left:6px; padding:1px 6px; border-radius:999px; font-size:9.5px; letter-spacing:.5px; color:#6b4410; background:#fbeec4; border:1px solid #f3ddab; }
+    .log-main small { display:block; color:#a89f95; font-size:10.5px; }
+    .log-right { text-align:right; }
+    .log-rarity { font:600 12px/1 Georgia,"Songti SC",serif; color:#8f98a2; }
+    .log-rarity.gold { color:var(--gold); }
+    .log-rarity.purple { color:var(--purple); }
+    .log-right small { display:block; color:#b0a89e; font-size:10px; font-variant-numeric:tabular-nums; }
+    .pagination { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:14px; color:var(--muted); font-size:11px; }
+    .pagination .button { padding:5px 11px; font-size:11px; }
+
+    #pool-overview { margin-top:22px; padding:12px 16px; border:1px solid #ffffffb8; border-radius:14px; background:#fffdf9b8; }
+    #pool-overview summary { color:#6d6772; font-size:12px; }
+    .table-scroll { overflow:auto; margin-top:10px; }
+    #overview-table table { width:100%; border-collapse:collapse; text-align:left; font-size:12px; white-space:nowrap; }
+    #overview-table th { color:#a89f95; font-weight:400; background:#f7f2e9; }
+    #overview-table th, #overview-table td { padding:9px 12px; border-bottom:1px solid #f0eae0; }
+    #overview-table tbody tr:last-child td { border-bottom:0; }
+    .table-button { border:0; background:none; padding:0; color:var(--blue); font:inherit; text-decoration:underline; text-underline-offset:3px; }
+    .history-foot { display:flex; flex-wrap:wrap; gap:6px 18px; justify-content:space-between; margin-top:22px; color:#a89f95; font-size:10px; }
+
+    /* ============ 弹层与提示 ============ */
+    .button { border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); padding:9px 15px; }
+    .button:hover:not(:disabled) { filter:brightness(.97); }
+    .button.primary { background:#253d50; border-color:#253d50; color:white; }
+    .button.danger { border-color:#b76d61; background:#b76d61; color:white; }
+    dialog { width:min(760px,calc(100% - 28px)); max-height:88vh; padding:0; border:1px solid #d6dcd8; border-radius:12px; color:var(--ink); background:var(--paper); box-shadow:0 25px 90px #12213240; }
+    dialog[open] { display:flex; flex-direction:column; }
+    dialog::backdrop { background:#14223891; backdrop-filter:blur(3px); }
+    dialog:focus { outline:none; }
+    .dialog-head { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:19px 24px; background:var(--paper); border-bottom:1px solid var(--line); flex:0 0 auto; }
+    .dialog-head h2 { font-size:18px; font-weight:500; }
+    .icon-button { background:none; border:1px solid var(--line); color:var(--muted); border-radius:50%; width:30px; height:30px; font-size:20px; line-height:1; }
+    .dialog-head .icon-button { width:26px; height:26px; border-color:transparent; font-size:17px; color:#9aa3ab; transition:color .2s ease, background .2s ease; }
+    .dialog-head .icon-button:hover { color:var(--ink); background:#f1efe9; }
+    .dialog-body { padding:22px 24px; overflow-y:auto; min-height:0; }
+    .dialog-body h3 { font-weight:500; font-size:14px; margin:19px 0 8px; }
+    .dialog-body h3:first-child { margin-top:0; }
+    .dialog-body p,.dialog-body li { color:#68747e; font-size:12px; line-height:1.9; }
+    .dialog-body ol,.dialog-body ul { margin:8px 0; padding-left:20px; }
+    .callout { background:#f8f2e4; color:#92733c !important; padding:12px 14px; border-left:2px solid #c9a76c; border-radius:3px; margin-top:16px; }
+
+    /* ============ 观测详情：基础规则 / 名单 ============ */
+    .rule-lead { display:flex; flex-wrap:wrap; gap:6px 22px; margin:2px 0 15px; }
+    .rule-lead span { font-size:13px; letter-spacing:.2px; }
+    .rule-lead .k5 { color:#8a5aa8; }
+    .rule-lead .k4 { color:#4a7cb8; }
+    .rule-lead .k3 { color:#8a9299; }
+    .rule-p { margin:0 0 12px; color:#4f5a64 !important; font-size:13px !important; line-height:2 !important; }
+    .rule-p:last-child { margin-bottom:0; }
+    .rule-note { margin:20px 0 8px; font-size:12px; color:#8b939b; letter-spacing:.4px; }
+    .rule-list { border-top:1px solid #eceae4; }
+    .rule-group { padding:11px 0; border-bottom:1px solid #eceae4; }
+    .rule-group:last-child { border-bottom:0; padding-bottom:0; }
+    .rule-label { margin-bottom:4px; font-size:12px; color:#8b939b; }
+    .rule-names { font-size:14px; line-height:1.85; color:#3f4a55; overflow-wrap:anywhere; }
+    .rule-edge { margin-top:20px; padding-top:4px; border-top:1px solid #eceae4; }
+    .rule-edge .rule-p { color:#6d7883 !important; font-size:12px !important; line-height:1.95 !important; }
+    details { margin-top:12px; border:1px solid var(--line); border-radius:5px; padding:10px 12px; }
+    summary { font-size:12px; cursor:pointer; }
+    details p { margin-top:8px; }
+    .dialog-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:22px; }
+    .toast { position:fixed; z-index:20; left:50%; bottom:24px; transform:translateX(-50%); color:#fff; background:#253d50; box-shadow:0 8px 30px #18283b30; border-radius:6px; padding:12px 20px; width:max-content; max-width:calc(100% - 32px); font-size:12px; text-align:center; }
+    .storage-warning { margin-top:16px; background:#fff2d9; border:1px solid #e2c58f; padding:12px 16px; border-radius:6px; font-size:12px; color:#85672b; }
+    @media (prefers-reduced-motion:no-preference) { .result-card { animation:appear .2s ease-out; } @keyframes appear { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } } }
+
+    @media (max-width:1100px) {
+      .scene-info { width:min(360px, 44%); right:4%; }
+      .pool-rail { width:240px; }
+    }
+    @media (max-width:900px) {
+      .scene { min-height:0; padding:84px 20px 26px; display:grid; gap:20px; }
+      .scene-top { top:14px; left:16px; right:16px; }
+      .scene-brand { gap:8px; }
+      .brand-chip { padding:7px 14px 7px 12px; font-size:12px; letter-spacing:1.5px; }
+      .brand-chip small { display:none; }
+      .audio-toggle { width:32px; height:32px; }
+      .audio-toggle .disc { font-size:14px; }
+      .pool-rail { position:static; transform:none; width:auto; display:flex; overflow-x:auto; padding:2px 2px 8px; }
+      .pool-chip { flex-shrink:0; }
+      .pool-chip .cap { display:none; }
+      .pool-chip.active { transform:none; }
+      .scene-info { position:static; transform:none; width:auto; }
+      .scene-art[data-mode="contain"] { background-size:130vw auto; background-position:60% bottom; opacity:.5; }
+      .scene-bg { display:block; opacity:.42; }
+      .scene-bg i { filter:blur(20px) saturate(1.08); }
+      .scene-cards { display:none; }
+      .scene-face, .scene-glyph { display:none; }
+      .scene-veil { background:none; }
+      .scene-theme { position:static; margin:-6px 0 2px; }
+      .scene-theme .en { color:#8d8779; text-shadow:none; }
+      .scene-theme .zh { color:var(--accent) !important; text-shadow:none; }
+      .scene-theme .cap { color:#8d8779 !important; text-shadow:none; }
+      .scene-corner { position:static; }
+      .scene-actions { position:static; justify-content:stretch; }
+      .gacha-btn { flex:1; min-width:0; }
+      .page { padding:20px 16px 50px; }
+      .metrics { gap:8px; } .result-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .result-card:last-child:nth-child(odd) { grid-column:1 / -1; }
+      .history-wrap { padding:12px 16px 46px; }
+      .history-bar { gap:10px; }
+      .history-title h1 { font-size:21px; letter-spacing:4px; }
+      .history-title .overline { font-size:9px; letter-spacing:1.5px; }
+      .back-button { width:36px; height:36px; font-size:21px; }
+      .ghost-button { padding:7px 14px; font-size:12px; }
+      .history-bar .ghost-button { padding:7px 11px; }
+      .history-bar .ghost-button.gold { padding:7px 9px; letter-spacing:0; }
+      .item-grid { grid-template-columns:repeat(auto-fill, minmax(78px, 1fr)); gap:11px 9px; }
+      .item-grid.five { grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); }
+      .history-summary { gap:8px 12px; padding:12px 14px; }
+      .sum b { font-size:17px; }
+      .log-row { grid-template-columns:34px minmax(0,1fr) auto; gap:9px; padding:9px 12px; }
+      .log-thumb, .log-fallback { width:34px; height:42px; }
+      .dialog-head { padding:15px 18px; } .dialog-body { padding:18px; } .dialog-head h2 { font-size:16px; }
+    }
+
+    /* ============ 抽卡流程层：加载 → 结果动画 ============ */
+    #play-layer { position:fixed; inset:0; z-index:60; visibility:hidden; background:#f4efe6; }
+    #play-layer.on { visibility:visible; }
+    #play-layer iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+    #play-layer iframe[hidden] { display:none; }
+    #play-black { position:fixed; inset:0; z-index:65; background:#0c0e15; opacity:0; pointer-events:none; transition:opacity .85s ease-in-out; }
+    #play-black.on { opacity:1; pointer-events:auto; }
+    #play-hint { position:fixed; z-index:66; left:50%; bottom:88px; transform:translateX(-50%); margin:0; padding:9px 18px; border-radius:99px; background:#151321b8; color:#fff0ce; font-size:12px; text-align:center; pointer-events:none; }
+
+    #loading { position:fixed; inset:0; z-index:70; display:grid; place-items:center; opacity:0; pointer-events:none; transition:opacity .32s ease;
+      background:radial-gradient(58% 58% at 50% 46%, #fffefaF2 0%, #f4eee4EB 58%, #e8dfd2E0 100%);
+      -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px); }
+    #loading.show { opacity:1; pointer-events:auto; }
+    #loading.out { opacity:0; }
+    .load-core { display:grid; justify-items:center; gap:14px; }
+    .load-ring { position:relative; width:128px; height:128px; display:grid; place-items:center; }
+    .load-ring::after { content:""; position:absolute; inset:24px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--accent, #88739c) 26%, #fff) 0%, #fff0 72%); }
+    .load-ring i { position:absolute; inset:0; border-radius:50%; border:1.5px solid color-mix(in srgb, var(--accent, #88739c) 58%, #fff); border-top-color:transparent; animation:load-spin 2s linear infinite; }
+    .load-ring i:nth-child(2) { inset:17px; border-width:1px; border-color:color-mix(in srgb, var(--accent, #88739c) 30%, #fff); border-right-color:transparent; animation-duration:3.1s; animation-direction:reverse; }
+    .load-ring span { position:relative; color:var(--accent, #88739c); font-size:26px; animation:load-pulse 1.9s ease-in-out infinite; }
+    .load-track { width:172px; height:2px; border-radius:2px; background:#e4dccd; overflow:hidden; }
+    .load-track i { display:block; width:42%; height:100%; background:linear-gradient(90deg, #fff0, var(--accent, #88739c), #fff0); animation:load-slide 1.5s ease-in-out infinite; }
+    .load-core strong { margin-top:2px; font-size:16px; font-weight:500; letter-spacing:3px; color:#333d49; text-shadow:0 1px 8px #fffefa, 0 0 18px #fffefa; }
+    .load-core small { font-size:10px; letter-spacing:8px; color:#8f8678; text-shadow:0 1px 6px #fffefa; }
+    @keyframes load-spin { to { transform:rotate(360deg); } }
+    @keyframes load-pulse { 0%,100% { opacity:.35; transform:scale(.92); } 50% { opacity:1; transform:scale(1.04); } }
+    @keyframes load-slide { 0% { transform:translateX(-110%); } 100% { transform:translateX(340%); } }
+    @media (prefers-reduced-motion: reduce) { .load-ring i, .load-ring span, .load-track i { animation:none; } }
+    /* ============ 观测报告：可保存分享的竖版战报 ============ */
+    #report-view { position:fixed; inset:0; z-index:50; overflow:auto; overflow-x:hidden; overscroll-behavior:contain; color-scheme:light;
+      background:radial-gradient(60% 46% at 18% 0%, #fffdf7 0%, #f7f2e9 46%, #ece3d4 100%);
+      animation:sheet-in .3s cubic-bezier(.22,.61,.36,1) both; }
+    #report-view::before { content:""; position:absolute; inset:0; pointer-events:none;
+      background:radial-gradient(48% 34% at 84% 4%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%); }
+    @media (prefers-reduced-motion: reduce) { #report-view { animation:none; } }
+    .report-wrap { position:relative; max-width:760px; margin:0 auto; padding:16px 28px 56px; }
+    .report-stage { display:flex; flex-direction:column; align-items:center; gap:15px; padding:4px 0 0; }
+
+    /* 记录页的入口条 */
+    .report-entry { display:flex; align-items:center; gap:14px; width:100%; margin:14px 0 2px; padding:13px 17px;
+      border:1px solid #e8d59c; border-radius:14px; text-align:left;
+      background:linear-gradient(112deg, #fdf6e2 0%, #f8edcf 54%, #f3e4bd 100%);
+      box-shadow:0 10px 26px #c9a34a26; transition:box-shadow .2s, transform .2s; }
+    .report-entry:hover { transform:translateY(-1px); box-shadow:0 14px 30px #c9a34a33; }
+    .report-entry .re-main { display:grid; gap:3px; min-width:0; }
+    .report-entry b { font:600 14.5px/1.4 "Songti SC","SimSun",serif; letter-spacing:1.4px; color:#6a4f1d; }
+    .report-entry small { font-size:11.5px; color:#8f7940; letter-spacing:.2px; }
+    .report-entry .re-go { flex:0 0 auto; margin-left:auto; width:30px; height:30px; display:grid; place-items:center;
+      border-radius:50%; background:#ffffffb0; color:#7d6122; font-size:15px; }
+
+    /* 竖版卡片：尺寸全部用 cqw，缩放不失真 */
+    .report-card { position:relative; width:min(92vw, 372px); aspect-ratio:3/4; container-type:inline-size; overflow:hidden;
+      display:flex; flex-direction:column; padding:8cqw 7.5cqw 6cqw; border-radius:5.4cqw; color:#403c4a;
+      background:linear-gradient(168deg, #fffefa 0%, var(--report-soft, #eee9f2) 56%, #f2e8d8 100%);
+      border:1px solid #ffffff; box-shadow:0 26px 58px #3c33461f, 0 8px 20px #3c334614; }
+    .report-card::before { content:""; position:absolute; left:-30%; right:-30%; top:-16%; height:58%; pointer-events:none;
+      background:radial-gradient(closest-side, color-mix(in srgb, var(--report-accent, #88739c) 32%, transparent), transparent 76%); }
+    .report-card::after { content:""; position:absolute; inset:3.4cqw; border:1px solid #ffffffb8; border-radius:3.6cqw; pointer-events:none; }
+    .rp-head, .rp-figures, .rp-five, .rp-tags, .rp-foot { position:relative; z-index:1; }
+
+    .rp-head { text-align:center; }
+    .rp-en { font-size:2.5cqw; letter-spacing:.4em; margin-right:-.4em; color:#a99a83; }
+    .rp-title { margin:2.4cqw 0 1.4cqw; font-family:"Songti SC","SimSun",serif; font-size:9.2cqw; font-weight:600; letter-spacing:.16em; margin-right:-.16em;
+      color:var(--report-accent, #6b5b7a); }
+    .rp-sub { font-size:2.9cqw; letter-spacing:.08em; color:#8e8678; }
+
+    .rp-figures { display:flex; align-items:flex-end; margin:6.6cqw 0 1.4cqw; }
+    .rp-fig { flex:1 1 0; text-align:center; }
+    .rp-fig + .rp-fig { border-left:1px solid #d9cdb6; }
+    .rp-fig b { display:block; font:600 10.6cqw/1 Georgia,"Songti SC",serif; color:#3c374a; }
+    .rp-fig b.gold { color:#a47727; }
+    .rp-fig span { display:block; margin-top:1.8cqw; font-size:2.6cqw; letter-spacing:.1em; color:#9c9384; }
+
+    .rp-five { margin-top:4cqw; }
+    .rp-five-head { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:2.6cqw; }
+    .rp-five-head b { font:600 3.6cqw/1 "Songti SC","SimSun",serif; letter-spacing:.08em; color:#6b6252; }
+    .rp-five-head small { font-size:2.5cqw; letter-spacing:.06em; color:#a39884; }
+    .rp-five-grid { display:flex; justify-content:center; gap:2.2cqw; }
+    .rp-card { flex:0 0 19.3cqw; min-width:0; }
+    .rp-card .frame { position:relative; aspect-ratio:4/5; border-radius:1.8cqw; overflow:hidden; background:#efe7da;
+      box-shadow:0 2.6cqw 6cqw #4c43351f, inset 0 0 0 1px #ffffffcc; }
+    .rp-card img { display:block; width:100%; height:100%; object-fit:cover; }
+    .rp-card .fb { display:grid; place-items:center; width:100%; height:100%; font:600 6.2cqw/1 "Songti SC",serif; color:#ad9e87; }
+    .rp-card .gap { position:absolute; right:.7cqw; bottom:.7cqw; padding:.5cqw 1.4cqw; border-radius:99px;
+      background:#241f2ed0; color:#fdf8ee; font-size:2.2cqw; letter-spacing:.02em; }
+    .rp-card .luck { position:absolute; left:.7cqw; top:.7cqw; padding:.5cqw 1.3cqw; border-radius:99px;
+      background:linear-gradient(135deg, #f9e79a, #e9c65a); color:#5d4318; font-size:2.1cqw; letter-spacing:.02em; }
+    .rp-card .up { position:absolute; right:.7cqw; top:.7cqw; padding:.4cqw 1.1cqw; border-radius:99px;
+      background:#9d2f3fd6; color:#fff6ef; font-size:2cqw; letter-spacing:.04em; }
+    .rp-card p { margin-top:1.5cqw; font-size:2.4cqw; color:#6d6558; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .rp-empty { padding:5.4cqw 4cqw; border:1px dashed #d3c6ae; border-radius:2.4cqw; text-align:center;
+      font-size:2.7cqw; line-height:1.9; color:#a39884; background:#fffdf680; }
+
+    .rp-quote { margin-top:auto; padding-top:3.6cqw; text-align:center;
+      font:italic 400 3.2cqw/1.7 "Songti SC","SimSun",Georgia,serif; letter-spacing:.1em; color:#a2917a; }
+    .rp-tags { display:flex; flex-wrap:wrap; gap:2cqw; margin-top:2.8cqw; padding-top:1.6cqw; }
+    .rp-tag { padding:1.2cqw 2.8cqw; border:1px solid #dcca9f; border-radius:99px; background:#fffdf6c0;
+      color:#7a6431; font-size:2.7cqw; letter-spacing:.06em; }
+    .rp-tag::before { content:"#"; margin-right:.35cqw; opacity:.45; }
+    .rp-tag[data-tone="calm"] { border-color:#cfd3cd; background:#fffdf8b8; color:#7d8378; }
+
+    .rp-foot { margin-top:auto; padding-top:3.8cqw; border-top:1px solid #e2d6c0; display:flex; align-items:center; gap:3cqw; }
+    .rp-qr { flex:0 0 auto; width:13cqw; height:13cqw; border-radius:1.6cqw; border:1px dashed #c9bda4; background:#fffdf8b0;
+      display:grid; place-items:center; text-align:center; font-size:2.1cqw; line-height:1.3; color:#ab9f88; }
+    .rp-brand { min-width:0; }
+    .rp-brand b { display:block; font:600 3.5cqw/1.3 "Songti SC","SimSun",serif; letter-spacing:.08em; color:#4d4756; }
+    .rp-brand small { display:block; margin-top:.9cqw; font-size:2.1cqw; line-height:1.5; color:#9c9384; }
+
+    .report-tip { max-width:420px; text-align:center; font-size:11.5px; line-height:1.75; color:#8b837c; }
+    @media (min-width:1100px) { .report-card { width:432px; } }
+    @media (max-width:640px) { .report-wrap { padding:12px 16px 44px; } .rp-brand small { letter-spacing:0; } }
+  </style>
+</head>
+<body>
+  <section id="draw-view" aria-label="抽卡模拟">
+    <div class="scene" id="scene" data-cover="0">
+      <div class="scene-bg" id="scene-bg" aria-hidden="true"><i id="scene-bg-img" data-on="0"></i></div>
+      <div class="scene-art" id="scene-art" data-mode="contain"></div>
+      <div class="scene-cards" id="scene-cards" aria-hidden="true"><div class="cover-stage" id="cover-stage"></div></div>
+      <div class="scene-face" id="scene-face"></div>
+      <div class="scene-glyph" id="scene-glyph" aria-hidden="true"></div>
+      <div class="scene-veil" aria-hidden="true"></div>
+      <div class="scene-theme" id="scene-theme" data-onart="0">
+        <p class="en">A JOURNEY AMONG STARS</p>
+        <p class="zh" id="theme-title"></p>
+        <p class="cap" id="theme-caption"></p>
+      </div>
+      <svg class="scene-grain" aria-hidden="true"><filter id="paper-noise"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/></filter><rect width="100%" height="100%" filter="url(#paper-noise)"/></svg>
+
+      <header class="scene-top">
+        <div class="scene-brand">
+          <div class="brand-chip"><span class="mark" aria-hidden="true">✦</span><span>星原观测 <small>QIBO · OBSERVATION</small></span></div>
+          <button type="button" class="audio-toggle" id="audio-toggle" data-on="1" aria-pressed="true" aria-label="背景音乐播放中，点击静音" title="背景音乐：开"><span class="disc" aria-hidden="true">♫</span></button>
+        </div>
+        <div class="scene-top-right"><span class="storage-state" id="storage-state">记录保存在本机</span></div>
+      </header>
+
+      <nav id="pool-list" class="pool-rail" aria-label="卡池列表"></nav>
+
+      <div class="scene-info">
+        <p class="overline" id="pool-overline">AZUR PROMILIA / OBSERVATION</p>
+        <h1 id="pool-title" class="pool-title"></h1>
+        <span id="pool-badge" class="pool-tag"></span>
+        <div class="info-divider" aria-hidden="true"><i>✦</i></div>
+        <p id="pool-description" class="pool-desc"></p>
+        <p class="odds-line">五星 0.8% · 四星 6% · 三星 93.2%</p>
+        <div class="up-block" id="up-block">
+          <div class="up-faces" id="up-four"></div>
+          <p class="up-caption" id="up-caption">四星 UP</p>
+        </div>
+        <div class="guarantee">
+          <span class="gold-line" id="cap-line"></span>
+          <span class="purple-line">至多 10 抽必得四星及以上</span>
+        </div>
+      </div>
+
+      <div class="scene-corner">
+        <div class="corner-buttons">
+          <button type="button" class="corner-button" id="open-rules"><span class="dot" aria-hidden="true">✦</span>观测详情</button>
+          <button type="button" class="corner-button" id="open-history"><span class="dot" aria-hidden="true">✧</span>观测记录</button>
+        </div>
+        <p class="corner-note">本地概率模拟 · 非正式服规则 · 不消耗游戏资源</p>
+      </div>
+
+      <div class="scene-actions">
+        <button type="button" class="gacha-btn solo" id="draw-one"><span class="line"><img class="icon" src="gacha-assets/material-limited.png" alt="" aria-hidden="true"><span class="count">1</span><i class="vsep" aria-hidden="true"></i>观测一次</span></button>
+        <button type="button" class="gacha-btn golden" id="draw-ten"><span class="line"><img class="icon" src="gacha-assets/material-limited.png" alt="" aria-hidden="true"><span class="count">10</span><i class="vsep" aria-hidden="true"></i>观测十次</span></button>
+      </div>
+    </div>
+
+    <div class="page" hidden>
+      <div class="below-head">
+        <div class="section-title" style="margin:0"><h2>本池观测统计</h2></div>
+        <small class="overline">往下滑动查看统计与最近结果</small>
+      </div>
+      <section class="panel" aria-label="卡池统计">
+        <div class="metrics">
+          <div class="metric"><span>本池累计观测</span><b id="pool-total">0</b></div>
+          <div class="metric"><span>获得五星</span><b id="pool-five" class="gold">0</b></div>
+          <div class="metric"><span id="pity-remaining-label">距五星保底</span><b id="pity-remaining">30</b></div>
+        </div>
+        <div class="progress-label"><b id="five-progress-label">五星保底进度</b><span id="five-progress-text"></span></div>
+        <div class="progress"><i id="five-progress"></i></div>
+        <div class="progress-label"><span>四星及以上保底进度</span><span id="high-progress-text"></span></div>
+        <div class="progress"><i id="high-progress" style="background:#a3aab9"></i></div>
+        <p id="pity-note" class="pity-note"></p>
+      </section>
+      <section aria-label="本次抽卡结果">
+        <div class="section-title"><h2>星光回应之时</h2><small id="result-caption">等待新的相遇</small></div>
+        <div id="latest-results"></div>
+        <p id="result-note" class="result-note"></p>
+      </section>
+      <div id="storage-warning" class="storage-warning" role="status" hidden></div>
+      <footer class="footer-note"><span>一次观测，一份新的相遇 · 同类卡池保底共享</span><span>材料按抽数折算，不实际扣除</span></footer>
+    </div>
+  </section>
+
+  <section id="history-view" hidden aria-label="抽卡历史">
+    <div class="history-wrap">
+      <header class="history-bar">
+        <button type="button" class="back-button" data-view="draw" aria-label="返回抽卡"><span aria-hidden="true">‹</span></button>
+        <div class="history-title">
+          <p class="overline">OBSERVATION / LOCAL HISTORY</p>
+          <h1>观测记录</h1>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="ghost-button gold" id="open-report-top">观测报告 ✧</button>
+        <button type="button" class="ghost-button" id="open-reset">重置数据</button>
+      </header>
+
+      <nav id="history-filters" class="filter-tabs" aria-label="按卡池筛选记录"></nav>
+
+      <div class="history-summary">
+        <span class="sum"><b id="history-total">0</b>累计观测</span>
+        <i class="sep" aria-hidden="true"></i>
+        <span class="sum"><b class="gold" id="history-five">0</b>五星</span>
+        <i class="sep" aria-hidden="true"></i>
+        <span class="sum"><b class="purple" id="history-four">0</b>四星</span>
+        <i class="sep" aria-hidden="true"></i>
+        <span class="sum"><span class="mat"><img src="gacha-assets/material-limited.png" alt="限定观测材料"><b id="history-mat-limited">0</b></span><span class="mat"><img src="gacha-assets/material-standard.png" alt="常驻观测材料"><b id="history-mat-standard">0</b></span>材料</span>
+        <i class="sep" aria-hidden="true"></i>
+        <span class="sum"><b class="gold" id="history-cost">0</b>≈消耗</span>
+      </div>
+      <p class="history-note" id="history-note"></p>
+
+      <button type="button" class="report-entry" id="open-report">
+        <span class="re-main"><b>生成观测报告</b><small>把抽数、五星与好运标签做成一张竖版分享图</small></span>
+        <span class="re-go" aria-hidden="true">↗</span>
+      </button>
+
+      <section class="history-section" aria-label="五星物品">
+        <div class="section-title"><h2>五星物品 <small id="five-collection-count"></small></h2><small>角标为同池距上次五星的抽数</small></div>
+        <div id="five-collection" class="item-grid five"></div>
+      </section>
+
+      <section class="history-section" aria-label="四星物品">
+        <div class="section-title"><h2>四星物品 <small id="four-collection-count"></small></h2><small>重复获得按数量汇总</small></div>
+        <div id="four-collection" class="item-grid"></div>
+      </section>
+
+      <section class="history-section" aria-label="逐抽明细">
+        <div class="section-title"><h2>逐抽明细</h2><small>最新记录在前</small></div>
+        <div class="log-toolbar">
+          <span class="overline" id="detail-count"></span>
+          <label style="font-size:12px;color:#8b837c">星级 <select id="rarity-filter"><option value="all">全部星级</option><option value="5">仅五星</option><option value="4">仅四星</option><option value="3">仅三星</option></select></label>
+        </div>
+        <div id="history-table"></div>
+        <div class="pagination"><button type="button" class="button" id="prev-page">上一页</button><span id="page-label">1 / 1</span><button type="button" class="button" id="next-page">下一页</button></div>
+      </section>
+
+      <details id="pool-overview"><summary>查看各卡池累计与保底进度</summary><div id="overview-table" class="table-scroll"></div></details>
+
+      <p class="history-foot"><span>仅保存在本机 · ≈消耗按 160 材料 × 抽数折算 · 五星角标为同池距上次五星的抽数</span><span>模拟统计，不扣除游戏资源</span></p>
+    </div>
+  </section>
+
+  <section id="report-view" hidden aria-label="观测报告">
+    <div class="report-wrap">
+      <header class="history-bar">
+        <button type="button" class="back-button" data-view="history" aria-label="返回观测记录"><span aria-hidden="true">‹</span></button>
+        <div class="history-title">
+          <p class="overline">SHARE / OBSERVATION REPORT</p>
+          <h1>观测报告</h1>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="ghost-button" id="report-save">保存图片</button>
+      </header>
+      <div class="report-stage">
+        <article class="report-card" id="report-card" aria-live="polite"></article>
+        <p class="report-tip">报告随记录实时更新 · 「保存图片」导出竖版 PNG，可直接分享给同好（本地模拟数据，不代表游戏真实概率）</p>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="rules-dialog" tabindex="-1" aria-labelledby="rules-heading">
+    <div class="dialog-head"><h2 id="rules-heading">观测详情</h2><button type="button" class="icon-button" data-close="rules-dialog" aria-label="关闭规则">×</button></div>
+    <div id="rules-body" class="dialog-body"></div>
+  </dialog>
+  <dialog id="reset-dialog" tabindex="-1" aria-labelledby="reset-heading">
+    <div class="dialog-head"><h2 id="reset-heading">重置观测数据</h2><button type="button" class="icon-button" data-close="reset-dialog" aria-label="取消重置">×</button></div>
+    <div class="dialog-body"><p id="reset-description"></p><p class="callout">重置会清除对应记录、收藏、保底和新手池次数，操作后无法恢复。</p><div class="dialog-actions"><button type="button" class="button" data-close="reset-dialog">取消</button><button type="button" class="button" id="reset-pool">仅重置本池</button><button type="button" class="button danger" id="reset-all">重置全部卡池</button></div></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <section id="play-layer" aria-label="观测动画">
+    <iframe id="flip-scene" title="观测结果翻牌"></iframe>
+    <iframe id="summon-scene" title="五星角色召唤" hidden></iframe>
+  </section>
+  <div id="play-black" aria-hidden="true"></div>
+  <p id="play-hint" role="status" hidden>点击任意位置继续</p>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="load-core">
+      <div class="load-ring" aria-hidden="true"><i></i><i></i><span>✦</span></div>
+      <div class="load-track" aria-hidden="true"><i></i></div>
+      <strong id="loading-pool">星原观测</strong>
+      <small>循 星 观 测 中</small>
+    </div>
+  </div>
+  <script>
+    'use strict';
+
+    const STORAGE_KEY = 'qibo-gacha-flow-v1';
+    const PAGE_SIZE = 20;
+    /** 每抽折算的资源消耗，用于记录页「≈消耗」展示（对标游戏内 160/抽）。 */
+    const COST_PER_DRAW = 160;
+    const ROLE_FIVE = ['米砂', '末音', '法兰塔', '璐璐卡', '夏儿', '阿比', '红宝石', '兰香子', '姬瑟贝露', '佩佩'];
+    const ROLE_FOUR = ['诺诺', '忒拉拉', '西芙莉雅', '寒悠悠', '莉莉', '米蒂', '芃芃', '卡塔露', '枫糖', '艾妮丝'];
+    const SOUL_FIVE = ['新生', '厨房的秘密', '碧空之下', '唤灵', '羽夜的思念', '充能时间', '月下秘仪', '一梦千约', '彻底清理！', '修行中'];
+    const SOUL_FOUR = ['折纸寄情', '未来之星', '一点都不痛', '暗中观察', '星晚的追忆', '归来', '药草大丰收', '陪伴', '可以吃吗', '恶作剧前奏', '来者何人', '女仆的疗养日', '精打细算', '汁石就是力量', '狩猎姿态', '风语之愿', '失控飞行', '甜点时光', '飞行试验', '功夫是这样的！', '攀高的幼崽'];
+    const SOUL_THREE = ['森境之灵', '水境之灵', '怀疑', '五谷丰登', '禁咒', '宵祝', '分道扬镳', '屋嘟娃娃', '传承', '璇枢', '魂引', '小小木雕', '远古秘钥', '淳朴之音', '命土', '往事', '苍鹰图腾', '狼魂图腾', '夜鸮图腾', '岚境之灵', '焰境之灵', '黯星花', '残局'];
+
+    /** 记录页卡面：角色取立绘缩略图 ID，灵子取卡面缩略图键，缺图时退回首字色块。 */
+    const ART_ROLE = {
+      '米砂':'107002', '末音':'109001', '法兰塔':'111001', '璐璐卡':'108002', '夏儿':'109002',
+      '阿比':'107003', '红宝石':'103002', '兰香子':'101014', '姬瑟贝露':'112001', '佩佩':'101008',
+      '诺诺':'199003', '忒拉拉':'108001', '西芙莉雅':'107001', '米蒂':'108003', '芃芃':'101007',
+      '卡塔露':'108005', '枫糖':'199008', '艾妮丝':'112002', '涂山小玉':'101010'
+    };
+    const ART_SOUL = {
+      '一梦千约':'101014_083', '一点都不痛':'112002_175', '五谷丰登':'0_034', '今日风平浪静':'1_252',
+      '传承':'0_047', '修行中':'101008_021', '充能时间':'107003_147', '分道扬镳':'0_062',
+      '利箭锋芒':'1_221', '功夫是这样的！':'101007_011', '加大火力':'1_224', '厨房的秘密':'109001_037',
+      '可以吃吗':'107003_008', '命土':'0_057', '唤灵':'108002_032', '嘟噜的自我修养':'1_223',
+      '夜栖鸮语':'1_241', '夜鸮图腾':'0_070', '失控飞行':'101003_149', '女仆的疗养日':'112001_130',
+      '安睡吧，宝贝':'1_197', '宵祝':'0_060', '小小木雕':'0_052', '屋嘟娃娃':'0_063',
+      '岚境之灵':'0_073', '归来':'111001_101', '彻底清理！':'112001_255', '往事':'0_058',
+      '怀疑':'0_014', '恶作剧前奏':'103002_155', '折纸寄情':'101010_121', '拉锯！战！':'1_222',
+      '捕捉「闪亮」':'1_220', '攀高的幼崽':'108005_170', '新生':'107002_146', '星之意志':'199001_253',
+      '星之种':'0_198', '星晚的追忆':'109001_078', '暗中观察':'107002_132', '月下秘仪':'103002_154',
+      '未来之星':'199008_200', '来者何人':'101014_120', '林间舞会':'1_240', '森境之灵':'0_066',
+      '残局':'0_061', '水境之灵':'0_067', '汁石就是力量':'199003_001', '淳朴之音':'0_056',
+      '点滴积累':'1_218', '热火朝天':'1_196', '焰境之灵':'0_074', '狩猎姿态':'108001_044',
+      '狼魂图腾':'0_069', '猛攻对决':'1_239', '璇枢':'0_048', '甜点时光':'102001_095',
+      '破坏大王':'1_238', '碧水激浪':'1_237', '碧空之下':'111001_076', '禁呪':'0_059',
+      '精打细算':'101008_248', '编织温暖':'1_217', '美味稍等片刻':'1_225', '羽夜的思念':'109002_071',
+      '耕种之时':'1_216', '花之舞':'101010_122', '苍鹰图腾':'0_068', '药草大丰收':'108002_107',
+      '远古秘钥':'0_055', '迫不及待':'1_219', '陪伴':'109002_094', '风语之愿':'107001_084',
+      '飞行试验':'108003_018', '魂引':'0_050', '黯星花':'0_015'
+    };
+    /** 五星好运标识：只标注运气好的情况，其余不显示。 */
+    const LUCK = { legend:{ label:'天选' }, lucky:{ label:'欧皇' } };
+    const UP_FOUR_ART = { '枫糖':'gacha-assets/fengtang.png', '艾妮丝':'gacha-assets/ainisi.png' };
+    const POOLS = [
+      { id:'peach', group:'limited-role', name:'桃笺为契', type:'角色限定 · 弦定观测', symbol:'桃', accent:'#98718e', soft:'#f1e7ed', cap:90, kind:'角色', up:'涂山小玉', upFour:['枫糖', '艾妮丝'], desc:'循着星光，邂逅命运中的相遇。', theme:'涂山小玉 · 角色 UP', themeTitle:'弦定之约', themeCaption:'执扇乘春 · 与你相遇', art:'gacha-assets/peach-stand.png', artMode:'contain', face:'gacha-assets/peach-face.png', faceOpacity:'.42', faceSize:'auto 140%', facePos:'56% -4%', thumb:'gacha-assets/peach-stand.png', cover:{ bg:'gacha-assets/soul/bg-huazhiwu.png' } },
+      { id:'silk', group:'limited-soul', name:'绯影入怀', type:'灵子限定 · 羁点观测', symbol:'绯', accent:'#837099', soft:'#ece8f2', cap:80, kind:'灵子', up:'花之舞', upFour:['折纸寄情', '未来之星', '一点都不痛'], desc:'于星光交汇之处，唤醒灵子的回响。', theme:'花之舞 · 灵子 UP', themeTitle:'羁点之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huazhiwu.png', cover:{ bg:'gacha-assets/soul/bg-huazhiwu.png', x:'45%', y:'50%', cards:[{ src:'gacha-assets/soul/card-huazhiwu.png', w:27, x:0, y:0, r:-4, z:7, main:true }] } },
+
+      { id:'beginner', group:'beginner', name:'始源观测', type:'新手观测', symbol:'始', accent:'#648c81', soft:'#e6efeb', cap:30, kind:'角色', up:null, upFour:[], desc:'自此启程，与星原的伙伴一同前行。', theme:'始源之约 · 循星而来，与你相遇', themeTitle:'始源之约', themeCaption:'循星而来 · 与你相遇', art:'gacha-assets/beginner-cover.png', artMode:'cover', thumb:'gacha-assets/beginner-cover.png', limit:30 },
+
+      { id:'standard-role', group:'standard-role', name:'恒常观测', type:'角色常驻', symbol:'恒', accent:'#6585a3', soft:'#e8eef4', cap:90, kind:'角色', up:null, upFour:[], desc:'在无垠星海，寻找属于你的回响。', theme:'恒常相伴 · 星原旅途的伙伴', themeTitle:'恒常相伴', themeCaption:'循星而来 · 与你相遇', artPos:'30% center', art:'gacha-assets/standard-cover.png', artMode:'cover', thumb:'gacha-assets/standard-cover.png' },
+      { id:'standard-soul', group:'standard-soul', name:'恒序观测', type:'灵子常驻', symbol:'序', accent:'#6d7e99', soft:'#e9edf3', cap:80, kind:'灵子', up:null, upFour:[], desc:'聆听无垠星海中的灵子之声。', theme:'灵子之约 · 与星光一同共鸣', themeTitle:'灵子之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huanling.png', cover:{ bg:'gacha-assets/soul/bg-huanling.png', x:'44%', y:'48%', cards:[
+        { src:'gacha-assets/soul/card-xiuxing.png', w:11.5, x:-20, y:-5.4, r:-37, z:3, o:.86, far:true },
+        { src:'gacha-assets/soul/card-yuexia.png', w:13, x:-15.2, y:4.8, r:-26, z:4 },
+        { src:'gacha-assets/soul/card-yimeng.png', w:16, x:-9, y:-4, r:-13, z:5 },
+        { src:'gacha-assets/soul/card-huanling.png', w:23, x:0, y:.8, r:-3, z:7, main:true },
+        { src:'gacha-assets/soul/card-xinsheng.png', w:16, x:10, y:4.4, r:12, z:5 },
+        { src:'gacha-assets/soul/card-bikong.png', w:13, x:16.4, y:-4.6, r:25, z:4 },
+        { src:'gacha-assets/soul/card-chedi.png', w:11.5, x:22, y:4.8, r:35, z:3, o:.86, far:true }
+      ] } }
+
+    ];
+    const CATALOG = buildCatalog();
+    let storageIssue = '';
+    let store = loadStore();
+    let activePoolId = 'peach';
+    let activeView = 'draw';
+    let historyPoolId = 'all';
+    let historyRarity = 'all';
+    let historyPage = 1;
+    let lastBatch = [];
+    let busy = false;
+    let toastTimer;
+    const numberFormat = new Intl.NumberFormat('zh-CN');
+    const timeFormat = new Intl.DateTimeFormat('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+
+    /** 建立带有种类、星级和名称的演示名单。 */
+    function buildCatalog() {
+      const groups = [[ROLE_FIVE, 5, '角色'], [ROLE_FOUR, 4, '角色'], [SOUL_FIVE, 5, '灵子'], [SOUL_FOUR, 4, '灵子'], [SOUL_THREE, 3, '灵子'], [['涂山小玉'], 5, '角色'], [['花之舞'], 5, '灵子']];
+      return groups.flatMap(([names, rarity, kind]) => names.map(name => ({ name, rarity, kind })));
+    }
+
+    /** 获取页面元素，供渲染及事件绑定复用。 */
+    function el(id) { return document.getElementById(id); }
+
+    /** 格式化统计数字。 */
+    function format(value) { return numberFormat.format(value); }
+
+    /** 转义用于模板输出的文本。 */
+    function escapeHtml(value) { return String(value).replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]); }
+
+    /** 创建所有卡池的独立空状态；保底计数按「同类池共享组」另行保存。 */
+    function emptyStore() {
+      return {
+        history:[],
+        pools:Object.fromEntries(POOLS.map(pool => [pool.id, { total:0, five:0, four:0, up:0, sinceFive:0, sinceHigh:0, sinceUp:0 }])),
+        groups:Object.fromEntries(POOLS.map(pool => pool.group).filter((group, index, list) => list.indexOf(group) === index).map(group => [group, { sinceFive:0, sinceUp:0 }]))
+      };
+    }
+
+    /** 取某卡池所属的保底组（同类限定池共享同一组）。 */
+    function pityOf(target, pool) {
+      const group = target.groups[pool.group] || (target.groups[pool.group] = { sinceFive:0, sinceUp:0 });
+      return group;
+    }
+
+    /** 更新指定卡池与所属保底组的计数，并为记录附加五星间隔。 */
+    function applyRecord(target, record, pool = POOLS.find(item => item.id === record.poolId)) {
+      const stats = target.pools[record.poolId];
+      const pity = pityOf(target, pool);
+      const savedGap = record.fiveGap;
+      record.serial = stats.total + 1;
+      // 读档重放时沿用存档里的出金间隔与标识，避免规则调整后历史记录跟着变。
+      record.fiveGap = record.rarity === 5 ? (savedGap || pity.sinceFive + 1) : null;
+      if (record.rarity === 5) record.luck = record.luck !== undefined ? record.luck : luckOf(pool, record.fiveGap);
+      stats.total += 1;
+      stats.sinceFive += 1;
+      stats.sinceHigh += 1;
+      stats.sinceUp += 1;
+      pity.sinceFive += 1;
+      pity.sinceUp += 1;
+      if (record.rarity === 5) { stats.five += 1; stats.sinceFive = 0; pity.sinceFive = 0; }
+      if (record.rarity === 4) stats.four += 1;
+      if (record.rarity >= 4) stats.sinceHigh = 0;
+      if (record.isUp) { stats.up += 1; stats.sinceUp = 0; pity.sinceUp = 0; }
+      target.history.push(record);
+    }
+
+    /** 从本地记录重建保底，数据损坏时保留原始存储并提示。 */
+    function loadStore() {
+      const target = emptyStore();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return target;
+        const saved = JSON.parse(raw);
+        if (saved.version !== 1 || !Array.isArray(saved.history)) throw new Error('invalid storage');
+        for (const entry of saved.history) {
+          const pool = POOLS.find(item => item.id === entry.poolId);
+          const item = CATALOG.find(candidate => candidate.name === entry.name && candidate.rarity === entry.rarity && candidate.kind === entry.kind);
+          if (!pool || !item || !Number.isSafeInteger(entry.at) || entry.at < 0 || entry.at > 8640000000000000 || (entry.rarity === 5 && entry.kind !== pool.kind)) throw new Error('invalid record');
+          if (pool.limit && target.pools[pool.id].total >= pool.limit) throw new Error('invalid beginner total');
+          applyRecord(target, {
+            poolId:pool.id, name:item.name, rarity:item.rarity, kind:item.kind, isUp:Boolean(pool.up && item.name === pool.up), at:entry.at,
+            fiveGap:Number.isSafeInteger(entry.fiveGap) && entry.fiveGap > 0 && entry.fiveGap <= 999 ? entry.fiveGap : null,
+            luck:typeof entry.luck === 'string' ? entry.luck : undefined
+          });
+        }
+        return target;
+      } catch (error) {
+        storageIssue = '无法读取原本的本地记录。本次可临时体验；为保留原数据，暂不覆盖保存。可在观测记录中重置全部后重新开始。';
+        return emptyStore();
+      }
+    }
+
+    /** 保存完整记录，存储失败时明确提示当前只在内存保留。 */
+    function persist() {
+      if (storageIssue.startsWith('无法读取')) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version:1, history:store.history }));
+        storageIssue = '';
+      } catch (error) {
+        storageIssue = '浏览器暂时无法保存记录（可能是存储空间不足或本地存储被禁用）。当前页面仍可使用，关闭或刷新后本次未保存的记录会丢失。';
+      }
+    }
+
+    /** 从指定名单等概率选取一个项目。 */
+    function pick(items, random) { return items[Math.floor(random() * items.length)]; }
+
+    /** 根据星级、类别及演示 UP 权重选择物品。 */
+    function chooseItem(pool, rarity, random) {
+      if (rarity === 3) {
+        const name = pick(SOUL_THREE, random);
+        return CATALOG.find(item => item.name === name && item.rarity === 3);
+      }
+      if (rarity === 5) {
+        // 公测口径：限定池五星 100% 为当期 UP，不歪常驻五星。
+        const name = pool.up ? pool.up : pick(pool.kind === '角色' ? ROLE_FIVE : SOUL_FIVE, random);
+        return CATALOG.find(item => item.name === name && item.rarity === 5);
+      }
+      if (pool.up && random() < .5) {
+        const name = pick(pool.upFour, random);
+        return CATALOG.find(item => item.name === name && item.rarity === 4);
+      }
+      const roleNames = ROLE_FOUR.filter(name => !pool.upFour.includes(name));
+      const soulNames = SOUL_FOUR.filter(name => !pool.upFour.includes(name));
+      const name = pick(random() < .5 ? roleNames : soulNames, random);
+      return CATALOG.find(item => item.name === name && item.rarity === 4);
+    }
+
+    /** 计算下一抽的五星概率：公测口径为前 70（灵子 60）抽 0.8%，之后逐抽递增至硬保底。 */
+    function fiveRate(pity, pool) {
+      const next = pity.sinceFive + 1;
+      const start = pool.kind === '灵子' ? 60 : 70;
+      if (next <= start) return .008;
+      if (next <= start + 10) return .008 + (next - start) * .02;
+      return Math.min(.208 + (next - start - 10) * .08, 1);
+    }
+
+    /** 执行一次概率抽取：先判五星（含 UP 硬保底），再判四星与十抽四星保底。 */
+    function rollOne(pool, target, random = Math.random, at = Date.now()) {
+      const stats = target.pools[pool.id];
+      const pity = pityOf(target, pool);
+      if (pool.limit && stats.total >= pool.limit) return null;
+      const forceUp = Boolean(pool.up && pity.sinceUp + 1 >= pool.cap);
+      const forceFive = forceUp || pity.sinceFive + 1 >= pool.cap;
+      const five = forceFive ? 1 : fiveRate(pity, pool);
+      const chance = random();
+      let rarity = chance < five ? 5 : chance < five + .06 ? 4 : 3;
+      if (rarity === 3 && stats.sinceHigh + 1 >= 10) rarity = 4;
+      const item = chooseItem(pool, rarity, random);
+      const record = { poolId:pool.id, name:item.name, kind:item.kind, rarity, isUp:Boolean(pool.up && item.name === pool.up), at };
+      applyRecord(target, record, pool);
+      return record;
+    }
+
+    /** 显示临时操作反馈。 */
+    function toast(message) {
+      clearTimeout(toastTimer);
+      el('toast').textContent = message;
+      el('toast').hidden = false;
+      toastTimer = setTimeout(() => { el('toast').hidden = true; }, 3000);
+    }
+
+    /** 完成单抽或十连，并同步结果、统计和存储。 */
+    /** 完成单抽或十连：先落盘记录与计数，再交给动画层播放结果。 */
+    function draw(count) {
+      if (busy || playPhase !== 'idle') return;
+      const pool = POOLS.find(item => item.id === activePoolId);
+      const stats = store.pools[pool.id];
+      if (pool.limit && (count !== 10 || stats.total + count > pool.limit)) { toast('新手池仅可十连，累计最多 30 抽。'); return; }
+      busy = true;
+      playSfx('draw');
+      const batch = [];
+      for (let index = 0; index < count; index += 1) batch.push(rollOne(pool, store));
+      lastBatch = batch;
+      persist();
+      renderPools();
+      renderStorage();
+      busy = false;
+      startPlay(pool, batch, count);
+    }
+
+    /** 切换抽卡、记录与报告页面，并保留各自的选择状态。 */
+    function showView(view) {
+      activeView = view;
+      el('draw-view').hidden = view !== 'draw';
+      el('history-view').hidden = view !== 'history';
+      el('report-view').hidden = view !== 'report';
+      if (view === 'history') {
+        el('history-view').scrollTop = 0;
+        renderHistory();
+      } else if (view === 'report') {
+        el('report-view').scrollTop = 0;
+        renderReport();
+      } else {
+        renderDraw();
+        window.scrollTo({ top:0 });
+      }
+    }
+
+    /** 切换卡池，恢复该池保底并展示其最近一次结果。 */
+    function selectPool(poolId) {
+      if (!POOLS.some(pool => pool.id === poolId)) return;
+      if (poolId !== activePoolId) playSfx('switch');
+      activePoolId = poolId;
+      lastBatch = [];
+      renderPools();
+      showView('draw');
+    }
+
+    /** 渲染左侧卡池胶囊导航。 */
+    function renderPools() {
+      el('pool-list').innerHTML = POOLS.map(pool => {
+        const active = pool.id === activePoolId;
+        const thumb = pool.thumb ? '<img class="pool-thumb" src="' + pool.thumb + '" alt="" loading="lazy">' : '<span class="pool-thumb" aria-hidden="true">' + pool.symbol + '</span>';
+        const total = store.pools[pool.id].total;
+        return '<button type="button" class="pool-chip ' + (active ? 'active' : '') + '" data-pool="' + pool.id + '" aria-pressed="' + active + '" style="--pool-color:' + pool.accent + ';--pool-soft:' + pool.soft + '">' + thumb + '<span><small class="en">OBSERVATION</small><strong>' + pool.name + '</strong></span><small class="cap">' + (pool.type.split(' · ')[1] || pool.type) + (total ? ' · ' + total + ' 抽' : '') + '</small></button>';
+      }).join('');
+    }
+
+    /** 按卡池生成名单分组：限定池五星 100% UP，四星 50% UP + 常驻对半；常驻池五星全部来自常驻名单。 */
+    function rosterGroups(pool) {
+      const groups = [];
+      if (pool.up) {
+        groups.push({ label:'UP 五星 ' + pool.kind + ' · 100%', names:[pool.up] });
+        if (pool.upFour.length) groups.push({ label:'UP 四星 ' + pool.kind + ' · 50%', names:pool.upFour });
+        groups.push({ label:'四星 角色 · 25%', names:ROLE_FOUR.filter(name => !pool.upFour.includes(name)) });
+        groups.push({ label:'四星 灵子 · 25%', names:SOUL_FOUR.filter(name => !pool.upFour.includes(name)) });
+      } else {
+        groups.push({ label:'五星 ' + pool.kind + ' · 100%', names:pool.kind === '角色' ? ROLE_FIVE : SOUL_FIVE });
+        groups.push({ label:'四星 角色 · 50%', names:ROLE_FOUR });
+        groups.push({ label:'四星 灵子 · 50%', names:SOUL_FOUR });
+      }
+      groups.push({ label:'三星 灵子 · 100%', names:SOUL_THREE });
+      return groups;
+    }
+
+    /** 生成观测详情：各池共用的基础规则在前，本池名单在后，末尾补模拟边界与口径说明。 */
+    function rulesHtml(pool, stats) {
+      const pity = pityOf(store, pool);
+      const kind = pool.kind;
+      const crystal = Math.min(Math.floor(stats.total / 10), 10) * 150;
+      const softStart = kind === '灵子' ? 60 : 70;
+      const paragraphs = pool.limit
+        ? [
+            '本池最多 30 抽，抽满必得五星角色；10 抽必得四星及以上。',
+            '本池不设概率递增，保底只在本池内计算，不与其他卡池共享。',
+            '当前已累计 ' + stats.total + ' 抽，五星 ' + stats.five + ' 个。'
+          ]
+        : [
+            pool.cap + ' 抽必得' + (pool.up ? '当期 UP 五星' : '五星') + '；10 抽必得四星及以上。',
+            '五星基础概率 0.8%，四星 6%，三星 93.2%。第 1 ~ ' + softStart + ' 抽保持 0.8%，第 ' + (softStart + 1) + ' ~ ' + (softStart + 10) + ' 抽每抽增加 2 个百分点，之后每抽增加 8 个百分点，第 ' + pool.cap + ' 抽必得。',
+            '当前连续 ' + pity.sinceFive + ' 抽未出五星，下一抽五星概率约 ' + (fiveRate(pity, pool) * 100).toFixed(1) + '%。',
+            pool.up
+              ? '本池五星 100% 为当期 UP，不会歪出任何常驻五星；四星有 50% 为 UP 四星，其余为常驻四星。'
+              : '本池五星只在下方常驻名单内产生，不会出现限定角色或限定灵子。',
+            pool.up
+              ? '保底继承：同类型限定池的五星保底计数完全共享，跨池累计，获得当期 UP 后清零。'
+              : '保底独立：常驻池与限定池、新手池互不共享保底计数。',
+            '本池累计 ' + stats.total + ' 抽，五星 ' + stats.five + ' 个' + (pool.up ? '，UP 五星 ' + stats.up + ' 个' : '') + '。抽卡道具：璀璨忆痕（不实际扣除）。',
+            '阶梯奖励：每 10 抽 150 秘虹晶，至 100 抽；本池模拟累计 ' + crystal + ' 秘虹晶，不抵扣消耗。'
+          ];
+      const groups = rosterGroups(pool).map(group => '<div class="rule-group"><div class="rule-label">' + group.label + '</div><div class="rule-names">' + group.names.join('、') + '</div></div>').join('');
+      return '<div class="rule-lead"><span class="k5">基础五星 0.8%</span><span class="k4">四星 6%</span><span class="k3">三星 93.2%</span></div>'
+        + paragraphs.map(text => '<p class="rule-p">' + text + '</p>').join('')
+        + '<p class="rule-note">类别占比与池内名单（占该星级比例）</p><div class="rule-list">' + groups + '</div>'
+        + '<div class="rule-edge"><p class="rule-note">模拟边界与口径说明</p>'
+        + '<p class="rule-p">概率与保底按公测版口径整理：0.8% / 6% 基础概率、角色池 90 抽、灵子池 80 抽硬保底、限定池五星不歪常驻、同类限定池保底继承。</p>'
+        + '<p class="rule-p">官方未公布逐抽概率表。71 抽（灵子 61 抽）后的递增幅度按「70 抽内 43.0%、80 抽内 84.1%、中位数 73 抽」反推拟合，综合五星约 1.72%，与实际可能存在细微差异。</p>'
+        + '<p class="rule-p">观测记录中的「天选」「欧皇」只用来标记运气较好的出货：按本池保底进度的前 22% 与前 44% 判定，保底出货、普通出货和未达线的记录都不标注，也不影响任何概率。</p>'
+        + '<p class="rule-p">UP 获取奖励、重复转化语义未确认，暂不自动发放；消耗按观测次数折算为对应材料展示，不实际扣除。旧版演示记录不参与保底。重置历史会同时清空本地抽数、保底和新手池次数。记录仅存在当前浏览器，换浏览器或换打开地址可能不互通。</p></div>';
+    }
+
+    /** 渲染封面合成层：灵子卡面底图柔化 + 官方相框卡扇形排布。只在该池变化时重建，避免重复抽卡时图片重载。 */
+    function renderCover(pool) {
+      const cover = pool.cover || null;
+      const bgImage = el('scene-bg-img');
+      const bgUrl = cover && cover.bg ? 'url("' + cover.bg + '")' : 'none';
+      if (bgImage.style.backgroundImage !== bgUrl) bgImage.style.backgroundImage = bgUrl;
+      bgImage.dataset.on = cover && cover.bg ? '1' : '0';
+      el('scene').dataset.cover = cover ? '1' : '0';
+      const stage = el('cover-stage');
+      if (stage.dataset.pool === pool.id + ':' + Boolean(cover)) return;
+      stage.dataset.pool = pool.id + ':' + Boolean(cover);
+      stage.style.setProperty('--stage-x', (cover && cover.x) || '44%');
+      stage.style.setProperty('--stage-y', (cover && cover.y) || '49%');
+      stage.innerHTML = cover && cover.cards ? cover.cards.map(card => '<div class="cover-card" data-main="' + (card.main ? '1' : '0') + '" data-far="' + (card.far ? '1' : '0') + '" style="--w:' + card.w + ';--x:' + card.x + ';--y:' + card.y + ';--r:' + card.r + ';--o:' + (card.o || 1) + ';z-index:' + (card.z || 1) + '"><img src="' + card.src + '" alt=""></div>').join('') : '';
+      el('scene-cards').dataset.on = cover && cover.cards ? '1' : '0';
+    }
+
+    /** 抽卡按钮内容：限定池用金色材料、新手与常驻池用蓝色材料，数量后接分隔线与动作名。 */
+    function drawButtonHtml(pool, count) {
+      const icon = 'gacha-assets/' + (pool.group.indexOf('limited') === 0 ? 'material-limited' : 'material-standard') + '.png';
+      return '<span class="line"><img class="icon" src="' + icon + '" alt="" aria-hidden="true"><span class="count">' + count + '</span><i class="vsep" aria-hidden="true"></i>' + (count === 1 ? '观测一次' : '观测十次') + '</span>';
+    }
+
+    /** 渲染当前卡池、保底和最近的抽取结果。 */
+    function renderDraw() {
+      const pool = POOLS.find(item => item.id === activePoolId);
+      const stats = store.pools[pool.id];
+      const pity = pityOf(store, pool);
+      const progress = pool.up ? pity.sinceUp : pity.sinceFive;
+      document.documentElement.style.setProperty('--accent', pool.accent);
+      document.documentElement.style.setProperty('--soft', pool.soft);
+      el('scene-art').style.backgroundImage = pool.art ? 'url("' + pool.art + '")' : 'none';
+      el('scene-art').dataset.mode = pool.artMode || 'contain';
+      renderCover(pool);
+      el('scene-face').style.backgroundImage = pool.face ? 'url("' + pool.face + '")' : 'none';
+      el('scene-face').style.opacity = pool.faceOpacity || '';
+      el('scene-face').style.backgroundPosition = pool.facePos || '';
+      el('scene-face').style.backgroundSize = pool.faceSize || '';
+      el('scene-glyph').textContent = pool.art || pool.cover ? '' : pool.symbol;
+      el('scene-art').style.backgroundPosition = pool.artPos || '';
+      el('scene-art').style.backgroundSize = pool.artSize || '';
+      el('scene-theme').dataset.onart = pool.art || pool.cover ? '1' : '0';
+      el('theme-title').textContent = pool.themeTitle;
+      el('theme-caption').textContent = '✦ ' + pool.themeCaption;
+      el('pool-overline').textContent = 'AZUR PROMILIA / ' + (pool.up ? 'LIMITED' : 'STANDARD') + ' OBSERVATION';
+      el('pool-badge').textContent = '✦ ' + pool.type + ' ✦';
+      el('pool-title').textContent = pool.name;
+      el('pool-description').textContent = pool.desc;
+      el('up-block').hidden = !pool.up;
+      el('up-four').innerHTML = pool.upFour.map(name => {
+        const art = UP_FOUR_ART[name];
+        return art ? '<span class="up-face"><img src="' + art + '" alt="' + escapeHtml(name) + '"><i>' + escapeHtml(name) + '</i></span>' : '<span class="up-face"><b aria-hidden="true">' + escapeHtml(name[0]) + '</b><i>' + escapeHtml(name) + '</i></span>';
+      }).join('');
+      el('up-caption').textContent = '四星 UP';
+      el('cap-line').textContent = '至多 ' + pool.cap + ' 抽必得' + (pool.up ? ' UP 五星' : '五星');
+      el('pool-total').textContent = format(stats.total);
+      el('pool-five').textContent = format(stats.five);
+      el('pity-remaining-label').textContent = pool.up ? '距 UP 五星保底' : '距五星保底';
+      el('pity-remaining').textContent = pool.limit && stats.total >= pool.limit ? '已结束' : pool.cap - progress;
+      el('five-progress-label').textContent = pool.up ? 'UP 五星保底进度' : '五星保底进度';
+      el('five-progress-text').textContent = progress + ' / ' + pool.cap;
+      el('five-progress').style.width = progress / pool.cap * 100 + '%';
+      el('high-progress-text').textContent = stats.sinceHigh + ' / 10';
+      el('high-progress').style.width = stats.sinceHigh * 10 + '%';
+      el('pity-note').textContent = pool.limit ? '剩余新手观测次数：' + (pool.limit - stats.total) + ' / 30 · 提前获得五星后仍可抽满 30 次。' : pool.up ? '与同类型限定池共享保底；五星 100% 为当期 UP，不会歪出常驻五星。已获得 ' + stats.up + ' 个。' : '五星只在下方常驻名单内产生；本池保底独立计算，不与其他卡池共享。已连续 ' + pity.sinceFive + ' 抽未出五星。';
+      el('draw-one').hidden = Boolean(pool.limit);
+      el('draw-ten').disabled = Boolean(pool.limit && stats.total >= pool.limit);
+      el('draw-one').innerHTML = drawButtonHtml(pool, 1);
+      el('draw-ten').innerHTML = pool.limit && stats.total >= pool.limit ? '新手观测已结束<small>可在记录页重置本池后重试</small>' : drawButtonHtml(pool, 10);
+      const latest = lastBatch.length && lastBatch[0].poolId === pool.id ? lastBatch : store.history.filter(item => item.poolId === pool.id).slice(-10);
+      el('result-caption').textContent = latest.length ? (lastBatch.length ? '本次结果' : '本池最近 ' + latest.length + ' 抽') + ' · 五星 ' + latest.filter(item => item.rarity === 5).length + ' / 四星 ' + latest.filter(item => item.rarity === 4).length : '等待新的相遇';
+      el('latest-results').innerHTML = latest.length ? '<div class="result-grid">' + latest.map(resultCard).join('') + '</div>' : emptyMessage('还没有观测记录', '选择右上或下方的观测次数，开始与星原的第一次相遇。');
+      el('result-note').textContent = latest.length ? '结果按抽取顺序展示 · 五星卡标记同池出货间隔 · 完整记录可在「历史记录」中查看。' : '';
+    }
+
+    /** 生成统一的空状态提示。 */
+    function emptyMessage(title, description = '') { return '<div class="empty"><span class="empty-symbol" aria-hidden="true">✧</span>' + escapeHtml(title) + (description ? '<small>' + escapeHtml(description) + '</small>' : '') + '</div>'; }
+
+    /** 生成单张抽取结果卡片。 */
+    function resultCard(item) {
+      return '<article class="result-card rarity-' + item.rarity + '"><div class="card-top"><span>' + String(item.serial).padStart(2, '0') + '</span><span class="stars">' + '★'.repeat(item.rarity) + '</span></div><div class="result-symbol" aria-hidden="true">' + (item.rarity === 5 ? '✦' : item.rarity === 4 ? '✧' : '◇') + '</div><h3>' + escapeHtml(item.name) + (item.isUp ? ' <span class="gold">UP</span>' : '') + '</h3><small>' + item.kind + ' · ' + item.rarity + ' 星' + (item.rarity === 5 ? ' · ' + item.fiveGap + ' 抽出货' : '') + '</small></article>';
+    }
+
+    /** 取得记录页当前所选卡池的全部记录。 */
+    function selectedRecords() { return historyPoolId === 'all' ? store.history : store.history.filter(item => item.poolId === historyPoolId); }
+
+    /** 切换记录页卡池筛选并回到第一页。 */
+    function filterHistory(poolId) {
+      historyPoolId = poolId;
+      historyPage = 1;
+      showView('history');
+    }
+
+    /** 五星出金的好运标识：只标注运气好的情况，普通与保底不标注。 */
+    function luckOf(pool, gap) {
+      if (!gap || pool.limit || gap >= pool.cap) return '';
+      if (gap <= Math.round(pool.cap * .22)) return 'legend';
+      if (gap <= Math.round(pool.cap * .44)) return 'lucky';
+      return '';
+    }
+
+    /** 取记录卡面路径，角色与灵子分别走各自的缩略图目录。 */
+    function artOf(item) {
+      if (item.kind === '角色') {
+        const id = ART_ROLE[item.name];
+        return id ? 'gacha-assets/card/char-' + id + '.webp' : '';
+      }
+      const key = ART_SOUL[item.name];
+      return key ? 'gacha-assets/card/soul-' + key + '.webp' : '';
+    }
+
+    /** 记录卡面；没有素材时用名字首字占位，避免出现破图。 */
+    function faceHtml(item, className) {
+      const src = artOf(item);
+      if (src) return '<img class="' + className.thumb + '" src="' + src + '" alt="" loading="lazy">';
+      return '<span class="' + className.fallback + '" aria-hidden="true">' + escapeHtml(item.name.slice(0, 1)) + '</span>';
+    }
+
+    /** 统计材料消耗：限定池记金色材料，新手与常驻池记蓝色材料。 */
+    function materialCount(records) {
+      const counts = { limited:0, standard:0 };
+      for (const record of records) {
+        const pool = POOLS.find(item => item.id === record.poolId);
+        counts[pool && pool.group.indexOf('limited') === 0 ? 'limited' : 'standard'] += 1;
+      }
+      return counts;
+    }
+
+    /** 五星卡：卡面、好运标识、UP 标记与距离上次五星的抽数。 */
+    function fiveCard(item) {
+      const pool = POOLS.find(entry => entry.id === item.poolId);
+      return '<article class="item-card" data-rarity="5" data-kind="' + item.kind + '">'
+        + '<div class="item-frame">'
+        + faceHtml(item, { thumb:'item-img', fallback:'item-fallback' })
+        + (item.luck ? '<span class="luck-badge" data-tier="' + item.luck + '">' + LUCK[item.luck].label + '</span>' : '')
+        + (item.isUp ? '<span class="up-badge">UP</span>' : '')
+        + '<span class="gap-badge">' + item.fiveGap + ' 抽</span>'
+        + '</div>'
+        + '<p class="item-name">' + escapeHtml(item.name) + '</p>'
+        + '<small class="item-meta">' + escapeHtml(pool ? pool.name : '') + ' · 第 ' + item.serial + ' 抽</small>'
+        + '</article>';
+    }
+
+    /** 四星卡：按名称合并，右下角标为获得次数。 */
+    function fourCard(group) {
+      return '<article class="item-card" data-rarity="4" data-kind="' + group.kind + '">'
+        + '<div class="item-frame">'
+        + faceHtml(group, { thumb:'item-img', fallback:'item-fallback' })
+        + '<span class="count-badge">×' + group.count + '</span>'
+        + '</div>'
+        + '<p class="item-name">' + escapeHtml(group.name) + '</p>'
+        + '<small class="item-meta">' + group.kind + '</small>'
+        + '</article>';
+    }
+
+    /** 记录页空状态：比报告页更矮，避免首屏被空白占满。 */
+    function emptyMini(title, description = '') {
+      return '<div class="empty mini"><span class="empty-symbol" aria-hidden="true">✧</span>' + escapeHtml(title)
+        + (description ? '<small>' + escapeHtml(description) + '</small>' : '') + '</div>';
+    }
+
+    /** 渲染记录页：统计条、五星收藏、四星收藏与逐抽明细。 */
+    function renderHistory() {
+      const records = selectedRecords();
+      const five = records.filter(item => item.rarity === 5).reverse();
+      const four = records.filter(item => item.rarity === 4);
+      const filters = [{ id:'all', name:'全部卡池' }, ...POOLS];
+      el('history-filters').innerHTML = filters.map(pool => '<button type="button" class="filter-tab ' + (pool.id === historyPoolId ? 'active' : '') + '" data-history-pool="' + pool.id + '" aria-pressed="' + (pool.id === historyPoolId) + '">' + pool.name + '</button>').join('');
+      el('history-total').textContent = format(records.length);
+      el('history-five').textContent = format(five.length);
+      el('history-four').textContent = format(four.length);
+      const materials = materialCount(records);
+      el('history-mat-limited').textContent = format(materials.limited);
+      el('history-mat-standard').textContent = format(materials.standard);
+      el('history-cost').textContent = format(records.length * COST_PER_DRAW);
+      el('history-note').textContent = historyNote();
+      el('five-collection-count').textContent = '共 ' + five.length + ' 个';
+      el('four-collection-count').textContent = '共 ' + four.length + ' 次';
+      el('five-collection').innerHTML = five.length
+        ? five.map(fiveCard).join('')
+        : emptyMini('还没有五星记录', '抽到五星后会在这里留下卡面与出货抽数。');
+      const groups = new Map();
+      for (const item of four) {
+        const key = item.kind + ':' + item.name;
+        const group = groups.get(key) || { name:item.name, kind:item.kind, count:0 };
+        group.count += 1;
+        groups.set(key, group);
+      }
+      el('four-collection').innerHTML = groups.size
+        ? [...groups.values()].sort((a, b) => b.count - a.count).map(fourCard).join('')
+        : emptyMini('还没有四星记录');
+      el('overview-table').innerHTML = '<table><thead><tr><th>卡池</th><th>累计抽数</th><th>五星 / 四星</th><th>五星或 UP 保底</th><th>四星及以上保底</th></tr></thead><tbody>' + POOLS.map(pool => {
+        const stats = store.pools[pool.id];
+        const pity = pityOf(store, pool);
+        return '<tr><td><button type="button" class="table-button" data-history-pool="' + pool.id + '">' + pool.name + '</button></td><td>' + stats.total + (pool.limit ? ' / 30' : '') + '</td><td>' + stats.five + ' / ' + stats.four + '</td><td>' + (pool.up ? pity.sinceUp : pity.sinceFive) + ' / ' + pool.cap + (pool.up ? ' UP' : '') + '</td><td>' + stats.sinceHigh + ' / 10</td></tr>';
+      }).join('') + '</tbody></table>';
+      renderHistoryTable();
+    }
+
+    /** 报告口径：跟随记录页当前的卡池筛选，选「全部卡池」时合并五池。 */
+    function reportScope() {
+      const pool = POOLS.find(item => item.id === historyPoolId) || null;
+      return {
+        pool,
+        records: selectedRecords(),
+        cap: pool ? pool.cap : 90,
+        title: pool ? pool.name : '全部观测',
+        sub: pool ? pool.type : '五个卡池合计 · 本地模拟',
+        accent: pool ? pool.accent : '#88739c',
+        soft: pool ? pool.soft : '#eee9f2'
+      };
+    }
+
+    /** 报告标签：只描述运气好的情况，抽得少或暂未出货一律用中性说法。 */
+    function reportTags(scope, stat) {
+      const tags = [];
+      if (!stat.total) return tags;
+      if (!stat.five) return [{ label: stat.total >= scope.cap ? '保底在望' : '星光初现', calm:true }];
+      if (stat.bestGap <= Math.round(scope.cap * .22)) tags.push({ label:'天选之人' });
+      else if (stat.bestGap <= Math.round(scope.cap * .44)) tags.push({ label:'欧气满溢' });
+      if (stat.avg <= scope.cap * .5) tags.push({ label:'星光眷顾' });
+      if (stat.up) tags.push({ label:'如愿以偿' });
+      if (stat.total <= 30 && stat.five >= 2) tags.push({ label:'一发入魂' });
+      if (stat.five >= 3) tags.push({ label:'满载而归' });
+      if (!tags.length) tags.push({ label:'稳步前行', calm:true });
+      return tags.slice(0, 3);
+    }
+
+    /** 汇总当前范围的报告数据，渲染与导出共用同一份。 */
+    function reportData() {
+      const scope = reportScope();
+      const records = scope.records;
+      const five = records.filter(item => item.rarity === 5);
+      const stat = {
+        total: records.length,
+        five: five.length,
+        up: records.filter(item => item.isUp).length,
+        bestGap: five.length ? Math.min(...five.map(item => item.fiveGap || scope.cap)) : 0,
+        avg: five.length ? Math.round(records.length / five.length) : 0
+      };
+      stat.tags = reportTags(scope, stat);
+      stat.latest = five.slice(-4).reverse();
+      const now = new Date();
+      stat.stamp = now.getFullYear() + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.' + String(now.getDate()).padStart(2, '0');
+      return { scope, stat };
+    }
+
+    /** 渲染竖版报告卡：卡池色作为主色，五星按最近的四个展示。 */
+    function renderReport() {
+      const { scope, stat } = reportData();
+      const card = el('report-card');
+      card.style.setProperty('--report-accent', scope.accent);
+      card.style.setProperty('--report-soft', scope.soft);
+      const grid = stat.latest.length
+        ? '<div class="rp-five-grid">'
+          + stat.latest.map(item => {
+            const src = artOf(item);
+            return '<div class="rp-card"><div class="frame">'
+              + (src ? '<img src="' + src + '" alt="">' : '<span class="fb" aria-hidden="true">' + escapeHtml(item.name.slice(0, 1)) + '</span>')
+              + (item.luck ? '<span class="luck">' + LUCK[item.luck].label + '</span>' : '')
+              + (item.isUp ? '<span class="up">UP</span>' : '')
+              + '<span class="gap">' + item.fiveGap + ' 抽</span>'
+              + '</div><p>' + escapeHtml(item.name) + '</p></div>';
+          }).join('')
+          + '</div>'
+        : '<p class="rp-empty">' + (stat.total ? '还没有五星记录<br>继续观测，星光会在某一次回应' : '还没有观测记录<br>先抽一次，再来生成这份报告') + '</p>';
+      card.innerHTML =
+        '<div class="rp-head">'
+          + '<p class="rp-en">OBSERVATION REPORT</p>'
+          + '<h2 class="rp-title">' + escapeHtml(scope.title) + '</h2>'
+          + '<p class="rp-sub">' + escapeHtml(scope.sub) + ' · ' + stat.stamp + '</p>'
+        + '</div>'
+        + '<div class="rp-figures">'
+          + '<div class="rp-fig"><b>' + format(stat.total) + '</b><span>累计观测</span></div>'
+          + '<div class="rp-fig"><b class="gold">' + stat.five + '</b><span>五星相遇</span></div>'
+          + '<div class="rp-fig"><b>' + (stat.avg || '—') + '</b><span>平均出货抽数</span></div>'
+        + '</div>'
+        + '<div class="rp-five">'
+          + '<div class="rp-five-head"><b>五星相遇</b><small>共 ' + stat.five + ' 个 · 角标为同池间隔</small></div>'
+          + grid
+        + '</div>'
+        + (stat.tags.length ? '<div class="rp-tags">' + stat.tags.map(tag => '<span class="rp-tag"' + (tag.calm ? ' data-tone="calm"' : '') + '>' + escapeHtml(tag.label) + '</span>').join('') + '</div>' : '')
+        + '<p class="rp-quote">' + escapeHtml(scope.pool ? scope.pool.themeCaption : '循星而来 · 与你相遇') + '</p>'
+        + '<div class="rp-foot">'
+          + '<div class="rp-qr">小程序<br>码位</div>'
+          + '<div class="rp-brand"><b>奇波小助手</b><small>蓝色星原 · 抽卡模拟<br>本地记录 · 不代表游戏真实概率</small></div>'
+        + '</div>';
+    }
+
+    /** #rrggbb 转 rgba，供 canvas 渐变使用。 */
+    function hexAlpha(hex, alpha) {
+      const value = String(hex || '').replace('#', '');
+      const full = value.length === 3 ? value.split('').map(part => part + part).join('') : value;
+      return 'rgba(' + parseInt(full.slice(0, 2), 16) + ',' + parseInt(full.slice(2, 4), 16) + ',' + parseInt(full.slice(4, 6), 16) + ',' + alpha + ')';
+    }
+
+    /** 圆角矩形路径，图片与胶囊都用它裁剪。 */
+    function roundRect(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + width, y, x + width, y + height, r);
+      ctx.arcTo(x + width, y + height, x, y + height, r);
+      ctx.arcTo(x, y + height, x, y, r);
+      ctx.arcTo(x, y, x + width, y, r);
+      ctx.closePath();
+    }
+
+    /** 载入分享图需要的卡面；缺图时返回 null，由调用方退回首字。 */
+    function loadCardImage(src) {
+      return new Promise(resolve => {
+        if (!src) { resolve(null); return; }
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
+        image.src = src;
+      });
+    }
+
+    /** 在 canvas 上绘制 750×1000 的报告：预览与分享图共用同一套坐标，小程序端可照搬。 */
+    async function paintReport(canvas, scope, stat, images) {
+      const W = 750, H = 1000, PAD = 64;
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const serif = '"Songti SC","SimSun",Georgia,serif';
+      const sans = '"Microsoft YaHei","PingFang SC",sans-serif';
+
+      // 背景：卡池色柔光 + 米白纸面
+      const bg = ctx.createLinearGradient(0, 0, W * .5, H);
+      bg.addColorStop(0, '#fffefa'); bg.addColorStop(.56, scope.soft); bg.addColorStop(1, '#f2e8d8');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      const halo = ctx.createRadialGradient(W * .5, -40, 30, W * .5, -40, 430);
+      halo.addColorStop(0, hexAlpha(scope.accent, .3)); halo.addColorStop(1, hexAlpha(scope.accent, 0));
+      ctx.fillStyle = halo; ctx.fillRect(0, 0, W, 430);
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2;
+      roundRect(ctx, 26, 26, W - 52, H - 52, 30); ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#a99a83'; ctx.font = '500 21px ' + sans;
+      ctx.fillText('OBSERVATION REPORT', W / 2, 108);
+      ctx.fillStyle = scope.accent; ctx.font = '600 58px ' + serif;
+      ctx.fillText(scope.title, W / 2, 178);
+      ctx.fillStyle = '#8e8678'; ctx.font = '400 22px ' + sans;
+      ctx.fillText(scope.sub + ' · ' + stat.stamp, W / 2, 216);
+
+      // 三列数字
+      const figs = [[format(stat.total), '累计观测', '#3c374a'], [String(stat.five), '五星相遇', '#a47727'], [stat.avg ? String(stat.avg) : '—', '平均出货抽数', '#3c374a']];
+      const colW = (W - PAD * 2) / 3;
+      figs.forEach((fig, index) => {
+        const cx = PAD + colW * index + colW / 2;
+        if (index) {
+          ctx.strokeStyle = 'rgba(217,205,182,.9)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(PAD + colW * index, 272); ctx.lineTo(PAD + colW * index, 352); ctx.stroke();
+        }
+        ctx.fillStyle = fig[2]; ctx.font = '600 62px ' + serif;
+        ctx.fillText(fig[0], cx, 336);
+        ctx.fillStyle = '#9c9384'; ctx.font = '400 20px ' + sans;
+        ctx.fillText(fig[1], cx, 372);
+      });
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#6b6252'; ctx.font = '600 24px ' + serif;
+      ctx.fillText('五星相遇', PAD, 436);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#a39884'; ctx.font = '400 19px ' + sans;
+      ctx.fillText('共 ' + stat.five + ' 个 · 角标为同池间隔', W - PAD, 436);
+
+      const top = 462;
+      if (stat.latest.length) {
+        const gapX = 16;
+        const cardW = Math.min(150, (W - PAD * 2 - gapX * (stat.latest.length - 1)) / stat.latest.length);
+        const cardH = cardW * 1.25;
+        const totalW = cardW * stat.latest.length + gapX * (stat.latest.length - 1);
+        const startX = (W - totalW) / 2;
+        stat.latest.forEach((item, index) => {
+          const x = startX + (cardW + gapX) * index;
+          ctx.save();
+          roundRect(ctx, x, top, cardW, cardH, 12); ctx.clip();
+          ctx.fillStyle = '#efe7da'; ctx.fillRect(x, top, cardW, cardH);
+          const image = images[index];
+          if (image) {
+            const ratio = Math.max(cardW / image.width, cardH / image.height);
+            const dw = image.width * ratio, dh = image.height * ratio;
+            ctx.drawImage(image, x + (cardW - dw) / 2, top + (cardH - dh) / 2, dw, dh);
+          } else {
+            ctx.fillStyle = '#ad9e87'; ctx.font = '600 34px ' + serif; ctx.textAlign = 'center';
+            ctx.fillText(item.name.slice(0, 1), x + cardW / 2, top + cardH / 2 + 12);
+          }
+          ctx.restore();
+          const badge = item.fiveGap + ' 抽';
+          ctx.font = '400 16px ' + sans;
+          const bw = ctx.measureText(badge).width + 20;
+          ctx.fillStyle = 'rgba(36,31,46,.82)';
+          roundRect(ctx, x + cardW - bw - 6, top + cardH - 32, bw, 26, 13); ctx.fill();
+          ctx.fillStyle = '#fdf8ee'; ctx.textAlign = 'center';
+          ctx.fillText(badge, x + cardW - bw / 2 - 6, top + cardH - 13);
+          if (item.luck) {
+            const label = LUCK[item.luck].label;
+            ctx.font = '500 15px ' + sans;
+            const lw = ctx.measureText(label).width + 18;
+            const luckGrad = ctx.createLinearGradient(x + 6, top + 6, x + 6 + lw, top + 32);
+            luckGrad.addColorStop(0, '#f9e79a'); luckGrad.addColorStop(1, '#e9c65a');
+            ctx.fillStyle = luckGrad;
+            roundRect(ctx, x + 6, top + 6, lw, 26, 13); ctx.fill();
+            ctx.fillStyle = '#5d4318';
+            ctx.fillText(label, x + 6 + lw / 2, top + 24);
+          }
+          if (item.isUp) {
+            ctx.font = '600 14px ' + sans; ctx.textAlign = 'center';
+            const uw = ctx.measureText('UP').width + 16;
+            ctx.fillStyle = 'rgba(157,47,63,.84)';
+            roundRect(ctx, x + cardW - uw - 6, top + 6, uw, 24, 12); ctx.fill();
+            ctx.fillStyle = '#fff6ef';
+            ctx.fillText('UP', x + cardW - uw / 2 - 6, top + 23);
+          }
+          ctx.fillStyle = '#6d6558'; ctx.font = '400 19px ' + sans; ctx.textAlign = 'center';
+          ctx.fillText(item.name, x + cardW / 2, top + cardH + 30);
+        });
+      } else {
+        ctx.strokeStyle = '#d3c6ae'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 8]);
+        roundRect(ctx, PAD, top, W - PAD * 2, 150, 18); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#a39884'; ctx.font = '400 21px ' + sans; ctx.textAlign = 'center';
+        ctx.fillText('还没有五星记录 · 继续观测，星光会在某一次回应', W / 2, top + 86);
+      }
+
+      // 卡池题词
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#a2917a'; ctx.font = 'italic 400 21px ' + serif;
+      ctx.fillText(scope.pool ? scope.pool.themeCaption : '循星而来 · 与你相遇', W / 2, 712);
+
+      // 标签胶囊
+      if (stat.tags.length) {
+        ctx.font = '400 20px ' + sans;
+        const tagTexts = stat.tags.map(tag => '#' + tag.label);
+        const widths = tagTexts.map(text => ctx.measureText(text).width + 40);
+        const totalW = widths.reduce((sum, value) => sum + value, 0) + 14 * (tagTexts.length - 1);
+        let x = (W - totalW) / 2;
+        const y = 748;
+        tagTexts.forEach((text, index) => {
+          ctx.fillStyle = stat.tags[index].calm ? 'rgba(255,253,248,.72)' : 'rgba(255,253,246,.78)';
+          ctx.strokeStyle = stat.tags[index].calm ? '#cfd3cd' : '#dcca9f';
+          ctx.lineWidth = 1.5;
+          roundRect(ctx, x, y, widths[index], 40, 20); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = stat.tags[index].calm ? '#7d8378' : '#7a6431';
+          ctx.textAlign = 'center';
+          ctx.fillText(text, x + widths[index] / 2, y + 27);
+          x += widths[index] + 14;
+        });
+      }
+
+      // 页脚
+      ctx.strokeStyle = 'rgba(226,214,192,1)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(PAD, 812); ctx.lineTo(W - PAD, 812); ctx.stroke();
+      ctx.setLineDash([6, 6]); ctx.strokeStyle = '#c9bda4';
+      roundRect(ctx, PAD, 840, 92, 92, 14); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#ab9f88'; ctx.font = '400 15px ' + sans; ctx.textAlign = 'center';
+      ctx.fillText('小程序', PAD + 46, 882); ctx.fillText('码位', PAD + 46, 904);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#4d4756'; ctx.font = '600 26px ' + serif;
+      ctx.fillText('奇波小助手', PAD + 116, 882);
+      ctx.fillStyle = '#9c9384'; ctx.font = '400 17px ' + sans;
+      ctx.fillText('蓝色星原 · 抽卡模拟', PAD + 116, 910);
+      ctx.fillText('本地记录 · 不代表游戏真实概率', PAD + 116, 936);
+    }
+
+    /** canvas 转 PNG：卡面来自本地文件被浏览器隔离时 toBlob 会失败，返回 null 交给调用方降级。 */
+    function canvasBlob(canvas) {
+      return new Promise(resolve => {
+        try { canvas.toBlob(blob => resolve(blob), 'image/png'); } catch (error) { resolve(null); }
+      });
+    }
+
+    /** 生成并下载分享图；卡面读不到时自动改画首字色块，保证任何环境都能出图。 */
+    async function saveReport() {
+      const { scope, stat } = reportData();
+      if (!stat.total) { toast('还没有观测记录，先抽一次再生成吧'); return; }
+      const canvas = document.createElement('canvas');
+      const images = await Promise.all(stat.latest.map(item => loadCardImage(artOf(item))));
+      await paintReport(canvas, scope, stat, images);
+      let blob = await canvasBlob(canvas);
+      if (!blob) {
+        await paintReport(canvas, scope, stat, []);
+        blob = await canvasBlob(canvas);
+      }
+      if (!blob) { toast('当前环境无法导出，长按卡片截屏也可以'); return; }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '星原观测报告-' + scope.title + '.png';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
+      toast('报告已保存，可分享给同好');
+    }
+
+    /** 记录页说明：按当前范围解释好运标识阈值与保底进度。 */
+    function historyNote() {
+      const pool = POOLS.find(item => item.id === historyPoolId);
+      if (!pool) return '全部卡池合计 · 五星角标为同池距上次五星的抽数 · 同一限定池的保底跨池累计';
+      if (pool.limit) return '「' + pool.name + '」不设概率递增，因此不标注好运标识 · 已抽 ' + store.pools[pool.id].total + ' / 30';
+      const legend = Math.round(pool.cap * .22);
+      const lucky = Math.round(pool.cap * .44);
+      const progress = pool.up ? pityOf(store, pool).sinceUp : pityOf(store, pool).sinceFive;
+      return '「' + pool.name + '」前 ' + legend + ' 抽内出金记「天选」，前 ' + lucky + ' 抽内记「欧皇」，其余不标注 · 保底进度 '
+        + progress + ' / ' + pool.cap + (pool.up ? '（UP）' : '');
+    }
+
+    /** 按星级和页码渲染逐抽明细，用列表代替横向滚动的表格。 */
+    function renderHistoryTable() {
+      const records = selectedRecords().filter(item => historyRarity === 'all' || item.rarity === Number(historyRarity)).slice().reverse();
+      const pages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
+      historyPage = Math.min(Math.max(historyPage, 1), pages);
+      const page = records.slice((historyPage - 1) * PAGE_SIZE, historyPage * PAGE_SIZE);
+      el('detail-count').textContent = '共 ' + format(records.length) + ' 条 · 每页 ' + PAGE_SIZE + ' 条';
+      el('history-table').innerHTML = page.length ? '<ul class="log-list">' + page.map(item => {
+        const pool = POOLS.find(entry => entry.id === item.poolId);
+        return '<li class="log-row" data-rarity="' + item.rarity + '">'
+          + faceHtml(item, { thumb:'log-thumb', fallback:'log-fallback' })
+          + '<div class="log-main"><b>' + escapeHtml(item.name)
+          + (item.isUp ? ' <span class="gold">UP</span>' : '')
+          + (item.luck ? '<span class="luck">' + LUCK[item.luck].label + '</span>' : '')
+          + '</b><small>' + escapeHtml(pool ? pool.name : '') + ' · ' + item.kind + '</small></div>'
+          + '<div class="log-right"><span class="log-rarity ' + (item.rarity === 5 ? 'gold' : item.rarity === 4 ? 'purple' : '') + '">' + item.rarity + '★</span>'
+          + '<small>#' + item.serial + ' · ' + escapeHtml(timeFormat.format(item.at)) + '</small></div></li>';
+      }).join('') + '</ul>' : emptyMini('当前筛选下暂无记录');
+      el('prev-page').disabled = historyPage === 1;
+      el('next-page').disabled = historyPage >= pages;
+      el('page-label').textContent = historyPage + ' / ' + pages;
+    }
+
+    /** 显示当前卡池的完整规则、名单和已知演示设定。 */
+    function openRules() {
+      const pool = POOLS.find(item => item.id === activePoolId);
+      const stats = store.pools[pool.id];
+      el('rules-heading').textContent = pool.name + ' · 观测详情';
+      el('rules-body').innerHTML = rulesHtml(pool, stats);
+      el('rules-dialog').showModal();
+      el('rules-dialog').focus();
+    }
+
+    /** 打开重置确认框，展示实际要影响的数据范围。 */
+    function openReset() {
+      const id = historyPoolId === 'all' ? activePoolId : historyPoolId;
+      const pool = POOLS.find(item => item.id === id);
+      el('reset-description').textContent = '当前可单独重置「' + pool.name + '」（' + store.pools[id].total + ' 抽），或清空全部 5 个卡池（' + store.history.length + ' 抽）。';
+      el('reset-pool').textContent = '仅重置「' + pool.name + '」';
+      el('reset-pool').dataset.targetPool = id;
+      el('reset-dialog').showModal();
+      el('reset-dialog').focus();
+    }
+
+    /** 清除指定范围并按保留记录重建统计。 */
+    function resetData(poolId) {
+      const target = emptyStore();
+      for (const record of store.history) if (poolId && record.poolId !== poolId) applyRecord(target, { ...record });
+      store = target;
+      if (!poolId) storageIssue = '';
+      lastBatch = [];
+      historyPage = 1;
+      persist();
+      renderDraw();
+      renderHistory();
+      renderStorage();
+      el('reset-dialog').close();
+      toast(poolId ? '已重置该卡池，其他卡池记录保留。' : '已重置所有卡池的记录与保底。');
+    }
+
+    /** 显示真实的本地保存状态。 */
+    function renderStorage() {
+      el('storage-state').textContent = storageIssue ? '当前仅临时保存' : '记录保存在本机';
+      el('storage-warning').hidden = !storageIssue;
+      el('storage-warning').textContent = storageIssue;
+    }
+
+    /** 使用事件委托处理动态卡池、视图切换和记录筛选。 */
+    function handleClick(event) {
+      const poolButton = event.target.closest('[data-pool]');
+      const historyButton = event.target.closest('[data-history-pool]');
+      const viewButton = event.target.closest('[data-view]');
+      const closeButton = event.target.closest('[data-close]');
+      if (poolButton) selectPool(poolButton.dataset.pool);
+      if (historyButton) filterHistory(historyButton.dataset.historyPool);
+      if (viewButton) showView(viewButton.dataset.view);
+      if (closeButton) el(closeButton.dataset.close).close();
+    }
+
+    /* ================= 抽卡流程：选择 → 载入 → 翻牌 → 返回 ================= */
+    const flipFrame = el('flip-scene');
+    const summonFrame = el('summon-scene');
+    const playLayer = el('play-layer');
+    const playBlack = el('play-black');
+    const playHint = el('play-hint');
+    const loadingScreen = el('loading');
+    const flipSource = "<html lang=\"zh-CN\"><head>\r\n  <meta charset=\"UTF-8\">\r\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n  <title>星原观测 · 翻牌动画<\/title>\r\n  <style>\r\n    :root {\r\n      --paper:#f3ede3; --ink:#4c4a52; --muted:#8d877f; --gold:#c9a05a; --purple:#9874b6; --blue:#7b98b6;\r\n      --serif:\"Songti SC\",\"SimSun\",serif;\r\n    }\r\n    * { margin:0; padding:0; box-sizing:border-box; }\r\n    html, body { height:100%; }\r\n    body {\r\n      font-family:\"Microsoft YaHei\",\"PingFang SC\",sans-serif; color:var(--ink); overflow:hidden;\r\n      background:\r\n        radial-gradient(58% 42% at 12% 8%, #ffffff 0%, transparent 62%),\r\n        radial-gradient(50% 46% at 92% 92%, #ffffff 0%, transparent 60%),\r\n        radial-gradient(80% 70% at 50% 46%, #f8f3ea 0%, #efe7da 74%, #e7ddcd 100%);\r\n      cursor:pointer;\r\n    }\r\n    /* 角落淡淡的白色花纹水印 */\r\n    body::before { content:\"❀\"; position:fixed; left:-40px; bottom:-60px; font-size:300px; color:#ffffff; opacity:.5; transform:rotate(14deg); pointer-events:none; }\r\n    body::after { content:\"❀\"; position:fixed; right:-50px; top:-70px; font-size:320px; color:#ffffff; opacity:.42; transform:rotate(-160deg); pointer-events:none; }\r\n    .grain { position:fixed; inset:0; width:100%; height:100%; opacity:.045; mix-blend-mode:multiply; pointer-events:none; }\r\n\r\n    .stage { position:relative; height:100vh; display:flex; flex-direction:column; padding:26px 4.5vw 22px; z-index:1; }\r\n\r\n    /* 顶部标题 */\r\n    .head { display:flex; align-items:baseline; gap:14px; }\r\n    .head .en { font:400 clamp(20px,1.8vw,28px)/1 Georgia,serif; letter-spacing:3px; color:#5a5860; }\r\n    .head .zh { font-size:13px; letter-spacing:4px; color:var(--muted); }\r\n    .rule { margin-top:12px; height:1px; background:linear-gradient(to right, #b9b2a6 0%, #cfc8bb 60%, transparent 100%); }\r\n\r\n    /* 结果区：一次十连 = 10 个等宽竖向板块，内部尺寸统一用 cqw（板块宽度的 1%） */\r\n    .cards { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:clamp(4px,.4vw,8px); padding:1.5vh 0 2vh; }\r\n    .slab {\r\n      position:relative; flex:1 1 0; min-width:0; aspect-ratio:10/46; max-height:100%; container-type:inline-size;\r\n      --h:208; --ha:-40; --hb:46; --sw:10; --bh:214; --bs:60%;\r\n      --pop:1; --beam:hsla(var(--h),80%,72%,.5); --tint:saturate(1); --glow:rgba(126,170,255,.6);\r\n      --ring:transparent; --halo:0px;\r\n    }\r\n    .slab.r4 { --h:272; --ha:-22; --hb:18; --sw:8; --bh:268; --bs:50%; --pop:1.05; --beam:hsla(var(--h),80%,72%,.55); --tint:hue-rotate(52deg) saturate(1.5); --glow:rgba(196,150,255,.65); --ring:hsla(var(--h),70%,64%,.75); --halo:14px; }\r\n    .slab.r5 { --h:46; --ha:-24; --hb:10; --sw:7; --bh:37; --bs:75%; --pop:1.1; --beam:hsla(var(--h),95%,70%,.62); --tint:hue-rotate(186deg) saturate(1.9) brightness(1.08); --glow:rgba(255,216,130,.7); --ring:hsla(46,100%,72%,.95); --halo:22px; }\r\n    .skip .card, .skip .flip, .skip .bar, .skip .plate, .skip .fx, .skip .front, .skip .edge, .skip .art { transition:none !important; animation:none !important; }\r\n\r\n    /* 板块底框：揭示前只有底框 + 牌背，星级底色与炫彩在揭示时才淡入 */\r\n    .pane {\r\n      position:absolute; inset:0; overflow:hidden; isolation:isolate; border-radius:9px;\r\n      border:1px solid rgba(255,255,255,.82);\r\n      box-shadow:0 14px 30px #4c433526, 0 3px 8px #4c43351f, inset 0 0 0 1px hsla(var(--h),80%,70%,.1);\r\n    }\r\n    .tint { position:absolute; inset:0; background:linear-gradient(180deg, hsla(var(--h),90%,86%,.10) 0%, hsla(var(--h),85%,72%,.22) 48%, hsla(var(--h),90%,58%,.58) 100%); }\r\n    .char .tint { background:linear-gradient(180deg, hsla(var(--h),90%,90%,.96) 0%, hsla(var(--h),85%,76%,.96) 46%, hsla(var(--h),90%,56%,.98) 100%); }\r\n    .fx { position:absolute; inset:0; opacity:0; transition:opacity .6s ease; }\r\n    .slab.show .fx { opacity:1; }\r\n    /* 炫彩层：flow = 斜向流动的彩带；veil = 透明度呼吸 + 色相摆动的薄纱。色相只在各自星级色系内摆动（--ha ~ --hb） */\r\n    .holo { position:absolute; pointer-events:none; }\r\n    /* 流光：放大层里铺 118° 的重复渐变，匀速平移正好一个图案周期（160cqw 沿斜轴 ≈ 181.2cqw 横向），\r\n       循环前后画面逐像素相同，所以看不到回位；层的四边始终在卡片外，不会裁出硬边。 */\r\n    .holo.flow { inset:-40% -210%; }\r\n    .holo.flow::before {\r\n      content:\"\"; position:absolute; inset:0;\r\n      background:repeating-linear-gradient(118deg,\r\n        transparent 0 10cqw,\r\n        hsla(var(--h),100%,78%,.62) 34cqw,\r\n        hsla(var(--h),100%,74%,.92) 54cqw,\r\n        hsla(calc(var(--h) + var(--hb)),100%,72%,.92) 76cqw,\r\n        hsla(calc(var(--h) + var(--ha)),100%,78%,.62) 100cqw,\r\n        transparent 150cqw 160cqw);\r\n      animation:holoFlow 24s linear infinite; animation-delay:var(--d,0s);\r\n    }\r\n    .holo.veil {\r\n      inset:0;\r\n      background:linear-gradient(158deg, hsla(calc(var(--h) + var(--ha)),100%,70%,.6) 0%, hsla(var(--h),100%,70%,.5) 36%, hsla(calc(var(--h) + var(--hb)),100%,70%,.6) 64%, hsla(calc(var(--h) + var(--ha) * .4),100%,76%,.55) 100%);\r\n      animation:holoBreath 3.2s ease-in-out infinite, holoHue 6.4s ease-in-out infinite alternate; animation-delay:var(--d,0s);\r\n    }\r\n    @keyframes holoFlow { from { transform:translate3d(0,0,0); } to { transform:translate3d(181.2cqw,0,0); } }\r\n    @keyframes holoBreath { 0%,100% { opacity:var(--vmin,.14); } 50% { opacity:var(--vmax,.6); } }\r\n    @keyframes holoHue { from { filter:hue-rotate(calc(var(--sw) * -1deg)); } to { filter:hue-rotate(calc(var(--sw) * 1deg)); } }\r\n\r\n    /* ---------- 灵子板块：白框卡片，逆时针倾斜 10°，翻牌揭示 ---------- */\r\n    .beam { position:absolute; left:50%; top:30%; width:150%; height:58%; transform:translateX(-50%); z-index:1; opacity:0; transition:opacity .5s ease .25s;\r\n      background:linear-gradient(to bottom, transparent 0%, var(--beam) 42%, transparent 100%); }\r\n    .spirit.show .beam { opacity:1; }\r\n    /* 卡片 76 × 184cqw（高度上限 62%，短屏自动收缩），以中心为轴逆时针转 8°，始终居中于板块信息条上方 */\r\n    .card {\r\n      position:absolute; left:50%; top:48%; width:76cqw; height:min(184cqw, 62%); z-index:3;\r\n      transform-origin:50% 50%; transform:translate(-50%,-50%) rotate(-8deg) scale(var(--pop));\r\n    }\r\n    .flip { position:absolute; inset:0; transform-style:preserve-3d; transition:transform .58s cubic-bezier(.4,.1,.2,1); transform:rotateY(180deg); }\r\n    .spirit.show .flip { transform:rotateY(0deg); }\r\n    .face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:5px; overflow:hidden; }\r\n    /* 竖卡 = 上方整幅照片 + 下方卡纸署名：照片铺满卡宽，运行时不做任何虚化 */\r\n    .face.front {\r\n      background:linear-gradient(180deg, #fffefb 0%, #fdfaf3 52%, #f3ebdc 100%); border:1px solid #ffffff; padding:6cqw 6cqw 0;\r\n      display:flex; flex-direction:column;\r\n      box-shadow:0 0 0 1px var(--ring), 0 0 var(--halo) hsla(var(--h),100%,80%,.55), 0 12px 26px hsla(var(--h),60%,40%,.26), 0 3px 8px hsla(var(--h),60%,40%,.14);\r\n    }\r\n    .face.front .art { position:relative; flex:1 1 auto; min-height:0; width:100%; overflow:hidden; border-radius:2px; background:#e8e2d6;\r\n      box-shadow:inset 0 0 0 1px #ffffffcc, 0 5px 12px rgba(76,67,53,.16); }\r\n    .face.front .pic { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 22%; }\r\n    .face.front .mat { flex:0 0 auto; padding:6.5cqw 0 5.5cqw; text-align:center; }\r\n    .face.front .mat b { display:block; font:500 clamp(10px,7.6cqw,15px)/1.35 var(--serif); letter-spacing:.08em; margin-right:-.08em; color:#4a4550; }\r\n    .face.front .mat small { display:block; margin-top:2.6cqw; font-size:clamp(5px,3.4cqw,8px); letter-spacing:.14em; margin-right:-.14em; white-space:nowrap; color:#b2a692; }\r\n    .face.front .sig { display:block; margin-top:3.2cqw; font:italic 400 clamp(9px,6.2cqw,13px)/1 Georgia,serif; color:#c9b28a; letter-spacing:1px; white-space:nowrap; }\r\n    .face.back {\r\n      transform:rotateY(180deg);\r\n      background:\r\n        radial-gradient(120% 90% at 50% 0%, #3d5878 0%, #2b3f5c 52%, #223450 100%);\r\n      border:1px solid #557198; box-shadow:0 10px 24px #22304a44;\r\n      display:grid; place-items:center;\r\n    }\r\n    .face.back::before { content:\"\"; position:absolute; inset:7px; border:1px solid #ffffff2e; border-radius:4px; }\r\n    .face.back i { font-style:normal; color:#e8d5a8; font-size:clamp(18px,13cqw,26px); text-shadow:0 0 14px #e8d5a866; }\r\n\r\n    /* ---------- 角色板块：立绘撑满整块，由上到下加载揭示 ---------- */\r\n    .char { --ty:.34; --z:1.1; }\r\n    .char .back { position:absolute; inset:0; display:grid; place-items:center; background:radial-gradient(120% 60% at 50% 0%, #3d5878 0%, #2b3f5c 52%, #223450 100%); }\r\n    .char .back::before { content:\"\"; position:absolute; inset:12px; border:1px solid #ffffff2e; border-radius:5px; }\r\n    .char .back i { font-style:normal; color:#e8d5a8; font-size:clamp(22px,15cqw,34px); text-shadow:0 0 16px #e8d5a866; }\r\n    /* front 内：底色 → 炫彩 → 立绘（透明区域透出炫彩）→ 上下压暗 */\r\n    .char .front { position:absolute; inset:0; clip-path:inset(0 0 100% 0); }\r\n    .char.show .front { animation:wipe .95s cubic-bezier(.72,.02,.3,1) forwards; }\r\n    /* 脸部（fx, fy = 图片宽/高的百分比）对到板块水平居中、垂直 ty 处；z = 相对板块高度的放大倍数 */\r\n    .char .art { position:absolute; left:50%; top:calc((var(--ty) - var(--fy) * var(--z)) * 100%); height:calc(var(--z) * 100%); width:auto; transform:translateX(calc(var(--fx) * -100%)); }\r\n    .char.show .art { animation:artIn 1.1s cubic-bezier(.2,.8,.2,1) both; }\r\n    .char .scrim { position:absolute; inset:0; background:linear-gradient(180deg, hsla(var(--h),95%,90%,.62) 0%, transparent 15%, transparent 58%, hsla(var(--bh),var(--bs),14%,.42) 84%, hsla(var(--bh),var(--bs),14%,.72) 100%); }\r\n    .char .edge { position:absolute; left:0; right:0; top:0; height:2px; opacity:0;\r\n      background:linear-gradient(90deg, transparent, #ffffff 30%, #ffffff 70%, transparent); box-shadow:0 0 16px 4px hsla(var(--h),100%,88%,.9); }\r\n    .char.show .edge { animation:edge .95s cubic-bezier(.72,.02,.3,1) forwards; }\r\n    @keyframes wipe { from { clip-path:inset(0 0 100% 0); } to { clip-path:inset(0 0 0 0); } }\r\n    @keyframes edge { 0% { top:0; opacity:1; } 86% { opacity:1; } 100% { top:100%; opacity:0; } }\r\n    @keyframes artIn { from { transform:translateX(calc(var(--fx) * -100%)) scale(1.08); } to { transform:translateX(calc(var(--fx) * -100%)) scale(1); } }\r\n    .skip .char .front { clip-path:none; }\r\n    /* 高星名牌（板块顶部） */\r\n    .plate { position:absolute; left:0; right:0; top:3.4%; z-index:5; text-align:center; white-space:nowrap; opacity:0; transition:opacity .45s ease .55s; }\r\n    .char.show .plate { opacity:1; }\r\n    .plate b { display:block; font:400 clamp(11px,8.6cqw,17px)/1.15 Georgia,var(--serif); letter-spacing:.16em; margin-right:-.16em; color:#403d49; text-shadow:0 1px 0 rgba(255,255,255,.75), 0 0 10px rgba(255,255,255,.85); }\r\n    .plate small { display:block; margin-top:1.6cqw; font-size:clamp(7px,4.3cqw,9px); letter-spacing:.24em; margin-right:-.24em; color:rgba(60,58,72,.74); }\r\n\r\n    /* ---------- 板块底部：深色长方块（星标 + 类型 / 名称） ---------- */\r\n    .bar {\r\n      position:absolute; left:5.5%; right:5.5%; bottom:3.6%; z-index:4;\r\n      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.2cqw;\r\n      min-height:43cqw; padding:5cqw 3cqw; border-radius:7cqw;\r\n      background:linear-gradient(180deg, hsla(var(--bh),var(--bs),30%,.9) 0%, hsla(var(--bh),var(--bs),14%,.95) 100%);\r\n      border:1px solid rgba(255,255,255,.16);\r\n      box-shadow:0 7px 16px rgba(20,24,40,.3), inset 0 1px 0 rgba(255,255,255,.14);\r\n      backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);\r\n      opacity:0; transform:translateY(12px);\r\n      transition:opacity .45s ease .5s, transform .45s cubic-bezier(.22,1,.36,1) .5s;\r\n    }\r\n    .slab.show .bar { opacity:1; transform:none; }\r\n    .stars { display:flex; justify-content:center; gap:1.3cqw; }\r\n    .stars img { width:8.4cqw; height:auto; display:block; filter:var(--tint) drop-shadow(0 0 3px var(--glow)); }\r\n    .bar .type { font-size:clamp(9px,7cqw,14px); line-height:1.25; letter-spacing:.32em; margin-right:-.32em; color:hsla(var(--h),80%,88%,.96); }\r\n    .bar .name { max-width:100%; font-size:clamp(10px,7.8cqw,16px); line-height:1.25; font-weight:600; letter-spacing:.08em; margin-right:-.08em; color:#f5f7fc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }\r\n\r\n    /* 底部栏 */\r\n    .bottom { display:flex; align-items:center; justify-content:center; gap:16px; padding:0 0 8px; position:relative; }\r\n    .res-pill { display:flex; align-items:center; gap:8px; background:#fbf8f1d2; border:1px solid #e3dccb; border-radius:999px; padding:10px 22px; font:600 15px Georgia,serif; color:#6c675c; box-shadow:0 4px 14px #4c43351a; }\r\n    .res-pill .spark { color:var(--blue); font-size:12px; }\r\n    .res-pill .spark.gold { color:var(--gold); }\r\n    .confirm {\r\n      border:0; cursor:pointer; min-width:min(300px,34vw); padding:14px 20px; border-radius:999px;\r\n      background:linear-gradient(180deg, #4e4c55 0%, #37363e 100%); color:#f5f2ea;\r\n      box-shadow:0 10px 26px #2c2a3240, inset 0 1px 0 #ffffff2a;\r\n      display:grid; justify-items:center; gap:2px;\r\n    }\r\n    .confirm:hover { filter:brightness(1.12); }\r\n    .confirm b { font-size:15px; letter-spacing:6px; font-weight:500; }\r\n    .confirm small { font-size:8px; letter-spacing:3px; opacity:.55; }\r\n    .share { position:absolute; right:0; width:46px; height:46px; border-radius:50%; background:#fbf8f1d2; border:1px solid #e3dccb; display:grid; place-items:center; color:#6c675c; font-size:17px; box-shadow:0 4px 14px #4c43351a; }\r\n    .share small { position:absolute; right:0; bottom:52px; width:max-content; max-width:min(40vw,260px); color:#a49d90; font-size:10px; line-height:1.6; letter-spacing:.04em; text-align:right; pointer-events:none; }\r\n\r\n    .hint { position:fixed; left:50%; bottom:11px; transform:translateX(-50%); font-size:10.5px; letter-spacing:2px; color:#a49d90; pointer-events:none; }\r\n\r\n    .confirm.ghost { background:#fbf8f1; color:#5c5952; border:1px solid #ded6c6; box-shadow:0 8px 20px #4c43351a; }\n    .confirm.ghost:hover { filter:none; background:#fffdf8; }\n    /* ---------- 单抽：一张大卡 + 信息，保留翻牌动作 ---------- */\n    .cards.solo { padding:2vh 0 1vh; }\n    .cards.solo .slab { flex:0 0 auto; width:auto; max-height:none; aspect-ratio:auto; container-type:normal; }\n    .solo-slab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(12px,2.4vh,22px); }\n    .solo-frame {\n      position:relative; width:min(40vh,340px); aspect-ratio:1/1; perspective:1600px;\n    }\n    .solo-slab[data-kind=\"c\"] .solo-frame { width:min(80vw,760px); height:min(52vh,520px); aspect-ratio:auto; }\n    .solo-flip { position:absolute; inset:0; transform-style:preserve-3d; transform:rotateY(180deg); transition:transform .7s cubic-bezier(.4,.1,.2,1); }\n    .solo-slab.show .solo-flip { transform:rotateY(0deg); }\n    .solo-side { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:12px; overflow:hidden; }\n    .solo-side.back {\n      transform:rotateY(180deg); display:grid; place-items:center;\n      background:radial-gradient(120% 90% at 50% 0%, #3d5878 0%, #2b3f5c 52%, #223450 100%);\n      border:1px solid #557198; box-shadow:0 18px 44px #22304a44;\n    }\n    .solo-side.back::before { content:\"\"; position:absolute; inset:10px; border:1px solid #ffffff2e; border-radius:7px; }\n    .solo-side.back i { font-style:normal; color:#e8d5a8; font-size:clamp(24px,4.4vh,36px); text-shadow:0 0 18px #e8d5a866; }\n    .solo-side.front {\n      display:grid; place-items:center; background:#fdfcf8; border:1px solid #fff; padding:3.2%;\n      box-shadow:0 10px 30px #4c433526, 0 0 0 1px var(--ring), 0 0 var(--halo) hsla(var(--h),100%,80%,.5);\n    }\n    .solo-slab[data-kind=\"c\"] .solo-side.front {\n      padding:0;\n      background:linear-gradient(180deg, hsla(var(--h),90%,92%,.96) 0%, hsla(var(--h),85%,78%,.96) 55%, hsla(var(--h),90%,60%,.98) 100%);\n    }\n    .solo-side .solo-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(20px) saturate(1.15) brightness(1.06); opacity:.5; }\n    .solo-side .solo-art { position:relative; width:100%; height:100%; object-fit:contain; display:block; }\n    .solo-meta {\n      display:grid; justify-items:center; gap:7px; text-align:center;\n      opacity:0; transform:translateY(10px);\n      transition:opacity .5s ease .32s, transform .5s cubic-bezier(.22,1,.36,1) .32s;\n    }\n    .solo-slab.show .solo-meta { opacity:1; transform:none; }\n    .solo-meta .stars { gap:5px; }\n    .solo-meta .stars img { width:clamp(13px,1.7vh,17px); filter:var(--tint) drop-shadow(0 0 4px var(--glow)); }\n    .solo-meta b { font:500 clamp(20px,2.4vw,29px)/1.2 Georgia,var(--serif); letter-spacing:.1em; color:#3a3842; }\n    .solo-meta b .up { display:inline-block; margin-left:8px; padding:2px 9px; border-radius:999px; font:600 11px/1.6 system-ui,sans-serif; letter-spacing:.08em; color:#8a6a24; background:#f2e0b4; vertical-align:middle; }\n    .solo-meta small { font-size:12.5px; letter-spacing:.14em; color:#8c877b; }\n\n    @media (prefers-reduced-motion: reduce) { .holo { animation:none; } }\r\n    @media (max-width:900px) {\r\n      .stage { padding:18px 3vw 16px; }\r\n      .plate b { font-size:10px; }\r\n      .confirm { min-width:0; flex:1; }\r\n      .bottom { gap:8px; }\r\n    }\r\n      .confirm:disabled { opacity:.5; cursor:wait; }\n  <\/style>\r\n<\/head>\r\n<body>\r\n  <main class=\"stage\" id=\"stage\">\r\n    <header class=\"head\">\r\n      <span class=\"en\">FATE RESONANCE<\/span>\r\n      <span class=\"zh\">观测结果<\/span>\r\n    <\/header>\r\n    <div class=\"rule\"><\/div>\r\n    <section class=\"cards\" id=\"cards\" aria-label=\"抽卡结果板块\"><\/section>\r\n    <footer class=\"bottom\">\n      <button type=\"button\" class=\"confirm ghost\" id=\"back\"><b>返回卡池<\/b><small>BACK<\/small><\/button>\n      <button type=\"button\" class=\"confirm\" id=\"again\"><b>再抽一次<\/b><small>DRAW AGAIN<\/small><\/button>\n    <\/footer>\r\n  <\/main>\r\n  <p class=\"hint\">点击空白处跳过翻牌 · 五星角色须逐个确认<\/p>\r\n  <svg class=\"grain\" aria-hidden=\"true\"><filter id=\"n\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.8\" numOctaves=\"2\"><\/feTurbulence><\/filter><rect width=\"100%\" height=\"100%\" filter=\"url(#n)\"><\/rect><\/svg>\r\n\r\n  <script>\r\n    'use strict';\r\n    /** 灵子素材池：与云端 images/detail-assets/灵子/ 同名的本地图标（id / 名称 / 星级 / 图标文件）。 */\r\n    const SPIRIT_DIR = '../assets/cloud-batch-detail/灵子/';\r\n    const SPIRITS = [\r\n      ['10001', '汁石就是力量', 4, 'tex_icon_soulessenceb_199003_001.png'],\r\n      ['10008', '可以吃吗', 4, 'tex_icon_soulessenceb_107003_008.png'],\r\n      ['10011', '功夫是这样的！', 4, 'tex_icon_soulessenceb_101007_011.png'],\r\n      ['10014', '怀疑', 3, 'tex_icon_soulessenceb_0_014.png'],\r\n      ['10015', '黯星花', 3, 'tex_icon_soulessenceb_0_015.png'],\r\n      ['10018', '飞行试验', 4, 'tex_icon_soulessenceb_108003_018.png'],\r\n      ['10021', '修行中', 5, 'tex_icon_soulessenceb_101008_021.png'],\r\n      ['10032', '唤灵', 5, 'tex_icon_soulessenceb_108002_032.png'],\r\n      ['10034', '五谷丰登', 3, 'tex_icon_soulessenceb_0_034.png'],\r\n      ['10037', '厨房的秘密', 5, 'tex_icon_soulessenceb_109001_037.png'],\r\n      ['10044', '狩猎姿态', 4, 'tex_icon_soulessenceb_108001_044.png'],\r\n      ['10047', '传承', 3, 'tex_icon_soulessenceb_0_047.png'],\r\n      ['10048', '璇枢', 3, 'tex_icon_soulessenceb_0_048.png'],\r\n      ['10050', '魂引', 3, 'tex_icon_soulessenceb_0_050.png'],\r\n      ['10052', '小小木雕', 3, 'tex_icon_soulessenceb_0_052.png'],\r\n      ['10055', '远古秘钥', 3, 'tex_icon_soulessenceb_0_055.png'],\r\n      ['10056', '淳朴之音', 3, 'tex_icon_soulessenceb_0_056.png'],\r\n      ['10057', '命土', 3, 'tex_icon_soulessenceb_0_057.png'],\r\n      ['10058', '往事', 3, 'tex_icon_soulessenceb_0_058.png'],\r\n      ['10059', '禁呪', 3, 'tex_icon_soulessenceb_0_059.png'],\r\n      ['10060', '宵祝', 3, 'tex_icon_soulessenceb_0_060.png'],\r\n      ['10061', '残局', 3, 'tex_icon_soulessenceb_0_061.png'],\r\n      ['10062', '分道扬镳', 3, 'tex_icon_soulessenceb_0_062.png'],\r\n      ['10063', '屋嘟娃娃', 3, 'tex_icon_soulessenceb_0_063.png'],\r\n      ['10066', '森境之灵', 3, 'tex_icon_soulessenceb_0_066.png'],\r\n      ['10067', '水境之灵', 3, 'tex_icon_soulessenceb_0_067.png'],\r\n      ['10068', '苍鹰图腾', 3, 'tex_icon_soulessenceb_0_068.png'],\r\n      ['10069', '狼魂图腾', 3, 'tex_icon_soulessenceb_0_069.png'],\r\n      ['10070', '夜鸮图腾', 3, 'tex_icon_soulessenceb_0_070.png'],\r\n      ['10071', '羽夜的思念', 5, 'tex_icon_soulessenceb_109002_071.png'],\r\n      ['10073', '岚境之灵', 3, 'tex_icon_soulessenceb_0_073.png'],\r\n      ['10074', '焰境之灵', 3, 'tex_icon_soulessenceb_0_074.png'],\r\n      ['10076', '碧空之下', 5, 'tex_icon_soulessenceb_111001_076.png'],\r\n      ['10078', '星晚的追忆', 4, 'tex_icon_soulessenceb_109001_078.png'],\r\n      ['10083', '一梦千约', 5, 'tex_icon_soulessenceb_101014_083.png'],\r\n      ['10084', '风语之愿', 4, 'tex_icon_soulessenceb_107001_084.png'],\r\n      ['10094', '陪伴', 4, 'tex_icon_soulessenceb_109002_094.png'],\r\n      ['10095', '甜点时光', 4, 'tex_icon_soulessenceb_102001_095.png'],\r\n      ['10101', '归来', 4, 'tex_icon_soulessenceb_111001_101.png'],\r\n      ['10107', '药草大丰收', 4, 'tex_icon_soulessenceb_108002_107.png'],\r\n      ['10120', '来者何人', 4, 'tex_icon_soulessenceb_101014_120.png'],\r\n      ['10121', '折纸寄情', 4, 'tex_icon_soulessenceb_101010_121.png'],\r\n      ['10122', '花之舞', 5, 'tex_icon_soulessenceb_101010_122.png'],\r\n      ['10130', '女仆的疗养日', 4, 'tex_icon_soulessenceb_112001_130.png'],\r\n      ['10132', '暗中观察', 4, 'tex_icon_soulessenceb_107002_132.png'],\r\n      ['10146', '新生', 5, 'tex_icon_soulessenceb_107002_146.png'],\r\n      ['10147', '充能时间', 5, 'tex_icon_soulessenceb_107003_147.png'],\r\n      ['10149', '失控飞行', 4, 'tex_icon_soulessenceb_101003_149.png'],\r\n      ['10154', '月下秘仪', 5, 'tex_icon_soulessenceb_103002_154.png'],\r\n      ['10155', '恶作剧前奏', 4, 'tex_icon_soulessenceb_103002_155.png'],\r\n      ['10170', '攀高的幼崽', 4, 'tex_icon_soulessenceb_108005_170.png'],\r\n      ['10175', '一点都不痛', 4, 'tex_icon_soulessenceb_112002_175.png'],\r\n      ['10196', '热火朝天', 5, 'tex_icon_soulessenceb_1_196.png'],\r\n      ['10197', '安睡吧，宝贝', 4, 'tex_icon_soulessenceb_1_197.png'],\r\n      ['10198', '星之种', 4, 'tex_icon_soulessenceb_0_198.png'],\r\n      ['10200', '未来之星', 4, 'tex_icon_soulessenceb_199008_200.png'],\r\n      ['10216', '耕种之时', 4, 'tex_icon_soulessenceb_1_216.png'],\r\n      ['10217', '编织温暖', 4, 'tex_icon_soulessenceb_1_217.png'],\r\n      ['10218', '点滴积累', 5, 'tex_icon_soulessenceb_1_218.png'],\r\n      ['10219', '迫不及待', 5, 'tex_icon_soulessenceb_1_219.png'],\r\n      ['10220', '捕捉「闪亮」', 5, 'tex_icon_soulessenceb_1_220.png'],\r\n      ['10221', '利箭锋芒', 5, 'tex_icon_soulessenceb_1_221.png'],\r\n      ['10222', '拉锯！战！', 4, 'tex_icon_soulessenceb_1_222.png'],\r\n      ['10223', '嘟噜的自我修养', 4, 'tex_icon_soulessenceb_1_223.png'],\r\n      ['10224', '加大火力', 4, 'tex_icon_soulessenceb_1_224.png'],\r\n      ['10225', '美味稍等片刻', 4, 'tex_icon_soulessenceb_1_225.png'],\r\n      ['10237', '碧水激浪', 5, 'tex_icon_soulessenceb_1_237.png'],\r\n      ['10238', '破坏大王', 5, 'tex_icon_soulessenceb_1_238.png'],\r\n      ['10239', '猛攻对决', 5, 'tex_icon_soulessenceb_1_239.png'],\r\n      ['10240', '林间舞会', 5, 'tex_icon_soulessenceb_1_240.png'],\r\n      ['10241', '夜栖鸮语', 5, 'tex_icon_soulessenceb_1_241.png'],\r\n      ['10248', '精打细算', 4, 'tex_icon_soulessenceb_101008_248.png'],\r\n      ['10252', '今日风平浪静', 4, 'tex_icon_soulessenceb_1_252.png'],\r\n      ['10253', '星之意志', 4, 'tex_icon_soulessenceb_199001_253.png'],\r\n      ['10255', '彻底清理！', 5, 'tex_icon_soulessenceb_112001_255.png']\r\n    ];\r\n    /** 角色素材池：assets/gacha-characters/images（id / 名称 / 星级 / 文件 / 脸部在图中的位置 %，用于竖板取景）。 */\r\n    const CHAR_DIR = '../assets/gacha-characters/images/';\r\n    const CHARS = [\n      ['101003', '寒悠悠', 4, '101003_寒悠悠.png', 42.8, 39],\n      ['101007', '芃芃', 4, '101007_芃芃.png', 37.3, 46.8],\n      ['101008', '佩佩', 5, '101008_佩佩.png', 53, 46.4],\n      ['101010', '涂山小玉', 5, '101010_涂山小玉.png', 54, 43.5],\n      ['101014', '兰香子', 5, '101014_兰香子.png', 51.8, 43.4],\n      ['102001', '莉莉', 4, '102001_莉莉.png', 56.8, 40.2],\n      ['103002', '红宝石', 5, '103002_红宝石.png', 54, 42.2],\n      ['107001', '西芙莉雅', 4, '107001_西芙莉雅.png', 42.3, 41.5],\n      ['107002', '米砂', 5, '107002_米砂.png', 50.1, 41.4],\n      ['107003', '阿比', 5, '107003_阿比.png', 54, 46],\n      ['108001', '忒拉拉', 4, '108001_忒拉拉.png', 52.8, 46.8],\n      ['108002', '璐璐卡', 5, '108002_璐璐卡.png', 64.5, 42.5],\n      ['108003', '米蒂', 4, '108003_米蒂.png', 58, 41],\n      ['108005', '卡塔露', 4, '108005_卡塔露.png', 54.4, 40.6],\n      ['109001', '末音', 5, '109001_末音.png', 37, 39.8],\n      ['109002', '夏儿', 5, '109002_夏儿.png', 55.1, 40.8],\n      ['111001', '法兰塔', 5, '111001_法兰塔.png', 52.3, 39.3],\n      ['112001', '姬瑟贝露', 5, '112001_姬瑟贝露.png', 51.6, 48],\n      ['112002', '艾妮丝', 4, '112002_艾妮丝.png', 50.4, 41.9],\n      ['199002', '星临者', 4, '199002_星临者.png', 50.6, 40.2],\n      ['199003', '诺诺', 4, '199003_诺诺.png', 55.9, 51.4],\n      ['199008', '枫糖', 4, '199008_枫糖.png', 53, 41.6]\n    ];\r\n    const STAR = 'gacha-assets/element-attack.png';   // 星级星标：一张 = 一颗星\r\n    const COUNT = 10, STEP = 240;          // 板块数量 / 每个板块间隔 ms\r\n    /** 模拟保底：一次十连必出这五类各一；其余 5 抽按权重随机（演示用）。s = 灵子，c = 角色。 */\r\n    const GUARANTEED = ['s3', 's4', 's5', 'c4', 'c5', 'c5'];\r\n    const FILLER_WEIGHTS = [['s3', 50], ['s4', 24], ['c4', 12], ['s5', 7], ['c5', 7]];\r\n    const cardsBox = document.getElementById('cards');\r\n    const stage = document.getElementById('stage');\r\n    let timers = [];\r\n    let dealing = false;\r\n\r\n    /** 随机打乱本轮素材顺序。 */\n    function shuffle(arr) {\r\n      for (let i = arr.length - 1; i > 0; i--) {\r\n        const j = Math.floor(Math.random() * (i + 1));\r\n        [arr[i], arr[j]] = [arr[j], arr[i]];\r\n      }\r\n      return arr;\r\n    }\r\n\r\n    /** 一次十连的结果 [类型, 数据]：同类先出不重复的，用完再洗牌续上；最后打乱出牌顺序。 */\r\n    function drawTen() {\r\n      const queues = {};\r\n      const take = kind => {\r\n        if (!queues[kind] || !queues[kind].length) {\r\n          const pool = kind[0] === 's' ? SPIRITS : CHARS;\r\n          queues[kind] = shuffle(pool.filter(item => item[2] === Number(kind[1])));\r\n        }\r\n        return [kind[0], queues[kind].pop()];\r\n      };\r\n      const total = FILLER_WEIGHTS.reduce((sum, [, weight]) => sum + weight, 0);\r\n      const rollKind = () => {\r\n        let r = Math.random() * total;\r\n        for (const [kind, weight] of FILLER_WEIGHTS) if ((r -= weight) < 0) return kind;\r\n        return FILLER_WEIGHTS[FILLER_WEIGHTS.length - 1][0];\r\n      };\r\n      return shuffle(GUARANTEED.map(take).concat(Array.from({ length: COUNT - GUARANTEED.length }, rollKind).map(take))).sort((a, b) => Number(b[0] === 'c' && b[1][2] === 5) - Number(a[0] === 'c' && a[1][2] === 5));\r\n    }\r\n\r\n    const starsHtml = rarity => `<div class=\"stars\" aria-label=\"${rarity} 星\">${`<img src=\"${STAR}\" alt=\"\">`.repeat(rarity)}<\/div>`;\r\n\r\n    /** 底部深色长方块：星标 + 类型；五星灵子与角色另起一行显示名称。 */\r\n    function barHtml(rarity, type, name) {\r\n      return `<div class=\"bar\">${starsHtml(rarity)}<span class=\"type\">${type}<\/span>${name ? `<b class=\"name\">${name}<\/b>` : ''}<\/div>`;\r\n    }\r\n\r\n    /** 构建单抽板块：一张可翻转的大卡 + 星级与名称信息。 */\n    function buildSoloSlab([kind, data], meta) {\n      const rarity = data[2];\n      const slab = document.createElement('div');\n      slab.className = `slab solo-slab r${rarity}`;\n      slab.dataset.kind = kind;\n      const src = kind === 's' ? SPIRIT_DIR + data[3] : CHAR_DIR + data[3];\n      const sub = [kind === 's' ? '灵子' : '角色', rarity + ' 星'];\n      if (meta && meta.serial) sub.push('本池第 ' + meta.serial + ' 抽');\n      if (meta && meta.fiveGap) sub.push(meta.fiveGap + ' 抽获得');\n      slab.innerHTML =\n        `<div class=\"solo-frame\"><div class=\"solo-flip\">` +\n          `<div class=\"solo-side back\"><i>✦<\/i><\/div>` +\n          `<div class=\"solo-side front\"><img class=\"solo-bg\" src=\"${src}\" alt=\"\"><img class=\"solo-art\" src=\"${src}\" alt=\"${data[1]}\"><\/div>` +\n        `<\/div><\/div>` +\n        `<div class=\"solo-meta\">${starsHtml(rarity)}<b>${data[1]}${meta && meta.isUp ? '<span class=\"up\">UP<\/span>' : ''}<\/b><small>${sub.join(' · ')}<\/small><\/div>`;\n      return slab;\n    }\n\n    /** 构建一个板块：灵子 = 斜放卡片，角色 = 整板立绘。 */\r\n    function buildSlab([kind, data], i) {\r\n      const rarity = data[2];\r\n      const slab = document.createElement('div');\r\n      slab.className = `slab ${kind === 's' ? 'spirit' : 'char'} r${rarity}`;\r\n      slab.style.setProperty('--d', (-i * 0.42).toFixed(2) + 's');   // 炫彩动画错峰\r\n      if (kind === 's') {\r\n        const src = SPIRIT_DIR + data[3];\r\n        slab.innerHTML =\r\n          `<div class=\"pane\"><div class=\"tint\"><\/div><div class=\"fx\"><div class=\"holo flow\"><\/div><div class=\"holo veil\"><\/div><\/div><\/div>` +\r\n          `<div class=\"beam\"><\/div>` +\r\n          `<div class=\"card\"><div class=\"flip\">` +\r\n            `<div class=\"face back\"><i>✦<\/i><\/div>` +\r\n            `<div class=\"face front\">` +\r\n              `<div class=\"art\"><img class=\"pic\" src=\"${src}\" alt=\"${data[1]}\"><\/div>` +\r\n              `<div class=\"mat\"><b>${data[1]}<\/b><small>NO.${data[0]}<\/small><span class=\"sig\">Qibo<\/span><\/div>` +\r\n            `<\/div>` +\r\n          `<\/div><\/div>` +\r\n          barHtml(rarity, '灵子', rarity >= 5 ? data[1] : '');\r\n      } else {\r\n        slab.style.setProperty('--fx', data[4] / 100);\r\n        slab.style.setProperty('--fy', data[5] / 100);\r\n        slab.innerHTML =\r\n          `<div class=\"pane\">` +\r\n            `<div class=\"back\"><i>✦<\/i><\/div>` +\r\n            `<div class=\"front\"><div class=\"tint\"><\/div><div class=\"fx\"><div class=\"holo flow\"><\/div><div class=\"holo veil\"><\/div><\/div><img class=\"art\" src=\"${CHAR_DIR}${data[3]}\" alt=\"${data[1]}\"><div class=\"scrim\"><\/div><\/div>` +\r\n            `<div class=\"edge\"><\/div>` +\r\n          `<\/div>` +\r\n          `<div class=\"plate\"><b>- ${data[1]} -<\/b><small>NO.${data[0]}<\/small><\/div>` +\r\n          barHtml(rarity, '角色', data[1]);\r\n      }\r\n      return slab;\r\n    }\r\n\r\n\n    /** 记录本轮揭示位置；等待五星确认时停止发牌。 */\n    let roundResults = [], roundSlabs = [], nextIndex = 0, pendingResults = null, soloMeta = null;\n    let skipping = false, waitingForSummon = false, waitingForResume = false;\n\n    /** 通知外层页面当前应显示的场景。 */\n    function notifyHost(type, extra = {}) {\n      parent.postMessage({ source: 'combined-flip', type, ...extra }, '*');\n    }\n\n    /** 清除当前翻牌定时器，避免旧回调继续揭示。 */\n    function clearTimers() { timers.forEach(clearTimeout); timers = []; }\n\n    /** 仅五星角色需要进入独立召唤场景。 */\n    function isFeatured(result) { return result[0] === 'c' && result[1][2] === 5; }\n\n    /** 逐张翻牌；跳过时揭示普通卡，但仍停在每个五星角色前。 */\n    function advance() {\n      if (!dealing || waitingForSummon || waitingForResume) return;\n      while (nextIndex < roundResults.length) {\n        const result = roundResults[nextIndex];\n        if (isFeatured(result)) {\n          waitingForSummon = true;\n          notifyHost('summon', { name: result[1][1] });\n          return;\n        }\n        roundSlabs[nextIndex++].classList.add('show');\n        if (!skipping) {\n          timers.push(setTimeout(advance, STEP));\n          return;\n        }\n      }\n      dealing = false;\n      document.getElementById('again').disabled = false;\n      notifyHost('finished');\n    }\n\n    /** 生成新十连并重新启动揭示流程。 */\n    function deal() {\n      clearTimers();\n      cardsBox.classList.remove('skip');\n      cardsBox.innerHTML = '';\n      nextIndex = 0;\n      skipping = waitingForSummon = waitingForResume = false;\n      roundResults = pendingResults && pendingResults.length ? pendingResults : drawTen();\n      pendingResults = null;\n      const solo = roundResults.length === 1;\n      cardsBox.classList.toggle('solo', solo);\n      roundSlabs = roundResults.map((result, index) => solo ? buildSoloSlab(result, soloMeta) : buildSlab(result, index));\n      roundSlabs.forEach(slab => cardsBox.appendChild(slab));\n      dealing = true;\n      document.getElementById('again').disabled = true;\n      timers.push(setTimeout(advance, 220));\n    }\n\n    /** 跳过剩余普通卡的等待时间，不跳过任何五星角色召唤。 */\n    function skip() {\n      if (!dealing || waitingForSummon || waitingForResume) return;\n      clearTimers();\n      skipping = true;\n      cardsBox.classList.add('skip');\n      advance();\n    }\n\n    /** 五星确认后优先衔接下一个五星，否则等待翻牌场景恢复。 */\n    function acceptSummon() {\n      if (!waitingForSummon) return;\n      waitingForSummon = false;\n      roundSlabs[nextIndex++].classList.add('show');\n      if (skipping || (nextIndex < roundResults.length && isFeatured(roundResults[nextIndex]))) {\n        advance();\n        if (!dealing) notifyHost('resume-flip');\n      } else {\n        waitingForResume = true;\n        notifyHost('resume-flip');\n      }\n    }\n\n    /** 把外层给的抽取结果映射到素材表；缺素材时退回同星级任意一项。 */\n    function mapResults(list) {\n      if (!Array.isArray(list)) return null;\n      return list.map(item => {\n        const table = item.kind === '灵子' ? SPIRITS : CHARS;\n        const entry = table.find(row => row[1] === item.name) || table.find(row => row[2] === item.rarity);\n        return entry ? [item.kind === '灵子' ? 's' : 'c', entry] : null;\n      }).filter(Boolean);\n    }\n\n    /** 处理外层页面的初始化、五星确认和翻牌恢复通知。 */\n    function handleHostMessage(event) {\n      if (event.source !== parent || event.data?.source !== 'combined-host') return;\n      if (event.data.type === 'begin') {\n        pendingResults = mapResults(event.data.results);\n        soloMeta = event.data.results && event.data.results.length === 1 ? event.data.results[0] : null;\n        if (event.data.title) document.querySelector('.head .zh').textContent = event.data.title;\n        deal();\n      }\n      if (event.data.type === 'confirmed') acceptSummon();\n      if (event.data.type === 'resume-ready') {\n        waitingForResume = false;\n        timers.push(setTimeout(advance, STEP));\n      }\n    }\n\n    /** 普通区域点击可跳过翻牌，底部按钮各自处理。 */\n    function handleStageClick(event) {\n      if (event.target.closest('button, .share')) return;\n      skip();\n    }\n\n    window.addEventListener('message', handleHostMessage);\n    stage.addEventListener('click', handleStageClick);\n    document.getElementById('again').addEventListener('click', () => notifyHost('again'));\n    document.getElementById('back').addEventListener('click', () => notifyHost('back'));\n    notifyHost('ready');\n  <\/script>\r\n\r\n\r\n<\/body><\/html>"
+    const summonSource = "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>星原观测 · 抽卡动画原型</title>\n  <style>\n    :root {\n      color-scheme: dark;\n      --gold: #f5d995;\n      --gold-bright: #fff4c9;\n      --blue-deep: #080d1e;\n      --blue-mid: #151d3d;\n      --text: #f6efd9;\n      --muted: rgba(225, 226, 236, .64);\n    }\n\n    * { box-sizing: border-box; }\n\n    html, body { min-height: 100%; }\n\n    body {\n      margin: 0;\n      overflow: hidden;\n      background: var(--blue-deep);\n      color: var(--text);\n      font-family: \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif;\n    }\n\n    button, input { font: inherit; }\n\n    button { cursor: pointer; }\n\n    .page {\n      position: relative;\n      min-height: 100vh;\n      isolation: isolate;\n      overflow: hidden;\n      background:\n        radial-gradient(ellipse at 50% 48%, rgba(69, 83, 153, .32) 0%, rgba(22, 31, 72, .16) 28%, transparent 61%),\n        radial-gradient(ellipse at 5% 85%, rgba(240, 138, 44, .17), transparent 36%),\n        radial-gradient(ellipse at 94% 18%, rgba(198, 139, 56, .18), transparent 32%),\n        linear-gradient(145deg, #050812 0%, #10162e 47%, #080b18 100%);\n    }\n\n    .page::before,\n    .page::after {\n      position: absolute;\n      content: \"\";\n      inset: -25%;\n      pointer-events: none;\n    }\n\n    .page::before {\n      z-index: -4;\n      opacity: .62;\n      background:\n        radial-gradient(ellipse at 15% 72%, rgba(251, 156, 47, .35), transparent 11%),\n        radial-gradient(ellipse at 82% 36%, rgba(238, 168, 59, .26), transparent 13%),\n        radial-gradient(ellipse at 52% 1%, rgba(236, 146, 47, .23), transparent 12%),\n        radial-gradient(ellipse at 91% 87%, rgba(255, 123, 35, .28), transparent 15%);\n      filter: blur(28px);\n      animation: nebulaDrift 16s ease-in-out infinite alternate;\n    }\n\n    .page::after {\n      z-index: -3;\n      opacity: .2;\n      background: repeating-conic-gradient(from 12deg at 50% 47%, rgba(255, 229, 161, .38) 0deg .18deg, transparent .18deg 24deg);\n      mask-image: radial-gradient(ellipse at center, black 0%, transparent 67%);\n    }\n\n    .stars,\n    .stars::before,\n    .stars::after {\n      position: absolute;\n      content: \"\";\n      inset: 0;\n      pointer-events: none;\n    }\n\n    .stars {\n      z-index: -2;\n      opacity: .86;\n      background-image:\n        radial-gradient(circle, rgba(255,255,255,.85) 0 1px, transparent 1.6px),\n        radial-gradient(circle, rgba(197,211,255,.7) 0 1px, transparent 1.8px),\n        radial-gradient(circle, rgba(255,242,195,.75) 0 1.2px, transparent 1.9px);\n      background-size: 137px 151px, 211px 229px, 317px 283px;\n      background-position: 10px 21px, 74px 119px, 141px 34px;\n      animation: starFloat 22s linear infinite;\n    }\n\n    .stars::before {\n      opacity: .5;\n      background-image:\n        radial-gradient(circle, rgba(255,255,255,.9) 0 1px, transparent 1.5px),\n        radial-gradient(circle, rgba(220,226,255,.8) 0 1px, transparent 1.4px);\n      background-size: 193px 173px, 271px 307px;\n      background-position: 37px 83px, 161px 43px;\n      animation: twinkle 4s ease-in-out infinite alternate;\n    }\n\n    .stars::after {\n      opacity: .42;\n      background: radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, .34) 100%);\n    }\n\n    .topbar {\n      position: absolute;\n      z-index: 4;\n      top: 0;\n      right: 0;\n      left: 0;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 22px 32px;\n      color: var(--muted);\n      letter-spacing: .16em;\n      font-size: 11px;\n      text-transform: uppercase;\n    }\n\n    .brand { color: rgba(255, 242, 202, .86); }\n\n    .brand span {\n      display: inline-block;\n      margin-right: 10px;\n      color: var(--gold);\n      font-size: 20px;\n      vertical-align: -2px;\n    }\n\n    .stage {\n      position: relative;\n      display: grid;\n      min-height: 100vh;\n      place-items: center;\n      padding: 70px 24px 150px;\n    }\n\n    .beam {\n      position: absolute;\n      z-index: -1;\n      width: 13vw;\n      min-width: 120px;\n      height: 130vh;\n      left: 18%;\n      top: -20%;\n      opacity: .22;\n      transform: rotate(33deg);\n      background: linear-gradient(90deg, transparent, rgba(255, 231, 175, .5), rgba(255, 238, 192, .07), transparent);\n      filter: blur(10px);\n      mix-blend-mode: screen;\n      animation: beamSweep 10s ease-in-out infinite alternate;\n    }\n\n    .beam.two {\n      left: auto;\n      right: 8%;\n      width: 18vw;\n      opacity: .15;\n      transform: rotate(-38deg);\n      animation-delay: -4s;\n      animation-duration: 13s;\n    }\n\n    .ritual {\n      position: relative;\n      width: min(78vw, 760px);\n      aspect-ratio: 1.4;\n      display: grid;\n      place-items: center;\n      transform: translateY(-1vh);\n    }\n\n    .ritual::before {\n      position: absolute;\n      content: \"\";\n      width: 47%;\n      aspect-ratio: 1;\n      border-radius: 50%;\n      background: radial-gradient(circle, rgba(171, 186, 255, .3), rgba(90, 97, 182, .08) 44%, transparent 70%);\n      filter: blur(7px);\n      animation: corePulse 4.6s ease-in-out infinite;\n    }\n\n    .rings {\n      position: absolute;\n      inset: 0;\n      display: grid;\n      place-items: center;\n      perspective: 900px;\n    }\n\n    .ring {\n      position: absolute;\n      width: var(--size);\n      aspect-ratio: 1;\n      border: 1px solid rgba(251, 220, 153, var(--alpha));\n      box-shadow: 0 0 11px rgba(249, 205, 106, .12), inset 0 0 11px rgba(249, 205, 106, .06);\n      transform: translate(-50%, -50%) rotate(var(--start)) scale(.72);\n      transform-origin: center;\n      animation: squareIn 8.5s cubic-bezier(.2, .8, .25, 1) infinite;\n      animation-delay: var(--delay);\n      left: 50%;\n      top: 50%;\n    }\n\n    .ring::before,\n    .ring::after {\n      position: absolute;\n      content: \"\";\n      width: 6px;\n      height: 6px;\n      border: 1px solid var(--gold-bright);\n      background: rgba(255, 231, 163, .68);\n      box-shadow: 0 0 9px rgba(255, 218, 117, .8);\n    }\n\n    .ring::before { top: -4px; left: -4px; }\n    .ring::after { right: -4px; bottom: -4px; }\n\n    .ring:nth-child(2) { animation-name: squareInReverse; }\n\n    .core {\n      position: relative;\n      z-index: 2;\n      display: grid;\n      width: 35%;\n      min-width: 230px;\n      max-width: 360px;\n      aspect-ratio: 1.56;\n      place-items: center;\n      text-align: center;\n    }\n\n    .core::before {\n      position: absolute;\n      content: \"\";\n      inset: -16%;\n      border: 1px solid rgba(218, 225, 255, .15);\n      border-radius: 50%;\n      box-shadow: 0 0 50px rgba(148, 162, 255, .18), inset 0 0 35px rgba(114, 124, 213, .12);\n      animation: halo 7s ease-in-out infinite;\n    }\n\n    .core::after {\n      position: absolute;\n      content: \"\";\n      inset: 8%;\n      border-radius: 50%;\n      background: radial-gradient(circle, rgba(93, 111, 207, .34), rgba(50, 61, 133, .11) 43%, transparent 72%);\n      filter: blur(8px);\n      animation: corePulse 4.6s ease-in-out infinite reverse;\n    }\n\n    .message {\n      position: relative;\n      z-index: 3;\n      max-width: 100%;\n      padding: 13px 23px;\n      color: rgba(255, 250, 232, .94);\n      text-shadow: 0 0 14px rgba(218, 221, 255, .72), 0 1px 2px #050712;\n      letter-spacing: .16em;\n      font-size: clamp(13px, 1.45vw, 18px);\n      line-height: 1.9;\n      white-space: nowrap;\n      animation: messageBreathe 4.6s ease-in-out infinite;\n    }\n\n    .message::before,\n    .message::after {\n      position: absolute;\n      top: 50%;\n      width: 36px;\n      height: 1px;\n      content: \"\";\n      background: linear-gradient(90deg, transparent, rgba(246, 217, 146, .82));\n    }\n\n    .message::before { right: 100%; margin-right: 12px; }\n    .message::after { left: 100%; margin-left: 12px; transform: rotate(180deg); }\n\n    .hint {\n      position: absolute;\n      bottom: 116px;\n      left: 50%;\n      color: rgba(228, 229, 240, .52);\n      transform: translateX(-50%);\n      letter-spacing: .2em;\n      font-size: 10px;\n      transition: opacity .3s ease;\n    }\n\n    .controls {\n      position: absolute;\n      z-index: 4;\n      right: 24px;\n      bottom: 24px;\n      left: 24px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      gap: 12px;\n      padding: 11px 14px;\n      border: 1px solid rgba(231, 213, 161, .18);\n      border-radius: 99px;\n      background: rgba(7, 11, 27, .55);\n      box-shadow: 0 8px 28px rgba(0, 0, 0, .18), inset 0 1px rgba(255, 255, 255, .04);\n      backdrop-filter: blur(16px);\n    }\n\n    .control-button {\n      border: 1px solid rgba(246, 216, 147, .52);\n      border-radius: 99px;\n      padding: 8px 19px;\n      color: #271d0b;\n      background: linear-gradient(135deg, #fff0bd, #c99845);\n      box-shadow: 0 0 20px rgba(229, 179, 83, .16);\n      letter-spacing: .06em;\n      font-size: 12px;\n      transition: transform .2s ease, filter .2s ease;\n    }\n\n    .control-button:hover { filter: brightness(1.1); transform: translateY(-1px); }\n    .control-button:active { transform: translateY(1px); }\n\n    .control-secondary {\n      border: 1px solid rgba(224, 224, 238, .24);\n      border-radius: 99px;\n      padding: 8px 15px;\n      color: rgba(238, 236, 224, .78);\n      background: transparent;\n      font-size: 12px;\n    }\n\n    .control-secondary:hover { border-color: rgba(246, 216, 147, .5); color: var(--gold-bright); }\n\n    .change-picker { position: relative; }\n    .change-options {\n      position: absolute; z-index: 10; left: 0; bottom: calc(100% + 8px); width: 220px; height: 150px;\n      overflow-y: auto; padding: 6px; border: 1px solid rgba(231, 213, 161, .28); border-radius: 14px;\n      background: rgba(7, 11, 27, .94); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); backdrop-filter: blur(16px);\n    }\n    .change-options[hidden] { display: none; }\n    .change-option {\n      display: block; width: 100%; border: 0; border-radius: 9px; padding: 8px 10px;\n      color: rgba(238, 236, 224, .78); background: transparent; font-size: 12px; text-align: left; cursor: pointer;\n    }\n    .change-option:hover, .change-option[aria-selected=\"true\"] { color: #271d0b; background: linear-gradient(135deg, #fff0bd, #c99845); }\n\n    .text-input {\n      width: min(30vw, 300px);\n      border: 0;\n      border-bottom: 1px solid rgba(230, 216, 178, .34);\n      outline: 0;\n      padding: 8px 2px;\n      color: rgba(243, 239, 221, .86);\n      background: transparent;\n      font-size: 12px;\n    }\n\n    .text-input::placeholder { color: rgba(221, 220, 230, .4); }\n    .text-input:focus { border-color: var(--gold); }\n\n    .status {\n      color: rgba(224, 226, 238, .5);\n      font-size: 10px;\n      letter-spacing: .08em;\n    }\n\n    .result-scene {\n      position: absolute;\n      z-index: 3;\n      inset: 0;\n      overflow: hidden;\n      opacity: 0;\n      pointer-events: none;\n      background:\n        radial-gradient(ellipse at 12% 100%, #ffe89ca2, transparent 42%),\n        radial-gradient(ellipse at 88% 100%, #ffedbfa0, transparent 40%),\n        radial-gradient(ellipse at 74% 26%, #edf6eec9, transparent 55%),\n        linear-gradient(145deg, #fbfcf5, #f8f7ec 55%, #f6eed2);\n      transform: scale(1.04);\n      transition: opacity 1.25s ease, transform 1.6s cubic-bezier(.2, .8, .2, 1);\n    }\n\n    .page.revealed .result-scene { animation: resultEnter 1.2s ease both; }\n\n    .page.revealed .stage {\n      animation: stageExit 1.2s ease both;\n      pointer-events: none;\n    }\n\n    .result-scene::before {\n      position: absolute;\n      content: \"\";\n      inset: 0;\n      opacity: .55;\n      background: linear-gradient(115deg, transparent 0 34%, rgba(255, 255, 255, .43) 42%, transparent 56%);\n      pointer-events: none;\n    }\n\n    /* 纸张质感颗粒，模拟图二的米白纸纹底 */\n    .result-scene::after {\n      position: absolute;\n      z-index: 5;\n      content: \"\";\n      inset: 0;\n      opacity: .05;\n      mix-blend-mode: multiply;\n      background-image: url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\");\n      pointer-events: none;\n    }\n\n    /* 角色背后的水彩色晕，缓解抠图贴在空白底上的漂浮感 */\n    .art-halo {\n      position: absolute;\n      z-index: 0;\n      left: -8vw;\n      bottom: -24vh;\n      width: 64vw;\n      height: 96vh;\n      opacity: 0;\n      background:\n        radial-gradient(ellipse 52% 42% at 46% 36%, rgba(146, 186, 224, .5), transparent 70%),\n        radial-gradient(ellipse 38% 32% at 62% 20%, rgba(246, 190, 210, .46), transparent 72%),\n        radial-gradient(ellipse 44% 34% at 32% 64%, rgba(216, 228, 240, .55), transparent 74%),\n        radial-gradient(ellipse 30% 24% at 58% 76%, rgba(240, 176, 196, .4), transparent 76%);\n      filter: blur(28px) saturate(1.05);\n      animation: haloReveal 2.2s .25s ease-out forwards;\n    }\n\n    .petals {\n      position: absolute;\n      z-index: 2;\n      inset: 0;\n      overflow: hidden;\n      pointer-events: none;\n    }\n\n    .petals i {\n      position: absolute;\n      top: -6vh;\n      left: var(--x);\n      width: 13px;\n      height: 13px;\n      border-radius: 62% 0 62% 62%;\n      background: radial-gradient(circle at 30% 30%, #ffdee8, #f6abc6 68%, #ef9dbb);\n      opacity: 0;\n      animation: petalFall var(--t) linear var(--d) infinite;\n      filter: drop-shadow(0 1px 2px rgba(214, 120, 150, .22));\n    }\n\n    .result-skyline {\n      position: absolute;\n      z-index: 0;\n      top: 0;\n      left: 50%;\n      width: min(56vw, 900px);\n      height: 16vh;\n      transform: translateX(-6%);\n      opacity: 0;\n      filter: blur(7px);\n      --o: .08;\n      animation: faintReveal 2s 1s ease-out forwards;\n    }\n\n    .result-flourish {\n      position: absolute;\n      z-index: 0;\n      top: 24%;\n      right: -1.5vw;\n      height: 58vh;\n      width: auto;\n      opacity: 0;\n      --o: .5;\n      animation: faintReveal 1.8s 1.2s ease-out forwards;\n    }\n\n    .result-vertical {\n      position: absolute;\n      z-index: 4;\n      top: 7vh;\n      left: 3vw;\n      margin: 0;\n      writing-mode: vertical-rl;\n      color: rgba(110, 100, 85, .42);\n      letter-spacing: .5em;\n      font-size: 10px;\n      opacity: 0;\n      animation: textRise .9s 1.9s ease-out forwards;\n    }\n\n    .result-blurb {\n      margin: 12px 0 0;\n      color: rgba(122, 113, 100, .58);\n      font-size: 10px;\n      letter-spacing: .14em;\n      line-height: 1.95;\n      opacity: 0;\n      transform: translateY(24px);\n      animation: textRise .75s 1.64s cubic-bezier(.2, .8, .2, 1) forwards;\n    }\n\n    .result-character {\n      position: absolute;\n      z-index: 1;\n      bottom: -13vh;\n      left: -1vw;\n      width: min(67vw, 970px);\n      height: 108vh;\n      object-fit: cover;\n      object-position: 50% 34%;\n      opacity: 0;\n      filter: saturate(1.08) contrast(1.03);\n      mix-blend-mode: multiply;\n      transform: translateX(-70px) scale(1.06);\n      animation: characterReveal 1.55s .15s cubic-bezier(.2, .75, .2, 1) forwards;\n    }\n\n    .result-character-shine {\n      position: absolute;\n      z-index: 2;\n      top: -20vh;\n      left: 40%;\n      width: 22vw;\n      height: 150vh;\n      opacity: .35;\n      background: linear-gradient(90deg, transparent, rgba(255,255,255,.86), transparent);\n      filter: blur(24px);\n      transform: rotate(24deg) translateX(-180px);\n      animation: characterShine 1.8s .8s ease-out forwards;\n    }\n\n    .result-info {\n      position: absolute;\n      z-index: 4;\n      top: 55%;\n      right: 6vw;\n      width: 25vw;\n      min-width: 280px;\n      color: #6b3e1b;\n      transform: translateY(-43%);\n    }\n\n    .result-portrait {\n      position: absolute;\n      z-index: -1;\n      top: -35vh;\n      right: -15vw;\n      width: min(39vw, 570px);\n      height: 82vh;\n      object-fit: cover;\n      object-position: 62% 27%;\n      opacity: 0;\n      filter: saturate(.88) contrast(.96) brightness(1.12);\n      mix-blend-mode: multiply;\n      mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.6) 30%, #000 68%, transparent 100%);\n      animation: portraitReveal 2.1s 1.05s ease-out forwards;\n    }\n\n    .result-kicker {\n      position: absolute;\n      top: -50vh;\n      right: -1vw;\n      margin: 0;\n      color: rgba(139, 121, 79, .1);\n      font-family: Georgia, serif;\n      font-size: clamp(44px, 7vw, 112px);\n      letter-spacing: -.035em;\n      opacity: 0;\n      transform: translateY(35px);\n      animation: textRise .75s 1.15s cubic-bezier(.2, .8, .2, 1) forwards;\n    }\n\n    .result-name {\n      margin: 0;\n      color: #8b662f;\n      font-family: \"Songti SC\", \"SimSun\", serif;\n      font-size: clamp(34px, 3.7vw, 60px);\n      font-weight: 500;\n      letter-spacing: .035em;\n      line-height: 1.1;\n      opacity: 0;\n      transform: translateY(45px);\n      animation: textRise .9s 1.22s cubic-bezier(.2, .8, .2, 1) forwards;\n    }\n\n    .result-name-en {\n      margin: 7px 0 17px;\n      color: rgba(89, 67, 41, .8);\n      font-family: Georgia, serif;\n      font-size: clamp(12px, 1.2vw, 18px);\n      letter-spacing: .22em;\n      opacity: 0;\n      transform: translateY(38px);\n      animation: textRise .8s 1.38s cubic-bezier(.2, .8, .2, 1) forwards;\n    }\n\n    .result-rule {\n      width: 76%;\n      height: 1px;\n      margin: 17px 0 0;\n      background: linear-gradient(90deg, rgba(144, 76, 19, .65), transparent);\n      opacity: 0;\n      transform: scaleX(.35);\n      transform-origin: left;\n      animation: ruleReveal .7s 1.5s ease-out forwards;\n    }\n\n    .result-traits {\n      display: flex;\n      align-items: center;\n      flex-wrap: wrap;\n      gap: 7px;\n      opacity: 0;\n      transform: translateY(30px);\n      animation: textRise .75s 1.55s cubic-bezier(.2, .8, .2, 1) forwards;\n    }\n\n    .trait-icon {\n      display: grid;\n      width: 28px;\n      height: 28px;\n      place-items: center;\n      border: 1px solid rgba(113, 65, 24, .32);\n      border-radius: 50%;\n      background: rgba(255,255,255,.34);\n    }\n\n    .trait-icon img { width: 23px; height: 23px; object-fit: contain; }\n\n    .trait-attack {\n      display: inline-flex;\n      align-items: center;\n      gap: 5px;\n      padding: 3px 10px 3px 5px;\n      border-radius: 99px;\n      color: #f4e9dc;\n      background: #25221e;\n      font-size: 12px;\n      letter-spacing: .16em;\n    }\n\n    .trait-attack img { width: 22px; height: 22px; object-fit: contain; }\n\n    .rarity {\n      display: flex;\n      gap: 2px;\n      color: #b26c20;\n      font-size: 19px;\n      letter-spacing: 0;\n      text-shadow: 0 1px 0 #fff3c6;\n    }\n\n    .result-material {\n      display: flex;\n      align-items: center;\n      gap: 19px;\n      width: max-content;\n      margin-top: 37px;\n      padding: 6px 70px 6px 10px;\n      border: 0;\n      border-radius: 999px;\n      background: linear-gradient(90deg, #fffefa 0%, #fffefaf0 42%, #fffefaa0 72%, #fffefa00 100%);\n      box-shadow: 0 6px 16px rgba(160, 130, 60, .1);\n      opacity: 0;\n      transform: translateX(-28px);\n      animation: materialReveal .75s 1.72s cubic-bezier(.2, .8, .2, 1) forwards;\n    }\n\n    .material-emblem {\n      position: relative;\n      display: grid;\n      flex: 0 0 auto;\n      width: 76px;\n      height: 76px;\n      border-radius: 50%;\n      background: radial-gradient(circle at 35% 26%, #fff7bc, #f1c857 68%, #c08c2d);\n      place-items: center;\n      box-shadow: inset 0 0 0 2px #fff3c9, 0 0 0 1px #d6b574;\n    }\n\n    .material-emblem::before {\n      position: absolute;\n      content: \"\";\n      inset: -7px;\n      border: 1px dashed rgba(165, 140, 91, .55);\n      border-radius: 50%;\n    }\n\n    .material-emblem::after {\n      position: absolute;\n      content: \"\";\n      inset: -4px;\n      border: 1px solid #fffdf0e6;\n      border-radius: 50%;\n    }\n\n    .material-emblem img { width: 70px; height: 70px; object-fit: contain; }\n    .material-count { position: absolute; right: -24px; bottom: -6px; z-index: 1; padding: 0 5px; background: #fffcf1; color: #4a463f; font: 600 15px/1.5 \"Microsoft YaHei\", \"PingFang SC\", sans-serif; }\n\n    .result-material small { display: block; margin-bottom: 7px; color: #97948e; font-size: 12px; letter-spacing: .1em; }\n    .result-material strong { display: block; color: #4a463f; font-size: 18px; font-weight: 500; letter-spacing: .1em; }\n\n    .result-share {\n      position: absolute;\n      z-index: 4;\n      right: 5vw;\n      bottom: 11vh;\n      display: grid;\n      justify-items: center;\n      gap: 8px;\n      color: rgba(65, 41, 25, .76);\n      font-size: 11px;\n      letter-spacing: .08em;\n      opacity: 0;\n      transform: translateY(16px);\n      animation: textRise .75s 2.15s cubic-bezier(.2, .8, .2, 1) forwards;\n    }\n\n    .share-circle {\n      display: grid;\n      width: 45px;\n      height: 45px;\n      place-items: center;\n      border: 1px solid rgba(74, 59, 44, .5);\n      border-radius: 50%;\n      background: rgba(252, 250, 244, .62);\n    }\n\n    .share-circle img { width: 29px; height: 34px; object-fit: contain; opacity: .88; filter: grayscale(1) brightness(2.1); }\n\n    .share-note {\n      max-width: 40vw;\n      color: rgba(120, 113, 102, .62);\n      font-size: 10px;\n      letter-spacing: .04em;\n      line-height: 1.6;\n      text-align: center;\n    }\n\n    @keyframes characterReveal { to { opacity: .94; transform: translateX(0) scale(1); } }\n\n    @keyframes characterShine { to { transform: rotate(24deg) translateX(120vw); opacity: 0; } }\n\n    @keyframes portraitReveal { from { opacity: 0; transform: translateY(30px) scale(1.07); } to { opacity: .25; transform: translateY(0) scale(1); } }\n\n    @keyframes textRise { to { opacity: 1; transform: translateY(0); } }\n\n    @keyframes haloReveal { to { opacity: .85; } }\n\n    @keyframes faintReveal { to { opacity: var(--o, .5); } }\n\n    @keyframes petalFall {\n      0% { opacity: 0; transform: translate3d(0, -6vh, 0) rotate(0deg) scale(var(--s, 1)); }\n      9% { opacity: var(--o, .7); }\n      50% { transform: translate3d(calc(var(--sw) / 2), 50vh, 0) rotate(160deg) scale(var(--s, 1)); }\n      100% { opacity: 0; transform: translate3d(var(--sw), 108vh, 0) rotate(330deg) scale(var(--s, 1)); }\n    }\n\n    @keyframes ruleReveal { to { opacity: 1; transform: scaleX(1); } }\n\n    @keyframes materialReveal { to { opacity: 1; transform: translateX(0); } }\n\n    .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }\n\n    @keyframes resultEnter { to { opacity: 1; transform: scale(1); } }\n    @keyframes stageExit { to { opacity: 0; transform: scale(.96); } }\n    .ring, .ring:nth-child(2) {\n      animation: squareConverge 5.2s cubic-bezier(.18, .45, .35, 1) both;\n      animation-delay: calc(var(--order) * .16s);\n    }\n    .result-scene *, .result-scene *::before, .result-scene *::after { animation-play-state: paused; }\n    .revealed .result-scene *, .revealed .result-scene *::before, .revealed .result-scene *::after { animation-play-state: running; }\n    .restarting *, .restarting *::before, .restarting *::after { animation: none !important; transition: none !important; }\n    .revealed .topbar { opacity: 0; pointer-events: none; }\n    .result-scene[aria-hidden=\"true\"] { visibility: hidden; }\n    .result-character {\n      left: -1vw;\n      bottom: 0;\n      width: min(67vw, 970px);\n      height: 100vh;\n      object-fit: cover;\n      object-position: 50% 34%;\n      mix-blend-mode: normal;\n      mask-image: linear-gradient(90deg, #000 82%, transparent 100%);\n    }\n    .result-portrait {\n      opacity: 0;\n      animation-duration: 1.9s;\n      top: -47vh;\n      right: -6vw;\n      width: 42vw;\n      height: 54vh;\n      object-position: center 30%;\n      mix-blend-mode: normal;\n      mask-image: radial-gradient(ellipse 62% 55% at 50% 42%, #000 38%, transparent 78%);\n    }\n    .result-material { position: absolute; z-index: 4; left: 4vw; bottom: 15vh; margin: 0; }\n    .trait-icon.fire { background: #dd832c; }\n    .trait-icon.light { background: #b88c1e; }\n    .rarity img { width: 19px; height: 23px; object-fit: contain; filter: sepia(1) saturate(2.4) hue-rotate(165deg) brightness(1.12) drop-shadow(0 0 2px rgba(126, 165, 214, .55)); transform: rotate(-12deg); }\n    .share-circle { outline: 1px solid #655744; outline-offset: 5px; }\n    .share-circle svg { width: 24px; height: 24px; stroke: #4a3b2c; stroke-width: 1.5; fill: #4a3b2c; }\n    .revealed .controls { left: 50%; right: auto; width: max-content; transform: translateX(-50%); opacity: 0; transition: opacity .2s; }\n    .revealed .controls:hover, .revealed .controls:focus-within { opacity: 1; }\n    .revealed .text-input, .revealed .status { display: none; }\n    @keyframes squareConverge {\n      0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--start)) scale(1.9); }\n      16% { opacity: .85; }\n      82% { opacity: .62; }\n      100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--start) + 95deg)) scale(.015); }\n    }\n\n    @keyframes nebulaDrift {\n      from { transform: translate3d(-2%, -1%, 0) scale(1); }\n      to { transform: translate3d(3%, 2%, 0) scale(1.06); }\n    }\n\n    @keyframes starFloat { to { background-position: 170px 210px, 4px 346px, 412px -160px; } }\n\n    @keyframes twinkle { from { opacity: .25; } to { opacity: .72; } }\n\n    @keyframes beamSweep { from { opacity: .1; transform: translateX(-6vw) rotate(33deg); } to { opacity: .34; transform: translateX(11vw) rotate(33deg); } }\n\n    @keyframes corePulse { 0%, 100% { opacity: .54; transform: scale(.88); } 50% { opacity: 1; transform: scale(1.08); } }\n\n    @keyframes halo { 0%, 100% { opacity: .4; transform: scale(.9) rotate(0deg); } 50% { opacity: .9; transform: scale(1.1) rotate(12deg); } }\n\n    @keyframes messageBreathe { 0%, 100% { opacity: .62; transform: scale(.96); } 50% { opacity: 1; transform: scale(1); } }\n\n    @keyframes squareIn {\n      0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--start)) scale(1.7); }\n      22% { opacity: var(--alpha); }\n      72% { opacity: var(--alpha); }\n      100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--start) + 360deg)) scale(.58); }\n    }\n\n    @keyframes squareInReverse {\n      0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--start)) scale(1.62); }\n      22% { opacity: var(--alpha); }\n      72% { opacity: var(--alpha); }\n      100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--start) + 360deg)) scale(.52); }\n    }\n\n    @media (max-width: 680px) {\n      .topbar { padding: 18px; }\n      .topbar .fps { display: none; }\n      .stage { padding-right: 12px; padding-left: 12px; }\n      .ritual { width: 116vw; aspect-ratio: .98; }\n      .core { min-width: 190px; width: 45%; }\n      .message { white-space: normal; letter-spacing: .1em; }\n      .controls { flex-wrap: wrap; border-radius: 20px; }\n      .text-input { width: min(70vw, 300px); order: -1; }\n      .change-options { left: 50%; transform: translateX(-50%); }\n      .hint { bottom: 146px; }\n      .result-character { top: 1vh; left: 4vw; width: 92vw; height: 52vh; bottom: auto; object-position: center; }\n      .result-info { top: auto; right: 20px; bottom: 105px; width: calc(100vw - 40px); min-width: 0; transform: none; }\n      .result-portrait { top: -46vh; right: -12vw; width: 60vw; height: 44vh; }\n      .result-name { font-size: 34px; }\n      .result-kicker { top: -54vh; font-size: 44px; }\n      .result-flourish { display: none; }\n      .result-vertical { top: 5vh; left: 16px; }\n      .result-material { margin-top: 20px; }\n      .result-share { right: 17px; bottom: 27px; }\n      .result-material { bottom: 14px; left: 16px; padding: 3px; }\n      .material-emblem { width: 58px; height: 58px; }\n      .material-emblem img { width: 54px; height: 54px; }\n      .result-material strong { font-size: 16px; }\n      .revealed .controls { bottom: 97px; padding: 8px; gap: 6px; }\n      .result-info { bottom: 200px; padding: 16px 12px; background: linear-gradient(90deg, #fff1d3ee, #fff1d3bb 65%, transparent); }\n    }\n\n    @media (prefers-reduced-motion: reduce) {\n      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }\n    }\n  \n    .controls { display:none !important; }\n    .message { white-space:normal; overflow-wrap:anywhere; line-height:1.8; }\n    .result-share { pointer-events:auto; cursor:pointer; }\n    /* 流程页由抽取结果决定角色，隐藏调试切换器 */\n    #changePicker { display:none !important; }\n  </style>\n</head>\n<body>\n  <main class=\"page restarting\" id=\"page\">\n    <div class=\"stars\" aria-hidden=\"true\"></div>\n    <div class=\"beam\" aria-hidden=\"true\"></div>\n    <div class=\"beam two\" aria-hidden=\"true\"></div>\n\n    <header class=\"topbar\">\n      <div class=\"brand\"><span>✦</span>星原观测 / GACHA RITUAL</div>\n      <div class=\"fps\">ANIMATION PROTOTYPE · 2026</div>\n    </header>\n\n    <section class=\"stage\" aria-label=\"抽卡动画预览\">\n      <div class=\"ritual\">\n        <div class=\"rings\" aria-hidden=\"true\">\n          <div class=\"ring\" id=\"outerRing\" style=\"--size: 92%; --alpha: .22; --start: 12deg; --order: 3\"></div>\n          <div class=\"ring\" style=\"--size: 77%; --alpha: .38; --start: 57deg; --order: 2\"></div>\n          <div class=\"ring\" style=\"--size: 61%; --alpha: .64; --start: 103deg; --order: 1\"></div>\n          <div class=\"ring\" style=\"--size: 46%; --alpha: .88; --start: 148deg; --order: 0\"></div>\n        </div>\n        <div class=\"core\">\n          <p class=\"message\" id=\"message\">看到了哦，你我之间缘分的红线！</p>\n        </div>\n      </div>\n      <div class=\"hint\" id=\"hint\">点击下方按钮，开始一次观测</div>\n    </section>\n\n    <section class=\"result-scene\" id=\"resultScene\" aria-label=\"获得角色：涂山小玉，五星，猛攻\" aria-hidden=\"true\" inert>\n      <div class=\"art-halo\" aria-hidden=\"true\"></div>\n      <svg class=\"result-skyline\" viewBox=\"0 0 900 160\" preserveAspectRatio=\"xMidYMin meet\" aria-hidden=\"true\">\n        <g fill=\"#7d8ea6\">\n          <rect x=\"30\" y=\"70\" width=\"54\" height=\"90\"/>\n          <rect x=\"96\" y=\"36\" width=\"42\" height=\"124\"/>\n          <rect x=\"150\" y=\"82\" width=\"66\" height=\"78\"/>\n          <rect x=\"228\" y=\"20\" width=\"38\" height=\"140\"/>\n          <rect x=\"278\" y=\"58\" width=\"58\" height=\"102\"/>\n          <rect x=\"348\" y=\"88\" width=\"46\" height=\"72\"/>\n          <rect x=\"406\" y=\"42\" width=\"52\" height=\"118\"/>\n          <rect x=\"470\" y=\"74\" width=\"70\" height=\"86\"/>\n          <rect x=\"552\" y=\"30\" width=\"40\" height=\"130\"/>\n          <rect x=\"604\" y=\"66\" width=\"56\" height=\"94\"/>\n          <rect x=\"672\" y=\"90\" width=\"48\" height=\"70\"/>\n          <rect x=\"732\" y=\"48\" width=\"44\" height=\"112\"/>\n          <rect x=\"788\" y=\"80\" width=\"70\" height=\"80\"/>\n        </g>\n      </svg>\n      <div class=\"petals\" id=\"petals\" aria-hidden=\"true\"></div>\n      <svg class=\"result-flourish\" viewBox=\"0 0 200 440\" aria-hidden=\"true\">\n        <g fill=\"none\" stroke=\"#b3924f\" stroke-width=\"3\" stroke-linecap=\"round\">\n          <path d=\"M168 12 C 60 64, 44 148, 118 196 C 196 248, 176 336, 84 336 C 24 336, 8 292, 44 268 C 74 248, 108 268, 96 300\"/>\n          <path d=\"M150 428 C 96 402, 108 330, 170 296\"/>\n          <path d=\"M60 30 C 96 52, 104 88, 84 112\" stroke-width=\"2\"/>\n        </g>\n        <circle cx=\"118\" cy=\"196\" r=\"6\" fill=\"#b3924f\"/>\n        <circle cx=\"44\" cy=\"268\" r=\"4\" fill=\"#c2a468\"/>\n        <circle cx=\"170\" cy=\"296\" r=\"5\" fill=\"#b3924f\"/>\n      </svg>\n      <p class=\"result-vertical\" aria-hidden=\"true\">星原观测 · 角色揭晓</p>\n      <img class=\"result-character\" src=\"gacha-assets/tushan-xiaoyu-cutout.png\" alt=\"涂山小玉角色立绘\" decoding=\"async\">\n      <div class=\"result-character-shine\" aria-hidden=\"true\"></div>\n      <div class=\"result-info\">\n        <img class=\"result-portrait\" src=\"gacha-assets/tushan-xiaoyu-portrait.png\" alt=\"\" aria-hidden=\"true\" decoding=\"async\">\n        <p class=\"result-kicker\" aria-hidden=\"true\">CHARACTER</p>\n        <h1 class=\"result-name\">涂山小玉</h1>\n        <p class=\"result-name-en\">STRING OF MIND</p>\n        <div class=\"result-traits\">\n          <span class=\"trait-icon fire\"><img src=\"gacha-assets/element-fire.png\" alt=\"橘色元素\"></span>\n          <span class=\"trait-icon light\"><img src=\"gacha-assets/element-light.png\" alt=\"金色元素\"></span>\n          <span class=\"trait-attack\"><img src=\"gacha-assets/attack-mastery.png\" alt=\"\">猛攻</span>\n          <span class=\"rarity\" aria-label=\"五星\">\n            <img src=\"gacha-assets/element-attack.png\" alt=\"\"><img src=\"gacha-assets/element-attack.png\" alt=\"\"><img src=\"gacha-assets/element-attack.png\" alt=\"\"><img src=\"gacha-assets/element-attack.png\" alt=\"\"><img src=\"gacha-assets/element-attack.png\" alt=\"\">\n          </span>\n        </div>\n        <p class=\"result-blurb\">执扇乘春而来，于漫天樱雨中与你相遇。此后每一次相遇，都是命中注定的重逢。</p>\n        <div class=\"result-rule\" aria-hidden=\"true\"></div>\n      </div>\n      <div class=\"result-material\">\n        <div class=\"material-emblem\">\n          <img src=\"gacha-assets/returning-orbit.png\" alt=\"回归的星轨图标\">\n          <span class=\"material-count\">20</span>\n        </div>\n        <div class=\"material-label\"><small>额外获得</small><strong>回归的星轨</strong></div>\n      </div>\n      <div class=\"result-share\" aria-label=\"分享结果，仅作展示\">\n        <span class=\"share-circle\" aria-hidden=\"true\">\n          <svg viewBox=\"0 0 24 24\"><path d=\"M7 12 17 6M7 12l10 6\" fill=\"none\"></path><circle cx=\"6\" cy=\"12\" r=\"2.2\"></circle><circle cx=\"18\" cy=\"5\" r=\"2.2\"></circle><circle cx=\"18\" cy=\"19\" r=\"2.2\"></circle></svg>\n        </span>\n        <span>分享结果</span>\n        <span class=\"share-note\">微信--奇波小助手--模拟抽卡<br>（不代表游戏真实概率）</span>\n      </div>\n    </section>\n\n    <footer class=\"controls\">\n      <input class=\"text-input\" id=\"messageInput\" type=\"text\" maxlength=\"34\" placeholder=\"输入中间要显示的文字\">\n      <div class=\"change-picker\" id=\"changePicker\">\n        <button class=\"control-secondary\" id=\"changeButton\" type=\"button\" aria-haspopup=\"listbox\" aria-expanded=\"false\">更改</button>\n        <div class=\"change-options\" id=\"changeOptions\" role=\"listbox\" aria-label=\"选择五星角色\" hidden></div>\n      </div>\n      <button class=\"control-button\" id=\"startButton\" type=\"button\">重新抽取</button>\n      <button class=\"control-secondary\" id=\"pauseButton\" type=\"button\">暂停动画</button>\n      <button class=\"control-secondary\" id=\"resetButton\" type=\"button\">重置</button>\n      <span class=\"status\" id=\"status\" aria-live=\"polite\">待机</span>\n    </footer>\n  </main>\n\n  <script>\n    const page = document.getElementById(\"page\");\n    const message = document.getElementById(\"message\");\n    const messageInput = document.getElementById(\"messageInput\");\n    const startButton = document.getElementById(\"startButton\");\n    const changePicker = document.getElementById(\"changePicker\");\n    const changeButton = document.getElementById(\"changeButton\");\n    const changeOptions = document.getElementById(\"changeOptions\");\n    const pauseButton = document.getElementById(\"pauseButton\");\n    const resetButton = document.getElementById(\"resetButton\");\n    const status = document.getElementById(\"status\");\n    const hint = document.getElementById(\"hint\");\n    const resultScene = document.getElementById(\"resultScene\");\n    const resultCharacter = resultScene.querySelector(\".result-character\");\n    const resultPortrait = resultScene.querySelector(\".result-portrait\");\n    const resultName = resultScene.querySelector(\".result-name\");\n    const outerRing = document.getElementById(\"outerRing\");\n    const defaultMessage = message.textContent;\n    const characterChoices = [\n      { name: \"涂山小玉\", message: \"看到了哦，你我之间缘分的红线！\", characterSrc: \"gacha-assets/tushan-xiaoyu-cutout.png\", portraitSrc: \"gacha-assets/tushan-xiaoyu-portrait.png\" },\n      { name: \"佩佩\", message: \"诶，客人已经来了？！等一下！佩佩马上就收拾好...!\", characterSrc: \"gacha-assets/summon/101008-centered.png\", portraitSrc: \"gacha-assets/summon/101008-centered.png\", containArt: true, portraitPosition: \"60.8% 29.1%\" },\n      { name: \"法兰塔\", message: \"天空会证明羽翼的成长，一定会。\", characterSrc: \"gacha-assets/big/法兰塔.webp\", portraitSrc: \"gacha-assets/big/法兰塔.webp\" },\n      { name: \"末音\", message: \"聆听剑舞掀起的潮流，那是前进之风。\", characterSrc: \"gacha-assets/summon/109001-centered.png\", portraitSrc: \"gacha-assets/summon/109001-centered.png\", containArt: true, portraitPosition: \"31.2% 26.7%\" },\n      { name: \"阿比\", message: \"这个是好吃的，给你。然后一起玩吧。\", characterSrc: \"gacha-assets/big/阿比.png\", portraitSrc: \"gacha-assets/big/阿比.png\" },\n      { name: \"夏儿\", message: \"无论发生什么，我都一定会赶到你的身边。\", characterSrc: \"gacha-assets/big/夏儿.webp\", portraitSrc: \"gacha-assets/big/夏儿.webp\" },\n      { name: \"红宝石\", message: \"为了回应你的召唤而来--\", characterSrc: \"gacha-assets/big/红宝石.png\", portraitSrc: \"gacha-assets/big/红宝石.png\" },\n      { name: \"米砂\", message: \"叶片上的脉络预示了你我的相逢。\", characterSrc: \"gacha-assets/big/米砂.png\", portraitSrc: \"gacha-assets/big/米砂.png\" },\n      { name: \"兰香子\", message: \"您看到...我的符了吗？\", characterSrc: \"gacha-assets/big/兰香子.png\", portraitSrc: \"gacha-assets/big/兰香子.png\" },\n      { name: \"璐璐卡\", message: \"希望这份祥和能一直持续下去，这是我的心愿。\", characterSrc: \"gacha-assets/summon/108002-centered.png\", portraitSrc: \"gacha-assets/summon/108002-centered.png\", containArt: true, portraitPosition: \"68.5% 42.9%\" },\n      { name: \"姬瑟贝露\", message: \"我只是命令的执行者，还请您对自己的言行负责。\", characterSrc: \"gacha-assets/big/妮瑟贝露.png\", portraitSrc: \"gacha-assets/big/妮瑟贝露.png\" }\n    ];\n    let selectedCharacter = characterChoices[0];\n    let completed = false;\n    let revealTimer = null;\n\n    // 更新中心文字，同时保持动画原型可以快速替换不同台词。\n    function setMessage(value) {\n      const nextMessage = value.trim() || selectedCharacter.message || defaultMessage;\n      message.textContent = nextMessage;\n      messageInput.value = nextMessage;\n    }\n\n    // 渲染五星角色单选列表，并标记当前角色。\n    function renderCharacterOptions() {\n      changeOptions.replaceChildren();\n      characterChoices.forEach((character, index) => {\n        const option = document.createElement(\"button\");\n        option.type = \"button\";\n        option.className = \"change-option\";\n        option.setAttribute(\"role\", \"option\");\n        option.setAttribute(\"aria-selected\", String(character === selectedCharacter));\n        option.dataset.index = String(index);\n        option.textContent = `（五星）【角色--${character.name}】`;\n        changeOptions.appendChild(option);\n      });\n    }\n\n    // 打开或关闭向上展开的角色选择菜单。\n    function setCharacterPickerOpen(open) {\n      changeOptions.hidden = !open;\n      changeButton.setAttribute(\"aria-expanded\", String(open));\n    }\n\n    // 应用所选角色素材、名称和结果说明。\n    function applyCharacter(character) {\n      resultCharacter.src = character.characterSrc;\n      resultCharacter.style.objectFit = character.containArt ? \"contain\" : \"\";\n      resultCharacter.style.objectPosition = character.containArt ? \"center\" : \"\";\n      resultCharacter.alt = `${character.name}角色立绘`;\n      resultPortrait.src = character.portraitSrc;\n      resultPortrait.style.objectPosition = character.portraitPosition || \"\";\n      resultPortrait.alt = \"\";\n      resultName.textContent = character.name;\n      resultScene.setAttribute(\"aria-label\", `获得角色：${character.name}，五星，猛攻`);\n    }\n\n    // 选择角色后关闭菜单并重新加载整段抽取动画。\n    function selectCharacter(character) {\n      selectedCharacter = character;\n      setMessage(character.message);\n      applyCharacter(character);\n      renderCharacterOptions();\n      setCharacterPickerOpen(false);\n      startSequence();\n    }\n\n    // 重新启动方框和光效的 CSS 动画，并刷新演示状态。\n    function startSequence() {\n      setMessage(messageInput.value);\n      completed = false;\n      clearTimeout(revealTimer);\n      page.classList.add(\"restarting\");\n      page.classList.remove(\"paused\", \"revealed\");\n      resultScene.setAttribute(\"aria-hidden\", \"true\");\n      resultScene.inert = true;\n      void page.offsetWidth;\n      page.classList.remove(\"restarting\");\n      status.textContent = \"观测中\";\n      hint.textContent = \"星轨正在收束 · 请稍候\";\n      pauseButton.textContent = \"暂停动画\";\n      // 方框收束到约六成（方形仍在但已明显缩小）时切入角色揭晓，\n      // 旋转速度不变，只提前后续动画的接入时机。\n      revealTimer = setTimeout(revealResult, 1200);\n    }\n\n    // 方框收束到约六成时即启动角色揭晓，不等方形完全消失。\n    function revealResult() {\n      if (page.classList.contains(\"revealed\")) return;\n      page.classList.add(\"revealed\");\n      resultScene.setAttribute(\"aria-hidden\", \"false\");\n      resultScene.inert = false;\n      status.textContent = \"角色揭晓中\";\n    }\n\n    // 切换整个舞台的暂停状态，便于逐帧观察光束与方框层次。\n    function togglePause() {\n      if (completed) return;\n      const paused = page.classList.toggle(\"paused\");\n      status.textContent = paused ? \"已暂停\" : (page.classList.contains(\"revealed\") ? \"角色揭晓中\" : \"观测中\");\n      pauseButton.textContent = paused ? \"继续动画\" : \"暂停动画\";\n    }\n\n    // 清除输入并将演示恢复到初始状态。\n    function resetSequence() {\n      setMessage(selectedCharacter.message);\n      startSequence();\n      page.classList.add(\"paused\");\n      status.textContent = \"待机\";\n      hint.textContent = \"点击下方按钮，开始一次观测\";\n      pauseButton.textContent = \"继续动画\";\n    }\n\n    // 点击更改按钮时切换角色菜单。\n    function handleChangeButtonClick(event) {\n      event.stopPropagation();\n      setCharacterPickerOpen(changeOptions.hidden);\n    }\n\n    // 点击角色选项时应用所选素材并重启动画。\n    function handleCharacterOptionClick(event) {\n      const option = event.target.closest(\".change-option\");\n      if (!option) return;\n      const character = characterChoices[Number(option.dataset.index)];\n      if (character) selectCharacter(character);\n    }\n\n    // 点击菜单外部时收起角色菜单。\n    function handleDocumentClick(event) {\n      if (!changePicker.contains(event.target)) setCharacterPickerOpen(false);\n    }\n\n    renderCharacterOptions();\n    startButton.addEventListener(\"click\", startSequence);\n    changeButton.addEventListener(\"click\", handleChangeButtonClick);\n    changeOptions.addEventListener(\"click\", handleCharacterOptionClick);\n    document.addEventListener(\"click\", handleDocumentClick);\n    pauseButton.addEventListener(\"click\", togglePause);\n    resetButton.addEventListener(\"click\", resetSequence);\n    resultScene.addEventListener(\"animationend\", (event) => {\n      if (event.animationName !== \"portraitReveal\") return;\n      completed = true;\n      status.textContent = `已获得${selectedCharacter.name}`;\n      pauseButton.textContent = \"展示完成\";\n      parent.postMessage({ source: 'combined-summon', type: 'complete' }, '*');\n    });\n    messageInput.addEventListener(\"change\", (event) => setMessage(event.target.value));\n    messageInput.addEventListener(\"keydown\", (event) => {\n      if (event.key === \"Enter\") setMessage(event.target.value);\n    });\n\n    // 生成随机分布的樱花瓣，营造飘落氛围（负延迟让开场时就有花瓣在半空）。\n    const petalsLayer = document.getElementById(\"petals\");\n    for (let i = 0; i < 16; i++) {\n      const petal = document.createElement(\"i\");\n      petal.style.setProperty(\"--x\", (Math.random() * 100).toFixed(1) + \"vw\");\n      petal.style.setProperty(\"--t\", (7 + Math.random() * 7).toFixed(1) + \"s\");\n      petal.style.setProperty(\"--d\", (-Math.random() * 14).toFixed(1) + \"s\");\n      petal.style.setProperty(\"--sw\", (Math.random() * 16 - 8).toFixed(1) + \"vw\");\n      petal.style.setProperty(\"--s\", (0.55 + Math.random() * 0.85).toFixed(2));\n      petal.style.setProperty(\"--o\", (0.35 + Math.random() * 0.45).toFixed(2));\n      petalsLayer.appendChild(petal);\n    }\n\n\n    /** 按姓名准备本次角色与台词，图片解码后通知外层可以播放。 */\n    async function handleCombinedMessage(event) {\n      if (event.source !== parent || event.data?.source !== 'combined-host') return;\n      if (event.data.type === 'prepare') {\n        clearTimeout(revealTimer);\n        completed = false;\n        page.classList.add('restarting');\n        page.classList.remove('revealed', 'paused');\n        resultScene.inert = true;\n        resultScene.setAttribute('aria-hidden', 'true');\n        selectedCharacter = characterChoices.find(character => character.name === event.data.name);\n        if (!selectedCharacter) return;\n        setMessage(selectedCharacter.message);\n        applyCharacter(selectedCharacter);\n        await Promise.all([resultCharacter.decode().catch(() => {}), resultPortrait.decode().catch(() => {})]);\n        parent.postMessage({ source: 'combined-summon', type: 'prepared' }, '*');\n      }\n      if (event.data.type === 'play') startSequence();\n    }\n\n    /** 展示完成后点击任意非分享区域，确认当前角色。 */\n    function confirmCombinedResult(event) {\n      if (event.target.closest('.result-share') || !completed) return;\n      completed = false;\n      parent.postMessage({ source: 'combined-summon', type: 'confirm' }, '*');\n    }\n\n    window.addEventListener('message', handleCombinedMessage);\n    document.addEventListener('click', confirmCombinedResult);\n    parent.postMessage({ source: 'combined-summon', type: 'ready' }, '*');\n\n  <\/script>\n</body>\n</html>\n"
+    const sceneReady = new Set();
+    const readyWaiters = { flip: [], summon: [] };
+    let playPhase = 'idle';   // idle | loading | flip | summon | awaiting-next | transition
+    let playPool = null;
+    let playCount = 10;
+    let preparedResolve = null;
+    let canConfirmSummon = false;
+
+    /** 等待内嵌场景完成首次加载。 */
+    function waitScene(name) {
+      if (sceneReady.has(name)) return Promise.resolve();
+      return new Promise(resolve => readyWaiters[name].push(resolve));
+    }
+
+    /** 向内嵌场景发送控制消息（沿用动画原型约定的来源标记）。 */
+    function sendScene(frame, type, extra) {
+      if (!frame.contentWindow) return;
+      frame.contentWindow.postMessage(Object.assign({ source:'combined-host', type }, extra || {}), '*');
+    }
+
+    /** 延时，用于衔接过场。 */
+    function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+    /** 黑场过渡：进出五星召唤场景时使用。 */
+    async function fadeBlack(on) {
+      playBlack.style.transitionDuration = on ? '.85s' : '.4s';
+      playBlack.classList.toggle('on', on);
+      await sleep(on ? 880 : 430);
+    }
+
+    /** 载入层 → 结果场景开始翻牌 → 淡出载入层。 */
+    async function startPlay(pool, batch, count) {
+      playPool = pool;
+      playCount = count;
+      playPhase = 'loading';
+      canConfirmSummon = false;
+      playHint.hidden = true;
+      loadingScreen.style.setProperty('--accent', pool.accent);
+      el('loading-pool').textContent = pool.name + ' · 观测中';
+      loadingScreen.classList.add('show');
+      playLayer.classList.add('on');
+      playBlack.classList.remove('on');
+      flipFrame.hidden = false;
+      summonFrame.hidden = true;
+      await waitScene('flip');
+      await sleep(780);
+      playPhase = 'flip';
+      sendScene(flipFrame, 'begin', {
+        title:'观测结果 · ' + pool.name + (count === 1 ? ' · 单次' : ''),
+        results: batch.map(record => ({ kind: record.kind, name: record.name, rarity: record.rarity, isUp: record.isUp, serial: record.serial, fiveGap: record.fiveGap }))
+      });
+      loadingScreen.classList.remove('show');
+      await sleep(340);
+      // 翻牌开始后按本批最高星级补一次结果音，十连不叠加播放。
+      if (playPhase === 'flip' && playPool === pool) playResultSfx(batch);
+    }
+
+    /** 切到五星角色召唤场景。 */
+    async function showSummon(name) {
+      playPhase = 'transition';
+      canConfirmSummon = false;
+      playHint.hidden = true;
+      const prepared = new Promise(resolve => { preparedResolve = resolve; });
+      await fadeBlack(true);
+      sendScene(summonFrame, 'prepare', { name });
+      await Promise.race([prepared, sleep(2600)]);
+      flipFrame.hidden = true;
+      summonFrame.hidden = false;
+      sendScene(summonFrame, 'play');
+      await fadeBlack(false);
+      playPhase = 'summon';
+    }
+
+    /** 召唤确认后回到翻牌场景，继续揭示剩余板块。 */
+    async function resumeFlip() {
+      playPhase = 'transition';
+      canConfirmSummon = false;
+      playHint.hidden = true;
+      await fadeBlack(true);
+      summonFrame.hidden = true;
+      flipFrame.hidden = false;
+      await fadeBlack(false);
+      playPhase = 'flip';
+      sendScene(flipFrame, 'resume-ready');
+    }
+
+    /** 关闭结果层，回到卡池选择页并刷新次数。 */
+    async function exitPlay() {
+      if (playPhase === 'idle') return;
+      playPhase = 'idle';
+      playHint.hidden = true;
+      await fadeBlack(true);
+      playLayer.classList.remove('on');
+      summonFrame.hidden = true;
+      flipFrame.hidden = false;
+      renderPools();
+      renderDraw();
+      await fadeBlack(false);
+      const pool = POOLS.find(item => item.id === activePoolId);
+      toast(pool.name + ' 累计 ' + store.pools[pool.id].total + ' 抽，已写入本地缓存');
+    }
+
+    /** 结果页「再抽一次」：沿用当前卡池与抽数重新抽取。 */
+    function replay() {
+      if (playPhase !== 'flip' && playPhase !== 'summon') return;
+      const pool = playPool || POOLS.find(item => item.id === activePoolId);
+      if (!pool) return;
+      playPhase = 'idle';
+      draw(playCount);
+    }
+
+    /** 协调两个内嵌场景的状态消息。 */
+    function handleSceneMessage(event) {
+      const fromFlip = event.source === flipFrame.contentWindow && event.data?.source === 'combined-flip';
+      const fromSummon = event.source === summonFrame.contentWindow && event.data?.source === 'combined-summon';
+      if (!fromFlip && !fromSummon) return;
+      const type = event.data.type;
+      if (type === 'ready') {
+        const name = fromFlip ? 'flip' : 'summon';
+        sceneReady.add(name);
+        readyWaiters[name].splice(0).forEach(resolve => resolve());
+        return;
+      }
+      if (fromFlip && type === 'summon' && (playPhase === 'flip' || playPhase === 'awaiting-next')) showSummon(event.data.name);
+      if (fromFlip && type === 'resume-flip' && playPhase === 'awaiting-next') resumeFlip();
+      if (fromFlip && type === 'again') replay();
+      if (fromFlip && type === 'back') exitPlay();
+      if (fromSummon && type === 'prepared' && preparedResolve) { preparedResolve(); preparedResolve = null; }
+      if (fromSummon && type === 'complete') { canConfirmSummon = true; playHint.hidden = false; }
+      if (fromSummon && type === 'confirm' && playPhase === 'summon' && canConfirmSummon) {
+        playPhase = 'awaiting-next';
+        canConfirmSummon = false;
+        playHint.hidden = true;
+        sendScene(flipFrame, 'confirmed');
+      }
+    }
+
+    /* ================= 音频：卡池背景音乐 + 抽卡音效 ================= */
+    const AUDIO_DIR = '../assets/gacha-audio/ready/';
+    const AUDIO_KEY = 'qibo-gacha-flow-audio-v1';
+    const bgm = new Audio(AUDIO_DIR + 'bgm-pool.mp3');
+    bgm.loop = true;
+    bgm.preload = 'auto';
+    bgm.volume = .38;
+
+    /** 建立独立音效实例，避免连续触发时互相打断或排队等待。 */
+    function makeSfx(file, volume) {
+      const audio = new Audio(AUDIO_DIR + file);
+      audio.preload = 'auto';
+      audio.volume = volume;
+      return audio;
+    }
+
+    const SFX = {
+      switch: makeSfx('sfx-pool-switch.mp3', .5),
+      draw: makeSfx('sfx-draw.mp3', .55),
+      3: makeSfx('sfx-rarity-3.mp3', .45),
+      4: makeSfx('sfx-rarity-4.mp3', .5),
+      5: makeSfx('sfx-rarity-5.mp3', .58)
+    };
+    let bgmOn = readAudioPref();
+
+    /** 读取音乐开关偏好，默认开启。 */
+    function readAudioPref() {
+      try { return localStorage.getItem(AUDIO_KEY) !== '0'; } catch (error) { return true; }
+    }
+
+    /** 保存音乐开关偏好，存储不可用时仅在本次会话生效。 */
+    function saveAudioPref() {
+      try { localStorage.setItem(AUDIO_KEY, bgmOn ? '1' : '0'); } catch (error) { /* 忽略：无痕模式等场景 */ }
+    }
+
+    /** 同步按钮的视觉与无障碍状态。 */
+    function renderAudio() {
+      const toggle = el('audio-toggle');
+      toggle.dataset.on = bgmOn ? '1' : '0';
+      toggle.setAttribute('aria-pressed', String(bgmOn));
+      toggle.setAttribute('aria-label', bgmOn ? '背景音乐播放中，点击静音' : '背景音乐已静音，点击播放');
+      toggle.title = bgmOn ? '背景音乐：开' : '背景音乐：关';
+    }
+
+    /** 播放背景音乐；被浏览器自动播放策略拦截时静默等待首次用户手势。 */
+    function playBgm() {
+      if (!bgmOn || !bgm.paused) return;
+      const request = bgm.play();
+      if (request && request.catch) request.catch(() => { /* 交给首次交互重试 */ });
+    }
+
+    /** 播放一次短音效；静音状态下整页不出声。 */
+    function playSfx(name) {
+      const audio = SFX[name];
+      if (!bgmOn || !audio) return;
+      try { audio.currentTime = 0; } catch (error) { /* 尚未加载完成时忽略 */ }
+      const request = audio.play();
+      if (request && request.catch) request.catch(() => { /* 未解锁时忽略 */ });
+    }
+
+    /** 结果音效只按本批最高星级播放一次，避免十连多声叠加。 */
+    function playResultSfx(batch) {
+      const top = Math.max(...batch.map(item => item.rarity));
+      playSfx(top >= 5 ? 5 : top === 4 ? 4 : 3);
+    }
+
+    /** 点击音乐按钮：切换静音并立即生效。 */
+    function toggleAudio() {
+      bgmOn = !bgmOn;
+      if (bgmOn) playBgm(); else bgm.pause();
+      saveAudioPref();
+      renderAudio();
+      toast(bgmOn ? '背景音乐已开启' : '背景音乐已静音');
+    }
+
+    /** 首次用户手势时补播：绕过自动播放限制，但点音乐按钮本身不触发。 */
+    function unlockAudio(event) {
+      if (event && event.target && event.target.closest && event.target.closest('#audio-toggle')) return;
+      playBgm();
+      if (!bgmOn || !bgm.paused) {
+        window.removeEventListener('pointerdown', unlockAudio, true);
+        window.removeEventListener('keydown', unlockAudio, true);
+      }
+    }
+
+    /** 预挂载两个结果场景，保证首次抽卡不用等加载。 */
+    function initPlayLayer() {
+      window.addEventListener('message', handleSceneMessage);
+      flipFrame.srcdoc = flipSource;
+      summonFrame.srcdoc = summonSource;
+    }
+
+    /** 初始化独立页面的所有按钮和筛选事件。 */
+    function initialize() {
+      initPlayLayer();
+      document.addEventListener('click', handleClick);
+      el('audio-toggle').addEventListener('click', toggleAudio);
+      el('draw-one').addEventListener('click', () => draw(1));
+      el('draw-ten').addEventListener('click', () => draw(10));
+      el('open-rules').addEventListener('click', openRules);
+      el('open-history').addEventListener('click', () => filterHistory(activePoolId));
+      el('open-report').addEventListener('click', () => showView('report'));
+      el('open-report-top').addEventListener('click', () => showView('report'));
+      el('report-save').addEventListener('click', saveReport);
+      el('open-reset').addEventListener('click', openReset);
+      el('reset-pool').addEventListener('click', () => resetData(el('reset-pool').dataset.targetPool));
+      el('reset-all').addEventListener('click', () => resetData(null));
+      el('rarity-filter').addEventListener('change', event => { historyRarity = event.target.value; historyPage = 1; renderHistoryTable(); });
+      el('prev-page').addEventListener('click', () => { historyPage -= 1; renderHistoryTable(); });
+      el('next-page').addEventListener('click', () => { historyPage += 1; renderHistoryTable(); });
+      renderPools();
+      renderDraw();
+      renderStorage();
+      renderAudio();
+      playBgm();
+      window.addEventListener('pointerdown', unlockAudio, true);
+      window.addEventListener('keydown', unlockAudio, true);
+    }
+
+    initialize();
+  </script>
+</body>
+</html>

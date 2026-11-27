@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星原观测 · 抽卡动画原型</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --gold: #f5d995;
+      --gold-bright: #fff4c9;
+      --blue-deep: #080d1e;
+      --blue-mid: #151d3d;
+      --text: #f6efd9;
+      --muted: rgba(225, 226, 236, .64);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--blue-deep);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    }
+
+    button, input { font: inherit; }
+
+    button { cursor: pointer; }
+
+    .page {
+      position: relative;
+      min-height: 100vh;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 48%, rgba(69, 83, 153, .32) 0%, rgba(22, 31, 72, .16) 28%, transparent 61%),
+        radial-gradient(ellipse at 5% 85%, rgba(240, 138, 44, .17), transparent 36%),
+        radial-gradient(ellipse at 94% 18%, rgba(198, 139, 56, .18), transparent 32%),
+        linear-gradient(145deg, #050812 0%, #10162e 47%, #080b18 100%);
+    }
+
+    .page::before,
+    .page::after {
+      position: absolute;
+      content: "";
+      inset: -25%;
+      pointer-events: none;
+    }
+
+    .page::before {
+      z-index: -4;
+      opacity: .62;
+      background:
+        radial-gradient(ellipse at 15% 72%, rgba(251, 156, 47, .35), transparent 11%),
+        radial-gradient(ellipse at 82% 36%, rgba(238, 168, 59, .26), transparent 13%),
+        radial-gradient(ellipse at 52% 1%, rgba(236, 146, 47, .23), transparent 12%),
+        radial-gradient(ellipse at 91% 87%, rgba(255, 123, 35, .28), transparent 15%);
+      filter: blur(28px);
+      animation: nebulaDrift 16s ease-in-out infinite alternate;
+    }
+
+    .page::after {
+      z-index: -3;
+      opacity: .2;
+      background: repeating-conic-gradient(from 12deg at 50% 47%, rgba(255, 229, 161, .38) 0deg .18deg, transparent .18deg 24deg);
+      mask-image: radial-gradient(ellipse at center, black 0%, transparent 67%);
+    }
+
+    .stars,
+    .stars::before,
+    .stars::after {
+      position: absolute;
+      content: "";
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .stars {
+      z-index: -2;
+      opacity: .86;
+      background-image:
+        radial-gradient(circle, rgba(255,255,255,.85) 0 1px, transparent 1.6px),
+        radial-gradient(circle, rgba(197,211,255,.7) 0 1px, transparent 1.8px),
+        radial-gradient(circle, rgba(255,242,195,.75) 0 1.2px, transparent 1.9px);
+      background-size: 137px 151px, 211px 229px, 317px 283px;
+      background-position: 10px 21px, 74px 119px, 141px 34px;
+      animation: starFloat 22s linear infinite;
+    }
+
+    .stars::before {
+      opacity: .5;
+      background-image:
+        radial-gradient(circle, rgba(255,255,255,.9) 0 1px, transparent 1.5px),
+        radial-gradient(circle, rgba(220,226,255,.8) 0 1px, transparent 1.4px);
+      background-size: 193px 173px, 271px 307px;
+      background-position: 37px 83px, 161px 43px;
+      animation: twinkle 4s ease-in-out infinite alternate;
+    }
+
+    .stars::after {
+      opacity: .42;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, .34) 100%);
+    }
+
+    .topbar {
+      position: absolute;
+      z-index: 4;
+      top: 0;
+      right: 0;
+      left: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 32px;
+      color: var(--muted);
+      letter-spacing: .16em;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .brand { color: rgba(255, 242, 202, .86); }
+
+    .brand span {
+      display: inline-block;
+      margin-right: 10px;
+      color: var(--gold);
+      font-size: 20px;
+      vertical-align: -2px;
+    }
+
+    .stage {
+      position: relative;
+      display: grid;
+      min-height: 100vh;
+      place-items: center;
+      padding: 70px 24px 150px;
+    }
+
+    .beam {
+      position: absolute;
+      z-index: -1;
+      width: 13vw;
+      min-width: 120px;
+      height: 130vh;
+      left: 18%;
+      top: -20%;
+      opacity: .22;
+      transform: rotate(33deg);
+      background: linear-gradient(90deg, transparent, rgba(255, 231, 175, .5), rgba(255, 238, 192, .07), transparent);
+      filter: blur(10px);
+      mix-blend-mode: screen;
+      animation: beamSweep 10s ease-in-out infinite alternate;
+    }
+
+    .beam.two {
+      left: auto;
+      right: 8%;
+      width: 18vw;
+      opacity: .15;
+      transform: rotate(-38deg);
+      animation-delay: -4s;
+      animation-duration: 13s;
+    }
+
+    .ritual {
+      position: relative;
+      width: min(78vw, 760px);
+      aspect-ratio: 1.4;
+      display: grid;
+      place-items: center;
+      transform: translateY(-1vh);
+    }
+
+    .ritual::before {
+      position: absolute;
+      content: "";
+      width: 47%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(171, 186, 255, .3), rgba(90, 97, 182, .08) 44%, transparent 70%);
+      filter: blur(7px);
+      animation: corePulse 4.6s ease-in-out infinite;
+    }
+
+    .rings {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      perspective: 900px;
+    }
+
+    .ring {
+      position: absolute;
+      width: var(--size);
+      aspect-ratio: 1;
+      border: 1px solid rgba(251, 220, 153, var(--alpha));
+      box-shadow: 0 0 11px rgba(249, 205, 106, .12), inset 0 0 11px rgba(249, 205, 106, .06);
+      transform: translate(-50%, -50%) rotate(var(--start)) scale(.72);
+      transform-origin: center;
+      animation: squareIn 8.5s cubic-bezier(.2, .8, .25, 1) infinite;
+      animation-delay: var(--delay);
+      left: 50%;
+      top: 50%;
+    }
+
+    .ring::before,
+    .ring::after {
+      position: absolute;
+      content: "";
+      width: 6px;
+      height: 6px;
+      border: 1px solid var(--gold-bright);
+      background: rgba(255, 231, 163, .68);
+      box-shadow: 0 0 9px rgba(255, 218, 117, .8);
+    }
+
+    .ring::before { top: -4px; left: -4px; }
+    .ring::after { right: -4px; bottom: -4px; }
+
+    .ring:nth-child(2) { animation-name: squareInReverse; }
+
+    .core {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      width: 35%;
+      min-width: 230px;
+      max-width: 360px;
+      aspect-ratio: 1.56;
+      place-items: center;
+      text-align: center;
+    }
+
+    .core::before {
+      position: absolute;
+      content: "";
+      inset: -16%;
+      border: 1px solid rgba(218, 225, 255, .15);
+      border-radius: 50%;
+      box-shadow: 0 0 50px rgba(148, 162, 255, .18), inset 0 0 35px rgba(114, 124, 213, .12);
+      animation: halo 7s ease-in-out infinite;
+    }
+
+    .core::after {
+      position: absolute;
+      content: "";
+      inset: 8%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(93, 111, 207, .34), rgba(50, 61, 133, .11) 43%, transparent 72%);
+      filter: blur(8px);
+      animation: corePulse 4.6s ease-in-out infinite reverse;
+    }
+
+    .message {
+      position: relative;
+      z-index: 3;
+      max-width: 100%;
+      padding: 13px 23px;
+      color: rgba(255, 250, 232, .94);
+      text-shadow: 0 0 14px rgba(218, 221, 255, .72), 0 1px 2px #050712;
+      letter-spacing: .16em;
+      font-size: clamp(13px, 1.45vw, 18px);
+      line-height: 1.9;
+      white-space: nowrap;
+      animation: messageBreathe 4.6s ease-in-out infinite;
+    }
+
+    .message::before,
+    .message::after {
+      position: absolute;
+      top: 50%;
+      width: 36px;
+      height: 1px;
+      content: "";
+      background: linear-gradient(90deg, transparent, rgba(246, 217, 146, .82));
+    }
+
+    .message::before { right: 100%; margin-right: 12px; }
+    .message::after { left: 100%; margin-left: 12px; transform: rotate(180deg); }
+
+    .hint {
+      position: absolute;
+      bottom: 116px;
+      left: 50%;
+      color: rgba(228, 229, 240, .52);
+      transform: translateX(-50%);
+      letter-spacing: .2em;
+      font-size: 10px;
+      transition: opacity .3s ease;
+    }
+
+    .controls {
+      position: absolute;
+      z-index: 4;
+      right: 24px;
+      bottom: 24px;
+      left: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 11px 14px;
+      border: 1px solid rgba(231, 213, 161, .18);
+      border-radius: 99px;
+      background: rgba(7, 11, 27, .55);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, .18), inset 0 1px rgba(255, 255, 255, .04);
+      backdrop-filter: blur(16px);
+    }
+
+    .control-button {
+      border: 1px solid rgba(246, 216, 147, .52);
+      border-radius: 99px;
+      padding: 8px 19px;
+      color: #271d0b;
+      background: linear-gradient(135deg, #fff0bd, #c99845);
+      box-shadow: 0 0 20px rgba(229, 179, 83, .16);
+      letter-spacing: .06em;
+      font-size: 12px;
+      transition: transform .2s ease, filter .2s ease;
+    }
+
+    .control-button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .control-button:active { transform: translateY(1px); }
+
+    .control-secondary {
+      border: 1px solid rgba(224, 224, 238, .24);
+      border-radius: 99px;
+      padding: 8px 15px;
+      color: rgba(238, 236, 224, .78);
+      background: transparent;
+      font-size: 12px;
+    }
+
+    .control-secondary:hover { border-color: rgba(246, 216, 147, .5); color: var(--gold-bright); }
+
+    .change-picker { position: relative; }
+    .change-options {
+      position: absolute; z-index: 10; left: 0; bottom: calc(100% + 8px); width: 220px; height: 150px;
+      overflow-y: auto; padding: 6px; border: 1px solid rgba(231, 213, 161, .28); border-radius: 14px;
+      background: rgba(7, 11, 27, .94); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); backdrop-filter: blur(16px);
+    }
+    .change-options[hidden] { display: none; }
+    .change-option {
+      display: block; width: 100%; border: 0; border-radius: 9px; padding: 8px 10px;
+      color: rgba(238, 236, 224, .78); background: transparent; font-size: 12px; text-align: left; cursor: pointer;
+    }
+    .change-option:hover, .change-option[aria-selected="true"] { color: #271d0b; background: linear-gradient(135deg, #fff0bd, #c99845); }
+
+    .text-input {
+      width: min(30vw, 300px);
+      border: 0;
+      border-bottom: 1px solid rgba(230, 216, 178, .34);
+      outline: 0;
+      padding: 8px 2px;
+      color: rgba(243, 239, 221, .86);
+      background: transparent;
+      font-size: 12px;
+    }
+
+    .text-input::placeholder { color: rgba(221, 220, 230, .4); }
+    .text-input:focus { border-color: var(--gold); }
+
+    .status {
+      color: rgba(224, 226, 238, .5);
+      font-size: 10px;
+      letter-spacing: .08em;
+    }
+
+    .result-scene {
+      position: absolute;
+      z-index: 3;
+      inset: 0;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 12% 100%, #ffe89ca2, transparent 42%),
+        radial-gradient(ellipse at 88% 100%, #ffedbfa0, transparent 40%),
+        radial-gradient(ellipse at 74% 26%, #edf6eec9, transparent 55%),
+        linear-gradient(145deg, #fbfcf5, #f8f7ec 55%, #f6eed2);
+      transform: scale(1.04);
+      transition: opacity 1.25s ease, transform 1.6s cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .page.revealed .result-scene { animation: resultEnter 1.2s ease both; }
+
+    .page.revealed .stage {
+      animation: stageExit 1.2s ease both;
+      pointer-events: none;
+    }
+
+    .result-scene::before {
+      position: absolute;
+      content: "";
+      inset: 0;
+      opacity: .55;
+      background: linear-gradient(115deg, transparent 0 34%, rgba(255, 255, 255, .43) 42%, transparent 56%);
+      pointer-events: none;
+    }
+
+    /* 纸张质感颗粒，模拟图二的米白纸纹底 */
+    .result-scene::after {
+      position: absolute;
+      z-index: 5;
+      content: "";
+      inset: 0;
+      opacity: .05;
+      mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+      pointer-events: none;
+    }
+
+    /* 角色背后的水彩色晕，缓解抠图贴在空白底上的漂浮感 */
+    .art-halo {
+      position: absolute;
+      z-index: 0;
+      left: -8vw;
+      bottom: -24vh;
+      width: 64vw;
+      height: 96vh;
+      opacity: 0;
+      background:
+        radial-gradient(ellipse 52% 42% at 46% 36%, rgba(146, 186, 224, .5), transparent 70%),
+        radial-gradient(ellipse 38% 32% at 62% 20%, rgba(246, 190, 210, .46), transparent 72%),
+        radial-gradient(ellipse 44% 34% at 32% 64%, rgba(216, 228, 240, .55), transparent 74%),
+        radial-gradient(ellipse 30% 24% at 58% 76%, rgba(240, 176, 196, .4), transparent 76%);
+      filter: blur(28px) saturate(1.05);
+      animation: haloReveal 2.2s .25s ease-out forwards;
+    }
+
+    .petals {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .petals i {
+      position: absolute;
+      top: -6vh;
+      left: var(--x);
+      width: 13px;
+      height: 13px;
+      border-radius: 62% 0 62% 62%;
+      background: radial-gradient(circle at 30% 30%, #ffdee8, #f6abc6 68%, #ef9dbb);
+      opacity: 0;
+      animation: petalFall var(--t) linear var(--d) infinite;
+      filter: drop-shadow(0 1px 2px rgba(214, 120, 150, .22));
+    }
+
+    .result-skyline {
+      position: absolute;
+      z-index: 0;
+      top: 0;
+      left: 50%;
+      width: min(56vw, 900px);
+      height: 16vh;
+      transform: translateX(-6%);
+      opacity: 0;
+      filter: blur(7px);
+      --o: .08;
+      animation: faintReveal 2s 1s ease-out forwards;
+    }
+
+    .result-flourish {
+      position: absolute;
+      z-index: 0;
+      top: 24%;
+      right: -1.5vw;
+      height: 58vh;
+      width: auto;
+      opacity: 0;
+      --o: .5;
+      animation: faintReveal 1.8s 1.2s ease-out forwards;
+    }
+
+    .result-vertical {
+      position: absolute;
+      z-index: 4;
+      top: 7vh;
+      left: 3vw;
+      margin: 0;
+      writing-mode: vertical-rl;
+      color: rgba(110, 100, 85, .42);
+      letter-spacing: .5em;
+      font-size: 10px;
+      opacity: 0;
+      animation: textRise .9s 1.9s ease-out forwards;
+    }
+
+    .result-blurb {
+      margin: 12px 0 0;
+      color: rgba(122, 113, 100, .58);
+      font-size: 10px;
+      letter-spacing: .14em;
+      line-height: 1.95;
+      opacity: 0;
+      transform: translateY(24px);
+      animation: textRise .75s 1.64s cubic-bezier(.2, .8, .2, 1) forwards;
+    }
+
+    .result-character {
+      position: absolute;
+      z-index: 1;
+      bottom: -13vh;
+      left: -1vw;
+      width: min(67vw, 970px);
+      height: 108vh;
+      object-fit: cover;
+      object-position: 50% 34%;
+      opacity: 0;
+      filter: saturate(1.08) contrast(1.03);
+      mix-blend-mode: multiply;
+      transform: translateX(-70px) scale(1.06);
+      animation: characterReveal 1.55s .15s cubic-bezier(.2, .75, .2, 1) forwards;
+    }
+
+    .result-character-shine {
+      position: absolute;
+      z-index: 2;
+      top: -20vh;
+      left: 40%;
+      width: 22vw;
+      height: 150vh;
+      opacity: .35;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.86), transparent);
+      filter: blur(24px);
+      transform: rotate(24deg) translateX(-180px);
+      animation: characterShine 1.8s .8s ease-out forwards;
+    }
+
+    .result-info {
+      position: absolute;
+      z-index: 4;
+      top: 55%;
+      right: 6vw;
+      width: 25vw;
+      min-width: 280px;
+      color: #6b3e1b;
+      transform: translateY(-43%);
+    }
+
+    .result-portrait {
+      position: absolute;
+      z-index: -1;
+      top: -35vh;
+      right: -15vw;
+      width: min(39vw, 570px);
+      height: 82vh;
+      object-fit: cover;
+      object-position: 62% 27%;
+      opacity: 0;
+      filter: saturate(.88) contrast(.96) brightness(1.12);
+      mix-blend-mode: multiply;
+      mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.6) 30%, #000 68%, transparent 100%);
+      animation: portraitReveal 2.1s 1.05s ease-out forwards;
+    }
+
+    .result-kicker {
+      position: absolute;
+      top: -50vh;
+      right: -1vw;
+      margin: 0;
+      color: rgba(139, 121, 79, .1);
+      font-family: Georgia, serif;
+      font-size: clamp(44px, 7vw, 112px);
+      letter-spacing: -.035em;
+      opacity: 0;
+      transform: translateY(35px);
+      animation: textRise .75s 1.15s cubic-bezier(.2, .8, .2, 1) forwards;
+    }
+
+    .result-name {
+      margin: 0;
+      color: #8b662f;
+      font-family: "Songti SC", "SimSun", serif;
+      font-size: clamp(34px, 3.7vw, 60px);
+      font-weight: 500;
+      letter-spacing: .035em;
+      line-height: 1.1;
+      opacity: 0;
+      transform: translateY(45px);
+      animation: textRise .9s 1.22s cubic-bezier(.2, .8, .2, 1) forwards;
+    }
+
+    .result-name-en {
+      margin: 7px 0 17px;
+      color: rgba(89, 67, 41, .8);
+      font-family: Georgia, serif;
+      font-size: clamp(12px, 1.2vw, 18px);
+      letter-spacing: .22em;
+      opacity: 0;
+      transform: translateY(38px);
+      animation: textRise .8s 1.38s cubic-bezier(.2, .8, .2, 1) forwards;
+    }
+
+    .result-rule {
+      width: 76%;
+      height: 1px;
+      margin: 17px 0 0;
+      background: linear-gradient(90deg, rgba(144, 76, 19, .65), transparent);
+      opacity: 0;
+      transform: scaleX(.35);
+      transform-origin: left;
+      animation: ruleReveal .7s 1.5s ease-out forwards;
+    }
+
+    .result-traits {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      opacity: 0;
+      transform: translateY(30px);
+      animation: textRise .75s 1.55s cubic-bezier(.2, .8, .2, 1) forwards;
+    }
+
+    .trait-icon {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      border: 1px solid rgba(113, 65, 24, .32);
+      border-radius: 50%;
+      background: rgba(255,255,255,.34);
+    }
+
+    .trait-icon img { width: 23px; height: 23px; object-fit: contain; }
+
+    .trait-attack {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px 3px 5px;
+      border-radius: 99px;
+      color: #f4e9dc;
+      background: #25221e;
+      font-size: 12px;
+      letter-spacing: .16em;
+    }
+
+    .trait-attack img { width: 22px; height: 22px; object-fit: contain; }
+
+    .rarity {
+      display: flex;
+      gap: 2px;
+      color: #b26c20;
+      font-size: 19px;
+      letter-spacing: 0;
+      text-shadow: 0 1px 0 #fff3c6;
+    }
+
+    .result-material {
+      display: flex;
+      align-items: center;
+      gap: 19px;
+      width: max-content;
+      margin-top: 37px;
+      padding: 6px 70px 6px 10px;
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #fffefa 0%, #fffefaf0 42%, #fffefaa0 72%, #fffefa00 100%);
+      box-shadow: 0 6px 16px rgba(160, 130, 60, .1);
+      opacity: 0;
+      transform: translateX(-28px);
+      animation: materialReveal .75s 1.72s cubic-bezier(.2, .8, .2, 1) forwards;
+    }
+
+    .material-emblem {
+      position: relative;
+      display: grid;
+      flex: 0 0 auto;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 26%, #fff7bc, #f1c857 68%, #c08c2d);
+      place-items: center;
+      box-shadow: inset 0 0 0 2px #fff3c9, 0 0 0 1px #d6b574;
+    }
+
+    .material-emblem::before {
+      position: absolute;
+      content: "";
+      inset: -7px;
+      border: 1px dashed rgba(165, 140, 91, .55);
+      border-radius: 50%;
+    }
+
+    .material-emblem::after {
+      position: absolute;
+      content: "";
+      inset: -4px;
+      border: 1px solid #fffdf0e6;
+      border-radius: 50%;
+    }
+
+    .material-emblem img { width: 70px; height: 70px; object-fit: contain; }
+    .material-count { position: absolute; right: -24px; bottom: -6px; z-index: 1; padding: 0 5px; background: #fffcf1; color: #4a463f; font: 600 15px/1.5 "Microsoft YaHei", "PingFang SC", sans-serif; }
+
+    .result-material small { display: block; margin-bottom: 7px; color: #97948e; font-size: 12px; letter-spacing: .1em; }
+    .result-material strong { display: block; color: #4a463f; font-size: 18px; font-weight: 500; letter-spacing: .1em; }
+
+    .result-share {
+      position: absolute;
+      z-index: 4;
+      right: 5vw;
+      bottom: 11vh;
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+      color: rgba(65, 41, 25, .76);
+      font-size: 11px;
+      letter-spacing: .08em;
+      opacity: 0;
+      transform: translateY(16px);
+      animation: textRise .75s 2.15s cubic-bezier(.2, .8, .2, 1) forwards;
+    }
+
+    .share-circle {
+      display: grid;
+      width: 45px;
+      height: 45px;
+      place-items: center;
+      border: 1px solid rgba(74, 59, 44, .5);
+      border-radius: 50%;
+      background: rgba(252, 250, 244, .62);
+    }
+
+    .share-circle img { width: 29px; height: 34px; object-fit: contain; opacity: .88; filter: grayscale(1) brightness(2.1); }
+
+    .share-note {
+      max-width: 40vw;
+      color: rgba(120, 113, 102, .62);
+      font-size: 10px;
+      letter-spacing: .04em;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    @keyframes characterReveal { to { opacity: .94; transform: translateX(0) scale(1); } }
+
+    @keyframes characterShine { to { transform: rotate(24deg) translateX(120vw); opacity: 0; } }
+
+    @keyframes portraitReveal { from { opacity: 0; transform: translateY(30px) scale(1.07); } to { opacity: .25; transform: translateY(0) scale(1); } }
+
+    @keyframes textRise { to { opacity: 1; transform: translateY(0); } }
+
+    @keyframes haloReveal { to { opacity: .85; } }
+
+    @keyframes faintReveal { to { opacity: var(--o, .5); } }
+
+    @keyframes petalFall {
+      0% { opacity: 0; transform: translate3d(0, -6vh, 0) rotate(0deg) scale(var(--s, 1)); }
+      9% { opacity: var(--o, .7); }
+      50% { transform: translate3d(calc(var(--sw) / 2), 50vh, 0) rotate(160deg) scale(var(--s, 1)); }
+      100% { opacity: 0; transform: translate3d(var(--sw), 108vh, 0) rotate(330deg) scale(var(--s, 1)); }
+    }
+
+    @keyframes ruleReveal { to { opacity: 1; transform: scaleX(1); } }
+
+    @keyframes materialReveal { to { opacity: 1; transform: translateX(0); } }
+
+    .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }
+
+    @keyframes resultEnter { to { opacity: 1; transform: scale(1); } }
+    @keyframes stageExit { to { opacity: 0; transform: scale(.96); } }
+    .ring, .ring:nth-child(2) {
+      animation: squareConverge 5.2s cubic-bezier(.18, .45, .35, 1) both;
+      animation-delay: calc(var(--order) * .16s);
+    }
+    .result-scene *, .result-scene *::before, .result-scene *::after { animation-play-state: paused; }
+    .revealed .result-scene *, .revealed .result-scene *::before, .revealed .result-scene *::after { animation-play-state: running; }
+    .restarting *, .restarting *::before, .restarting *::after { animation: none !important; transition: none !important; }
+    .revealed .topbar { opacity: 0; pointer-events: none; }
+    .result-scene[aria-hidden="true"] { visibility: hidden; }
+    .result-character {
+      left: -1vw;
+      bottom: 0;
+      width: min(67vw, 970px);
+      height: 100vh;
+      object-fit: cover;
+      object-position: 50% 34%;
+      mix-blend-mode: normal;
+      mask-image: linear-gradient(90deg, #000 82%, transparent 100%);
+    }
+    .result-portrait {
+      opacity: 0;
+      animation-duration: 1.9s;
+      top: -47vh;
+      right: -6vw;
+      width: 42vw;
+      height: 54vh;
+      object-position: center 30%;
+      mix-blend-mode: normal;
+      mask-image: radial-gradient(ellipse 62% 55% at 50% 42%, #000 38%, transparent 78%);
+    }
+    .result-material { position: absolute; z-index: 4; left: 4vw; bottom: 15vh; margin: 0; }
+    .trait-icon.fire { background: #dd832c; }
+    .trait-icon.light { background: #b88c1e; }
+    .rarity img { width: 19px; height: 23px; object-fit: contain; filter: sepia(1) saturate(2.4) hue-rotate(165deg) brightness(1.12) drop-shadow(0 0 2px rgba(126, 165, 214, .55)); transform: rotate(-12deg); }
+    .share-circle { outline: 1px solid #655744; outline-offset: 5px; }
+    .share-circle svg { width: 24px; height: 24px; stroke: #4a3b2c; stroke-width: 1.5; fill: #4a3b2c; }
+    .revealed .controls { left: 50%; right: auto; width: max-content; transform: translateX(-50%); opacity: 0; transition: opacity .2s; }
+    .revealed .controls:hover, .revealed .controls:focus-within { opacity: 1; }
+    .revealed .text-input, .revealed .status { display: none; }
+    @keyframes squareConverge {
+      0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--start)) scale(1.9); }
+      16% { opacity: .85; }
+      82% { opacity: .62; }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--start) + 95deg)) scale(.015); }
+    }
+
+    @keyframes nebulaDrift {
+      from { transform: translate3d(-2%, -1%, 0) scale(1); }
+      to { transform: translate3d(3%, 2%, 0) scale(1.06); }
+    }
+
+    @keyframes starFloat { to { background-position: 170px 210px, 4px 346px, 412px -160px; } }
+
+    @keyframes twinkle { from { opacity: .25; } to { opacity: .72; } }
+
+    @keyframes beamSweep { from { opacity: .1; transform: translateX(-6vw) rotate(33deg); } to { opacity: .34; transform: translateX(11vw) rotate(33deg); } }
+
+    @keyframes corePulse { 0%, 100% { opacity: .54; transform: scale(.88); } 50% { opacity: 1; transform: scale(1.08); } }
+
+    @keyframes halo { 0%, 100% { opacity: .4; transform: scale(.9) rotate(0deg); } 50% { opacity: .9; transform: scale(1.1) rotate(12deg); } }
+
+    @keyframes messageBreathe { 0%, 100% { opacity: .62; transform: scale(.96); } 50% { opacity: 1; transform: scale(1); } }
+
+    @keyframes squareIn {
+      0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--start)) scale(1.7); }
+      22% { opacity: var(--alpha); }
+      72% { opacity: var(--alpha); }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--start) + 360deg)) scale(.58); }
+    }
+
+    @keyframes squareInReverse {
+      0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--start)) scale(1.62); }
+      22% { opacity: var(--alpha); }
+      72% { opacity: var(--alpha); }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--start) + 360deg)) scale(.52); }
+    }
+
+    @media (max-width: 680px) {
+      .topbar { padding: 18px; }
+      .topbar .fps { display: none; }
+      .stage { padding-right: 12px; padding-left: 12px; }
+      .ritual { width: 116vw; aspect-ratio: .98; }
+      .core { min-width: 190px; width: 45%; }
+      .message { white-space: normal; letter-spacing: .1em; }
+      .controls { flex-wrap: wrap; border-radius: 20px; }
+      .text-input { width: min(70vw, 300px); order: -1; }
+      .change-options { left: 50%; transform: translateX(-50%); }
+      .hint { bottom: 146px; }
+      .result-character { top: 1vh; left: 4vw; width: 92vw; height: 52vh; bottom: auto; object-position: center; }
+      .result-info { top: auto; right: 20px; bottom: 105px; width: calc(100vw - 40px); min-width: 0; transform: none; }
+      .result-portrait { top: -46vh; right: -12vw; width: 60vw; height: 44vh; }
+      .result-name { font-size: 34px; }
+      .result-kicker { top: -54vh; font-size: 44px; }
+      .result-flourish { display: none; }
+      .result-vertical { top: 5vh; left: 16px; }
+      .result-material { margin-top: 20px; }
+      .result-share { right: 17px; bottom: 27px; }
+      .result-material { bottom: 14px; left: 16px; padding: 3px; }
+      .material-emblem { width: 58px; height: 58px; }
+      .material-emblem img { width: 54px; height: 54px; }
+      .result-material strong { font-size: 16px; }
+      .revealed .controls { bottom: 97px; padding: 8px; gap: 6px; }
+      .result-info { bottom: 200px; padding: 16px 12px; background: linear-gradient(90deg, #fff1d3ee, #fff1d3bb 65%, transparent); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page restarting" id="page">
+    <div class="stars" aria-hidden="true"></div>
+    <div class="beam" aria-hidden="true"></div>
+    <div class="beam two" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand"><span>✦</span>星原观测 / GACHA RITUAL</div>
+      <div class="fps">ANIMATION PROTOTYPE · 2026</div>
+    </header>
+
+    <section class="stage" aria-label="抽卡动画预览">
+      <div class="ritual">
+        <div class="rings" aria-hidden="true">
+          <div class="ring" id="outerRing" style="--size: 92%; --alpha: .22; --start: 12deg; --order: 3"></div>
+          <div class="ring" style="--size: 77%; --alpha: .38; --start: 57deg; --order: 2"></div>
+          <div class="ring" style="--size: 61%; --alpha: .64; --start: 103deg; --order: 1"></div>
+          <div class="ring" style="--size: 46%; --alpha: .88; --start: 148deg; --order: 0"></div>
+        </div>
+        <div class="core">
+          <p class="message" id="message">看到了哦，你我之间缘分的红线！</p>
+        </div>
+      </div>
+      <div class="hint" id="hint">点击下方按钮，开始一次观测</div>
+    </section>
+
+    <section class="result-scene" id="resultScene" aria-label="获得角色：涂山小玉，五星，猛攻" aria-hidden="true" inert>
+      <div class="art-halo" aria-hidden="true"></div>
+      <svg class="result-skyline" viewBox="0 0 900 160" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+        <g fill="#7d8ea6">
+          <rect x="30" y="70" width="54" height="90"/>
+          <rect x="96" y="36" width="42" height="124"/>
+          <rect x="150" y="82" width="66" height="78"/>
+          <rect x="228" y="20" width="38" height="140"/>
+          <rect x="278" y="58" width="58" height="102"/>
+          <rect x="348" y="88" width="46" height="72"/>
+          <rect x="406" y="42" width="52" height="118"/>
+          <rect x="470" y="74" width="70" height="86"/>
+          <rect x="552" y="30" width="40" height="130"/>
+          <rect x="604" y="66" width="56" height="94"/>
+          <rect x="672" y="90" width="48" height="70"/>
+          <rect x="732" y="48" width="44" height="112"/>
+          <rect x="788" y="80" width="70" height="80"/>
+        </g>
+      </svg>
+      <div class="petals" id="petals" aria-hidden="true"></div>
+      <svg class="result-flourish" viewBox="0 0 200 440" aria-hidden="true">
+        <g fill="none" stroke="#b3924f" stroke-width="3" stroke-linecap="round">
+          <path d="M168 12 C 60 64, 44 148, 118 196 C 196 248, 176 336, 84 336 C 24 336, 8 292, 44 268 C 74 248, 108 268, 96 300"/>
+          <path d="M150 428 C 96 402, 108 330, 170 296"/>
+          <path d="M60 30 C 96 52, 104 88, 84 112" stroke-width="2"/>
+        </g>
+        <circle cx="118" cy="196" r="6" fill="#b3924f"/>
+        <circle cx="44" cy="268" r="4" fill="#c2a468"/>
+        <circle cx="170" cy="296" r="5" fill="#b3924f"/>
+      </svg>
+      <p class="result-vertical" aria-hidden="true">星原观测 · 角色揭晓</p>
+      <img class="result-character" src="gacha-assets/tushan-xiaoyu-cutout.png" alt="涂山小玉角色立绘" decoding="async">
+      <div class="result-character-shine" aria-hidden="true"></div>
+      <div class="result-info">
+        <img class="result-portrait" src="gacha-assets/tushan-xiaoyu-portrait.png" alt="" aria-hidden="true" decoding="async">
+        <p class="result-kicker" aria-hidden="true">CHARACTER</p>
+        <h1 class="result-name">涂山小玉</h1>
+        <p class="result-name-en">STRING OF MIND</p>
+        <div class="result-traits">
+          <span class="trait-icon fire"><img src="gacha-assets/element-fire.png" alt="橘色元素"></span>
+          <span class="trait-icon light"><img src="gacha-assets/element-light.png" alt="金色元素"></span>
+          <span class="trait-attack"><img src="gacha-assets/attack-mastery.png" alt="">猛攻</span>
+          <span class="rarity" aria-label="五星">
+            <img src="gacha-assets/element-attack.png" alt=""><img src="gacha-assets/element-attack.png" alt=""><img src="gacha-assets/element-attack.png" alt=""><img src="gacha-assets/element-attack.png" alt=""><img src="gacha-assets/element-attack.png" alt="">
+          </span>
+        </div>
+        <p class="result-blurb">执扇乘春而来，于漫天樱雨中与你相遇。此后每一次相遇，都是命中注定的重逢。</p>
+        <div class="result-rule" aria-hidden="true"></div>
+      </div>
+      <div class="result-material">
+        <div class="material-emblem">
+          <img src="gacha-assets/returning-orbit.png" alt="回归的星轨图标">
+          <span class="material-count">20</span>
+        </div>
+        <div class="material-label"><small>额外获得</small><strong>回归的星轨</strong></div>
+      </div>
+      <div class="result-share" aria-label="分享结果，仅作展示">
+        <span class="share-circle" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 12 17 6M7 12l10 6" fill="none"></path><circle cx="6" cy="12" r="2.2"></circle><circle cx="18" cy="5" r="2.2"></circle><circle cx="18" cy="19" r="2.2"></circle></svg>
+        </span>
+        <span>分享结果</span>
+        <span class="share-note">微信--奇波小助手--模拟抽卡<br>（不代表游戏真实概率）</span>
+      </div>
+    </section>
+
+    <footer class="controls">
+      <input class="text-input" id="messageInput" type="text" maxlength="34" placeholder="输入中间要显示的文字">
+      <div class="change-picker" id="changePicker">
+        <button class="control-secondary" id="changeButton" type="button" aria-haspopup="listbox" aria-expanded="false">更改</button>
+        <div class="change-options" id="changeOptions" role="listbox" aria-label="选择五星角色" hidden></div>
+      </div>
+      <button class="control-button" id="startButton" type="button">重新抽取</button>
+      <button class="control-secondary" id="pauseButton" type="button">暂停动画</button>
+      <button class="control-secondary" id="resetButton" type="button">重置</button>
+      <span class="status" id="status" aria-live="polite">待机</span>
+    </footer>
+  </main>
+
+  <script>
+    const page = document.getElementById("page");
+    const message = document.getElementById("message");
+    const messageInput = document.getElementById("messageInput");
+    const startButton = document.getElementById("startButton");
+    const changePicker = document.getElementById("changePicker");
+    const changeButton = document.getElementById("changeButton");
+    const changeOptions = document.getElementById("changeOptions");
+    const pauseButton = document.getElementById("pauseButton");
+    const resetButton = document.getElementById("resetButton");
+    const status = document.getElementById("status");
+    const hint = document.getElementById("hint");
+    const resultScene = document.getElementById("resultScene");
+    const resultCharacter = resultScene.querySelector(".result-character");
+    const resultPortrait = resultScene.querySelector(".result-portrait");
+    const resultName = resultScene.querySelector(".result-name");
+    const outerRing = document.getElementById("outerRing");
+    const defaultMessage = message.textContent;
+    const characterChoices = [
+      { name: "涂山小玉", message: "看到了哦，你我之间缘分的红线！", characterSrc: "gacha-assets/tushan-xiaoyu-cutout.png", portraitSrc: "gacha-assets/tushan-xiaoyu-portrait.png" },
+      { name: "佩佩", message: "诶，客人已经来了？！等一下！佩佩马上就收拾好...!", characterSrc: "gacha-assets/big/佩佩.png", portraitSrc: "gacha-assets/big/佩佩.png" },
+      { name: "法兰塔", message: "天空会证明羽翼的成长，一定会。", characterSrc: "gacha-assets/big/法兰塔.webp", portraitSrc: "gacha-assets/big/法兰塔.webp" },
+      { name: "末音", message: "聆听剑舞掀起的潮流，那是前进之风。", characterSrc: "gacha-assets/big/末音.png", portraitSrc: "gacha-assets/big/末音.png" },
+      { name: "阿比", message: "这个是好吃的，给你。然后一起玩吧。", characterSrc: "gacha-assets/big/阿比.png", portraitSrc: "gacha-assets/big/阿比.png" },
+      { name: "夏儿", message: "无论发生什么，我都一定会赶到你的身边。", characterSrc: "gacha-assets/big/夏儿.webp", portraitSrc: "gacha-assets/big/夏儿.webp" },
+      { name: "红宝石", message: "为了回应你的召唤而来--", characterSrc: "gacha-assets/big/红宝石.png", portraitSrc: "gacha-assets/big/红宝石.png" },
+      { name: "米砂", message: "叶片上的脉络预示了你我的相逢。", characterSrc: "gacha-assets/big/米砂.png", portraitSrc: "gacha-assets/big/米砂.png" },
+      { name: "兰香子", message: "您看到...我的符了吗？", characterSrc: "gacha-assets/big/兰香子.png", portraitSrc: "gacha-assets/big/兰香子.png" },
+      { name: "璐璐卡", message: "希望这份祥和能一直持续下去，这是我的心愿。", characterSrc: "gacha-assets/big/露露卡.png", portraitSrc: "gacha-assets/big/露露卡.png" },
+      { name: "姬瑟贝露", message: "我只是命令的执行者，还请您对自己的言行负责。", characterSrc: "gacha-assets/big/妮瑟贝露.png", portraitSrc: "gacha-assets/big/妮瑟贝露.png" }
+    ];
+    let selectedCharacter = characterChoices[0];
+    let completed = false;
+    let revealTimer = null;
+
+    // 更新中心文字，同时保持动画原型可以快速替换不同台词。
+    function setMessage(value) {
+      const nextMessage = value.trim() || selectedCharacter.message || defaultMessage;
+      message.textContent = nextMessage;
+      messageInput.value = nextMessage;
+    }
+
+    // 渲染五星角色单选列表，并标记当前角色。
+    function renderCharacterOptions() {
+      changeOptions.replaceChildren();
+      characterChoices.forEach((character, index) => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "change-option";
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", String(character === selectedCharacter));
+        option.dataset.index = String(index);
+        option.textContent = `（五星）【角色--${character.name}】`;
+        changeOptions.appendChild(option);
+      });
+    }
+
+    // 打开或关闭向上展开的角色选择菜单。
+    function setCharacterPickerOpen(open) {
+      changeOptions.hidden = !open;
+      changeButton.setAttribute("aria-expanded", String(open));
+    }
+
+    // 应用所选角色素材、名称和结果说明。
+    function applyCharacter(character) {
+      resultCharacter.src = character.characterSrc;
+      resultCharacter.alt = `${character.name}角色立绘`;
+      resultPortrait.src = character.portraitSrc;
+      resultPortrait.alt = "";
+      resultName.textContent = character.name;
+      resultScene.setAttribute("aria-label", `获得角色：${character.name}，五星，猛攻`);
+    }
+
+    // 选择角色后关闭菜单并重新加载整段抽取动画。
+    function selectCharacter(character) {
+      selectedCharacter = character;
+      setMessage(character.message);
+      applyCharacter(character);
+      renderCharacterOptions();
+      setCharacterPickerOpen(false);
+      startSequence();
+    }
+
+    // 重新启动方框和光效的 CSS 动画，并刷新演示状态。
+    function startSequence() {
+      setMessage(messageInput.value);
+      completed = false;
+      clearTimeout(revealTimer);
+      page.classList.add("restarting");
+      page.classList.remove("paused", "revealed");
+      resultScene.setAttribute("aria-hidden", "true");
+      resultScene.inert = true;
+      void page.offsetWidth;
+      page.classList.remove("restarting");
+      status.textContent = "观测中";
+      hint.textContent = "星轨正在收束 · 请稍候";
+      pauseButton.textContent = "暂停动画";
+      // 方框收束到约六成（方形仍在但已明显缩小）时切入角色揭晓，
+      // 旋转速度不变，只提前后续动画的接入时机。
+      revealTimer = setTimeout(revealResult, 1200);
+    }
+
+    // 方框收束到约六成时即启动角色揭晓，不等方形完全消失。
+    function revealResult() {
+      if (page.classList.contains("revealed")) return;
+      page.classList.add("revealed");
+      resultScene.setAttribute("aria-hidden", "false");
+      resultScene.inert = false;
+      status.textContent = "角色揭晓中";
+    }
+
+    // 切换整个舞台的暂停状态，便于逐帧观察光束与方框层次。
+    function togglePause() {
+      if (completed) return;
+      const paused = page.classList.toggle("paused");
+      status.textContent = paused ? "已暂停" : (page.classList.contains("revealed") ? "角色揭晓中" : "观测中");
+      pauseButton.textContent = paused ? "继续动画" : "暂停动画";
+    }
+
+    // 清除输入并将演示恢复到初始状态。
+    function resetSequence() {
+      setMessage(selectedCharacter.message);
+      startSequence();
+      page.classList.add("paused");
+      status.textContent = "待机";
+      hint.textContent = "点击下方按钮，开始一次观测";
+      pauseButton.textContent = "继续动画";
+    }
+
+    // 点击更改按钮时切换角色菜单。
+    function handleChangeButtonClick(event) {
+      event.stopPropagation();
+      setCharacterPickerOpen(changeOptions.hidden);
+    }
+
+    // 点击角色选项时应用所选素材并重启动画。
+    function handleCharacterOptionClick(event) {
+      const option = event.target.closest(".change-option");
+      if (!option) return;
+      const character = characterChoices[Number(option.dataset.index)];
+      if (character) selectCharacter(character);
+    }
+
+    // 点击菜单外部时收起角色菜单。
+    function handleDocumentClick(event) {
+      if (!changePicker.contains(event.target)) setCharacterPickerOpen(false);
+    }
+
+    renderCharacterOptions();
+    startButton.addEventListener("click", startSequence);
+    changeButton.addEventListener("click", handleChangeButtonClick);
+    changeOptions.addEventListener("click", handleCharacterOptionClick);
+    document.addEventListener("click", handleDocumentClick);
+    pauseButton.addEventListener("click", togglePause);
+    resetButton.addEventListener("click", resetSequence);
+    resultScene.addEventListener("animationend", (event) => {
+      if (event.animationName !== "portraitReveal") return;
+      completed = true;
+      status.textContent = `已获得${selectedCharacter.name}`;
+      pauseButton.textContent = "展示完成";
+    });
+    messageInput.addEventListener("change", (event) => setMessage(event.target.value));
+    messageInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") setMessage(event.target.value);
+    });
+
+    // 生成随机分布的樱花瓣，营造飘落氛围（负延迟让开场时就有花瓣在半空）。
+    const petalsLayer = document.getElementById("petals");
+    for (let i = 0; i < 16; i++) {
+      const petal = document.createElement("i");
+      petal.style.setProperty("--x", (Math.random() * 100).toFixed(1) + "vw");
+      petal.style.setProperty("--t", (7 + Math.random() * 7).toFixed(1) + "s");
+      petal.style.setProperty("--d", (-Math.random() * 14).toFixed(1) + "s");
+      petal.style.setProperty("--sw", (Math.random() * 16 - 8).toFixed(1) + "vw");
+      petal.style.setProperty("--s", (0.55 + Math.random() * 0.85).toFixed(2));
+      petal.style.setProperty("--o", (0.35 + Math.random() * 0.45).toFixed(2));
+      petalsLayer.appendChild(petal);
+    }
+
+    Promise.all(Array.from(resultScene.querySelectorAll("img"), (img) => img.decode().catch(() => {}))).then(startSequence);
+  </script>
+</body>
+</html>

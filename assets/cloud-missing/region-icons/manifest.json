@@ -1,0 +1,130 @@
+{
+ "files": {
+  "https://patchwiki.biligame.com/images/ap/thumb/0/05/bttp92slaieu81pd37gf33utjtcrblc.png/150px-Tex_icon_group_large_01.png": {
+   "status": "success",
+   "note": "辰王朝",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_01.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_01.png",
+   "bytes": 19405,
+   "downloadedAt": "2026-11-24T01:28:41"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/3/34/o4mxa10mddlvg0ztg54ifz8bihoun79.png/150px-Tex_icon_group_large_02.png": {
+   "status": "success",
+   "note": "罗吉亚帝国",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_02.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_02.png",
+   "bytes": 16350,
+   "downloadedAt": "2026-11-24T01:28:42"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/9/97/kwpozyfz2e4jfzgsb5th0jfvo0eefys.png/150px-Tex_icon_group_large_03.png": {
+   "status": "success",
+   "note": "罗吉尼亚联邦",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_03.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_03.png",
+   "bytes": 16847,
+   "downloadedAt": "2026-11-24T01:28:42"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/7/78/0lo1pel6hbr1o1cmms0b011fifxgcoh.png/150px-Tex_icon_group_large_04.png": {
+   "status": "success",
+   "note": "祈云",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_04.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_04.png",
+   "bytes": 17611,
+   "downloadedAt": "2026-11-24T01:28:43"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/5/5a/ltl760vl2m5kb29qgzmlrxshbyivgrs.png/150px-Tex_icon_group_large_06.png": {
+   "status": "success",
+   "note": "洛斯兰瑟",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_06.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_06.png",
+   "bytes": 14827,
+   "downloadedAt": "2026-11-24T01:28:44"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/6/66/g444yv042athlbc16kbd52pyr5tvu2m.png/150px-Tex_icon_group_large_07.png": {
+   "status": "success",
+   "note": "阿瓦利安",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_07.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_07.png",
+   "bytes": 16780,
+   "downloadedAt": "2026-11-24T01:28:44"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/1/1c/nzukhoz75gnz291lzwy05ztzywzdb3q.png/150px-Tex_icon_group_large_08.png": {
+   "status": "success",
+   "note": "夏露露村",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_08.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_08.png",
+   "bytes": 19070,
+   "downloadedAt": "2026-11-24T01:28:45"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/a/a2/ootitaqngbqn02mohdrbor9u50k8bdt.png/150px-Tex_icon_group_large_09.png": {
+   "status": "success",
+   "note": "断风磐",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_09.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_09.png",
+   "bytes": 14725,
+   "downloadedAt": "2026-11-24T01:28:46"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/7/78/gf1jn2gt7ep7sboybipqdhk9ddwgmkq.png/150px-Tex_icon_group_large_10.png": {
+   "status": "success",
+   "note": "弗利斯城邦",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_10.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_10.png",
+   "bytes": 17161,
+   "downloadedAt": "2026-11-24T01:28:46"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/3/35/lo8oy77xhlcjl9eg1tveun5l0bh5rxb.png/150px-Tex_icon_group_large_18.png": {
+   "status": "success",
+   "note": "青华乡",
+   "file": "assets/cloud-missing/region-icons/资料图/150px-Tex_icon_group_large_18.png",
+   "cloudPath": "images/detail-assets/资料图/150px-Tex_icon_group_large_18.png",
+   "bytes": 16522,
+   "downloadedAt": "2026-11-24T01:28:47"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/6/6c/0x4wcgylf9yhdriw7pg10za62t6v4dy.png/469px-%E6%96%B0%E8%8A%BD%E5%B1%B1%E8%B0%B7%E4%BB%8B%E7%BB%8D.png": {
+   "status": "success",
+   "note": "新芽山谷（官网介绍图）",
+   "file": "assets/cloud-missing/region-icons/资料图/469px-新芽山谷介绍.png",
+   "cloudPath": "images/detail-assets/资料图/469px-新芽山谷介绍.png",
+   "bytes": 255483,
+   "downloadedAt": "2026-11-24T01:28:47"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/9/9a/f274kxvqsa3sa8xmnm249yuh5ufrvqw.png/468px-%E9%95%9C%E8%8A%B1%E6%B4%B2%E4%BB%8B%E7%BB%8D.png": {
+   "status": "success",
+   "note": "镜花洲（官网介绍图）",
+   "file": "assets/cloud-missing/region-icons/资料图/468px-镜花洲介绍.png",
+   "cloudPath": "images/detail-assets/资料图/468px-镜花洲介绍.png",
+   "bytes": 266189,
+   "downloadedAt": "2026-11-24T01:28:48"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/c/cb/5zveutju2a2cm5oyjl37bm3i2kfexuq.png/518px-feilisi.f9679f5c.png": {
+   "error": "HTTPError: HTTP Error 404: Not Found",
+   "category": "资料图",
+   "downloadedAt": "2026-11-24T01:28:49"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/8/8f/2rcwk1s6xk53ley1sml75xunfkboar0.png/518px-Lebe.1093428a.png": {
+   "status": "success",
+   "note": "勒布（官网概念图）",
+   "file": "assets/cloud-missing/region-icons/资料图/518px-Lebe.1093428a.png",
+   "cloudPath": "images/detail-assets/资料图/518px-Lebe.1093428a.png",
+   "bytes": 238306,
+   "downloadedAt": "2026-11-24T01:28:50"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/7/7e/5ow18x2x6shx93t95amjvnhvtab0sne.png/600px-%E5%AE%98%E7%BD%91%E4%B8%96%E7%95%8C%E5%9C%B0%E5%9B%BE.png": {
+   "status": "success",
+   "note": "普罗米利亚大陆（官网世界地图）",
+   "file": "assets/cloud-missing/region-icons/资料图/600px-官网世界地图.png",
+   "cloudPath": "images/detail-assets/资料图/600px-官网世界地图.png",
+   "bytes": 581798,
+   "downloadedAt": "2026-11-24T01:28:50"
+  },
+  "https://patchwiki.biligame.com/images/ap/thumb/c/cb/5zveutju2a2cm5oyjl37bm3i2kfexuq.png/518px-Feilisi.f9679f5c.png": {
+   "status": "success",
+   "note": "弗利斯（官网概念图）",
+   "file": "assets/cloud-missing/region-icons/资料图/518px-Feilisi.f9679f5c.png",
+   "cloudPath": "images/detail-assets/资料图/518px-Feilisi.f9679f5c.png",
+   "bytes": 265822,
+   "downloadedAt": "2026-11-24T01:29:57"
+  }
+ },
+ "generatedAt": "2026-11-24T01:29:57"
+}

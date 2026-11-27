@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f1ee">
+  <title>星原观测 · 抽卡模拟</title>
+  <style>
+    :root { color-scheme: light; --ink:#243449; --muted:#75808d; --line:#e2e5e5; --paper:#fffefa; --bg:#f3f4f0; --accent:#88739c; --soft:#eee9f2; --gold:#a47727; --purple:#865da5; --blue:#56809b; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif; }
+    button,select { font:inherit; }
+    button { cursor:pointer; }
+    button:disabled { cursor:not-allowed; opacity:.45; }
+    button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible { outline:3px solid #5c98b4; outline-offset:3px; }
+    [hidden] { display:none !important; }
+    h1,h2,h3,p { margin:0; }
+    .overline { color:var(--muted); letter-spacing:2px; font-size:10px; }
+
+    /* ============ 沉浸式卡池场景 ============ */
+    .scene { position:relative; overflow:hidden; min-height:max(620px, 100vh); background:linear-gradient(112deg, #fbf9f4 0%, var(--soft) 52%, color-mix(in srgb, var(--accent) 16%, #fdfcf9) 100%); }
+    .scene::before { content:""; position:absolute; inset:0; background:radial-gradient(58% 74% at 34% 62%, #ffffffcc 0%, transparent 70%); pointer-events:none; }
+    .scene-art { position:absolute; inset:0; background-repeat:no-repeat; pointer-events:none; }
+    .scene-art[data-mode="contain"] { background-size:auto 96%; background-position:24% 100%; }
+    .scene-art[data-mode="cover"] { background-size:cover; background-position:center 22%; }
+
+    /* ============ 封面合成：柔化背景（灵子卡面底图）+ 官方相框卡 ============ */
+    .scene-bg { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+    .scene-bg i { position:absolute; inset:-12%; display:block; background-repeat:no-repeat; background-position:center 44%; background-size:cover; filter:blur(17px) saturate(1.14) brightness(1.05); transform:scale(1.04); opacity:0; transition:opacity .55s ease; }
+    .scene-bg i[data-on="1"] { opacity:1; }
+    .scene-bg::after { content:""; position:absolute; inset:0; background:radial-gradient(74% 84% at 38% 52%, #ffffff5e 0%, #ffffff1f 44%, #ffffff00 78%); }
+    .scene-bg::before { content:""; position:absolute; inset:0; background:linear-gradient(100deg, #ffffff8c 0%, #ffffff00 30%, #ffffff00 62%, #fffcf599 90%); }
+    .scene[data-cover="1"]::before { background:radial-gradient(58% 74% at 34% 62%, #ffffff7a 0%, transparent 70%); }
+
+    .scene-cards { position:absolute; inset:0; overflow:hidden; pointer-events:none; opacity:0; transition:opacity .5s ease; }
+    .scene-cards[data-on="1"] { opacity:1; }
+    .cover-stage { position:absolute; left:var(--stage-x, 44%); top:var(--stage-y, 49%); width:0; height:0; font-size:clamp(9px, .95vw, 18px); }
+    .cover-stage::before { content:""; position:absolute; left:0; top:0; width:46em; height:34em; transform:translate(-50%,-50%); background:radial-gradient(closest-side, #ffffff96, #ffffff00 72%); border-radius:50%; }
+    .cover-card { position:absolute; left:0; top:0; width:calc(var(--w, 18) * 1em); transform:translate(-50%,-50%) translate(calc(var(--x, 0) * 1em), calc(var(--y, 0) * 1em)) rotate(calc(var(--r, 0) * 1deg)); opacity:var(--o, 1); }
+    .cover-card img { display:block; width:100%; height:auto; filter:drop-shadow(0 16px 30px rgba(44,34,66,.26)); }
+    .cover-card[data-main="1"] img { filter:drop-shadow(0 22px 44px rgba(44,34,66,.32)); }
+    @media (max-width:1400px) { .cover-card[data-far="1"] { display:none; } }
+    .scene-face { position:absolute; inset:0; background-repeat:no-repeat; background-size:auto 112%; background-position:86% -6%; opacity:.16; filter:saturate(.9); -webkit-mask-image:linear-gradient(100deg, transparent 34%, #000 72%); mask-image:linear-gradient(100deg, transparent 34%, #000 72%); pointer-events:none; }
+    .scene-glyph { position:absolute; right:4%; bottom:-10%; font:52vh/1 Georgia,serif; color:var(--accent); opacity:.07; pointer-events:none; }
+    .scene-grain { position:absolute; inset:0; width:100%; height:100%; z-index:1; opacity:.05; mix-blend-mode:multiply; pointer-events:none; }
+    .scene-veil { position:absolute; inset:0; z-index:1; background:linear-gradient(94deg, rgba(251,248,242,0) 44%, rgba(250,246,238,.5) 62%, rgba(250,246,238,.94) 78%); pointer-events:none; }
+    .scene-theme { position:absolute; z-index:2; left:max(23%, 352px); bottom:10%; text-align:left; pointer-events:none; }
+    .scene-theme .en { color:#ffffffd9; letter-spacing:5px; font-size:13px; text-shadow:0 1px 10px #24304d66; }
+    .scene-theme .zh { font-family:"Songti SC","SimSun",serif; font-size:clamp(30px,3vw,44px); font-weight:600; letter-spacing:6px; margin:4px 0 6px; }
+    .scene-theme .cap { font-size:12px; letter-spacing:2px; }
+    .scene-theme[data-onart="1"]::before { content:""; position:absolute; inset:-22px -34px; z-index:-1; background:radial-gradient(closest-side, rgba(36,44,66,.2), rgba(36,44,66,.08) 62%, transparent); filter:blur(8px); }
+    .scene-theme[data-onart="1"] .zh { color:#fff; text-shadow:0 2px 20px #182034a6, 0 0 6px #18203459; }
+    .scene-theme[data-onart="1"] .cap { color:#f6e6c2; text-shadow:0 1px 12px #18203499, 0 0 6px #18203440; }
+    .scene-theme[data-onart="1"] .en { color:#fff; text-shadow:0 1px 12px #18203499; }
+    .scene-theme[data-onart="0"] .zh { color:var(--accent); }
+    .scene-theme[data-onart="0"] .en, .scene-theme[data-onart="0"] .cap { color:#8d8779; }
+
+    .scene-top { position:absolute; z-index:3; top:18px; left:24px; right:24px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .brand-chip { display:flex; align-items:center; gap:10px; background:rgba(30,36,52,.5); color:#fdfcf7; backdrop-filter:blur(8px); border-radius:999px; padding:8px 18px 8px 14px; font-size:13px; letter-spacing:2px; }
+    .brand-chip .mark { color:#f0d9a6; font-size:16px; }
+    .brand-chip small { font-size:10px; opacity:.72; letter-spacing:1px; }
+    .scene-top-right { display:flex; align-items:center; gap:14px; }
+    .storage-state { color:#5d6774; font-size:11px; background:#fffdf8c9; border-radius:999px; padding:6px 14px; backdrop-filter:blur(6px); }
+    .storage-state::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:#a6bdab; margin-right:7px; }
+
+    /* 左侧卡池列表：深色圆角矩形 + 三层文字（对齐官方） */
+    .pool-rail { position:absolute; z-index:3; left:24px; top:54%; transform:translateY(-50%); display:grid; gap:14px; width:300px; }
+    .pool-chip { position:relative; display:flex; align-items:center; gap:14px; text-align:left; border:1px solid rgba(255,255,255,.22); border-radius:22px; padding:8px 30px 8px 8px; background:rgba(40,46,66,.55); color:#f5f3ed; backdrop-filter:blur(10px); box-shadow:0 6px 18px #1c274026; transition:transform .18s, background .18s; }
+    .pool-chip:hover { transform:translateX(3px); }
+    .pool-chip .en { display:block; font-size:9px; letter-spacing:2.5px; color:#ffffffb8; margin-bottom:2px; }
+    .pool-chip strong { display:block; font-size:19px; font-weight:600; letter-spacing:2px; color:#fff; }
+    .pool-chip .cap { position:absolute; left:94px; bottom:-5px; font-size:9px; letter-spacing:2px; color:#d6d3cd; text-shadow:0 1px 4px #1c274099; white-space:nowrap; }
+    .pool-chip.active::after { content:"▶"; position:absolute; right:13px; top:50%; transform:translateY(-50%); font-size:10px; color:#fff; }
+    .pool-thumb { width:72px; height:72px; flex-shrink:0; border-radius:16px; object-fit:cover; object-position:center; border:1px solid rgba(255,255,255,.35); background:var(--pool-soft, #e8e4ee); }
+    .pool-thumb[data-fit="contain"] { object-fit:contain; padding:2px; }
+    span.pool-thumb { display:grid; place-items:center; font:26px Georgia,serif; color:var(--pool-color, #757); }
+    .pool-chip.active { background:color-mix(in srgb, var(--pool-color) 46%, #ffffffd9); border-color:#ffffff; transform:scale(1.05); box-shadow:0 10px 26px #1c27402e; }
+    .pool-chip.active .en, .pool-chip.active strong { color:#fff; }
+    .pool-chip.active .cap { color:#fff; opacity:.8; }
+
+    /* 右侧信息浮层 */
+    .scene-info { position:absolute; z-index:2; right:4.5%; top:50%; transform:translateY(-52%); width:min(420px, 38%); text-align:center; }
+    .scene-info::before { content:""; position:absolute; left:50%; top:44%; width:640px; height:640px; transform:translate(-50%,-50%); border:1px solid #d5c9b8; border-radius:50%; opacity:.5; pointer-events:none; }
+    .scene-info .overline { color:#8b8271; }
+    .pool-title { font-family:"Songti SC","SimSun",serif; font-size:clamp(40px, 4.6vw, 62px); font-weight:700; letter-spacing:6px; color:var(--accent); margin:8px 0 12px; text-shadow:0 2px 18px #ffffffb8; }
+    .pool-tag { display:inline-flex; align-items:center; gap:7px; background:linear-gradient(120deg, color-mix(in srgb, var(--accent) 72%, #fff) 0%, var(--accent) 70%); color:#fdfcf8; border-radius:999px; padding:5px 16px; font-size:12px; letter-spacing:2px; box-shadow:0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
+    .info-divider { position:relative; height:1px; margin:18px 0 16px; background:linear-gradient(to right, transparent 0%, #c8a86b99 22%, #c8a86b99 82%, transparent 100%); }
+    .info-divider i { position:absolute; right:-4px; top:-7px; font-style:normal; font-size:12px; color:#b98f3e; }
+    .pool-desc { margin-top:14px; color:#6d6a72; text-shadow:0 1px 8px #fff9; }
+    .odds-line { margin-top:14px; font-size:12.5px; color:#7a7681; }
+    .odds-line b { font-weight:600; margin:0 2px; }
+    .up-block { margin-top:16px; text-align:right; }
+    .up-faces { display:flex; gap:14px; justify-content:flex-end; }
+    .up-face { display:grid; justify-items:center; gap:4px; }
+    .up-face img, .up-face b { width:52px; height:52px; border-radius:50%; object-fit:cover; object-position:top center; border:2px solid var(--purple); box-shadow:0 4px 12px #865da52e; background:#f4eff8; }
+    .up-face b { display:grid; place-items:center; font:20px Georgia,serif; color:var(--purple); font-weight:400; }
+    .up-face i { font-style:normal; font-size:10px; color:#8b828e; }
+    .up-caption { margin-top:8px; font-size:11px; letter-spacing:2px; color:#a094ab; }
+    .up-caption::before, .up-caption::after { content:"—"; color:#c9bed2; margin:0 8px; }
+    .guarantee { margin-top:14px; display:grid; gap:4px; font-size:13.5px; font-weight:600; }
+    .guarantee .gold-line { color:var(--gold); }
+    .guarantee .purple-line { color:var(--purple); }
+
+    /* 左下角功能入口 */
+    .scene-corner { position:absolute; z-index:3; left:24px; bottom:24px; display:grid; gap:10px; justify-items:start; }
+    .corner-buttons { display:flex; gap:10px; }
+    .corner-button { display:flex; align-items:center; gap:8px; border:1px solid #ffffff90; background:#fffdf8b8; color:#4c4a55; backdrop-filter:blur(6px); border-radius:999px; padding:9px 20px; font-size:12.5px; box-shadow:0 6px 18px #1c27401a; }
+    .corner-button:hover { background:#fffdf8; }
+    .corner-button .dot { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:color-mix(in srgb, var(--accent) 14%, #fff); color:var(--accent); font-size:12px; }
+    .corner-note { font-size:10.5px; color:#8d877f; }
+
+    /* 右下角抽卡按钮 */
+    .scene-actions { position:absolute; z-index:3; right:5%; bottom:26px; display:flex; align-items:stretch; gap:14px; }
+    .gacha-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:204px; border-radius:999px; padding:15px 30px; box-shadow:0 14px 34px #1c274033; outline:1px solid #e8ddc6; outline-offset:3px; transition:transform .15s, filter .15s; }
+    .gacha-btn:hover:not(:disabled) { transform:translateY(-2px); filter:brightness(1.03); }
+    .gacha-btn .line { display:flex; align-items:center; gap:9px; font-size:18px; font-weight:600; letter-spacing:2px; }
+    .gacha-btn .line .vsep { width:0; height:24px; margin:0 6px; border-left:1px dashed currentColor; opacity:.45; }
+    .gacha-btn .line .spark { font-family:Georgia,serif; font-size:14px; }
+    .gacha-btn .line .count { font-family:Georgia,serif; font-size:20px; }
+    .gacha-btn small { font-size:10px; opacity:.66; letter-spacing:1px; }
+    .gacha-btn.solo { background:#fffdf8d9; border:1px solid #ffffff; color:#5a5560; }
+    .gacha-btn.solo .spark, .gacha-btn.solo .count { color:var(--gold); }
+    .gacha-btn.golden { background:linear-gradient(135deg, #f9e79a 0%, #eecf5e 55%, #e0ba4a 100%); border:1px solid #f3dfa0; color:#5d4423; }
+    .gacha-btn.golden .spark { color:#8a6420; }
+
+    /* ============ 首屏下方的统计与结果 ============ */
+    .page { max-width:1200px; margin:0 auto; padding:26px 30px 60px; }
+    .panel { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:22px; }
+    .section-title { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:24px 0 12px; }
+    .section-title h2 { font-size:16px; font-weight:500; }
+    .section-title small { color:var(--muted); font-size:11px; }
+    .below-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:26px; }
+    .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .metric { border-right:1px solid var(--line); }
+    .metric:last-child { border:0; }
+    .metric span { color:var(--muted); font-size:11px; }
+    .metric b { display:block; font-weight:500; font-size:27px; margin:3px 0; font-variant-numeric:tabular-nums; }
+    .gold { color:var(--gold); }
+    .purple { color:var(--purple); }
+    .progress-label { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:var(--muted); margin:18px 0 7px; }
+    .progress-label b { color:var(--ink); font-weight:500; }
+    .progress { height:5px; background:#eeeef0; border-radius:10px; overflow:hidden; }
+    .progress i { display:block; height:100%; background:var(--accent); border-radius:10px; width:0; }
+    .pity-note { margin-top:10px; font-size:11px; color:var(--muted); }
+    .result-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+    .result-card { position:relative; padding:13px 12px; border:1px solid #dbe2e6; border-top:3px solid #9eafbb; background:#fafcfd; border-radius:6px; min-width:0; }
+    .result-card.rarity-5 { background:#fffbf0; border-color:#dfc999; border-top-color:#bf9248; }
+    .result-card.rarity-4 { background:#faf6fe; border-color:#ded0e9; border-top-color:#9874b6; }
+    .card-top { display:flex; justify-content:space-between; color:#84919c; font-size:10px; }
+    .rarity-5 .stars { color:var(--gold); }
+    .rarity-4 .stars { color:var(--purple); }
+    .result-symbol { font-size:27px; margin:12px 0 7px; color:#9cabb4; font-family:Georgia,serif; }
+    .rarity-5 .result-symbol { color:#be9959; }
+    .rarity-4 .result-symbol { color:#a084b6; }
+    .result-card h3 { font-size:12px; font-weight:500; overflow-wrap:anywhere; }
+    .result-card small { font-size:10px; color:var(--muted); display:block; margin-top:5px; }
+    .empty { text-align:center; color:var(--muted); padding:38px 18px; border:1px dashed #dce1df; background:#fafbf8; border-radius:8px; }
+    .empty .empty-symbol { display:block; font:36px Georgia,serif; color:#bcc5c5; margin-bottom:9px; }
+    .empty small { display:block; font-size:11px; margin-top:5px; }
+    .result-note { font-size:11px; color:var(--muted); margin-top:10px; }
+    .footer-note { display:flex; flex-wrap:wrap; gap:5px 16px; justify-content:space-between; margin-top:26px; padding-top:16px; border-top:1px solid var(--line); font-size:10px; color:#89918f; }
+
+    /* ============ 观测记录页 ============ */
+    .history-head { display:flex; align-items:center; justify-content:space-between; gap:15px; margin:5px 0 20px; }
+    .history-head h1 { font-family:"Songti SC","SimSun",serif; font-size:27px; font-weight:600; letter-spacing:3px; color:var(--accent); margin-top:5px; }
+    .history-head p { font-size:12px; color:var(--muted); margin-top:4px; }
+    .history-actions { display:flex; gap:10px; }
+    .filter-tabs { display:flex; gap:8px; flex-wrap:wrap; margin:18px 0; }
+    .filter-tab { border:1px solid var(--line); background:var(--paper); padding:7px 12px; border-radius:5px; color:var(--muted); font-size:12px; }
+    .filter-tab.active { color:#f3e1bc; background:#253d50; border-color:#253d50; }
+    .history-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:18px; }
+    .history-metrics .panel { padding:15px 18px; }
+    .history-metrics span { color:var(--muted); font-size:11px; }
+    .history-metrics strong { display:block; font-size:24px; font-weight:500; margin-top:4px; font-variant-numeric:tabular-nums; }
+    .collection { display:flex; gap:10px; flex-wrap:wrap; max-height:290px; overflow:auto; padding:2px; }
+    .collection-card { width:146px; border:1px solid var(--line); border-left:3px solid #c5a05d; padding:11px 12px; background:#fffdf5; border-radius:5px; }
+    .collection-card.four { background:#faf7fe; border-left-color:#a084b6; }
+    .collection-card strong { display:block; font-size:12px; font-weight:500; }
+    .collection-card small { display:block; color:var(--muted); font-size:10px; margin-top:4px; }
+    .collection-card b { display:block; font-size:13px; font-weight:500; margin-top:6px; }
+    .table-scroll { overflow:auto; }
+    table { width:100%; border-collapse:collapse; text-align:left; font-size:12px; white-space:nowrap; }
+    th { color:var(--muted); font-weight:400; background:#f6f6f2; }
+    th,td { padding:11px 13px; border-bottom:1px solid var(--line); }
+    tbody tr:last-child td { border-bottom:0; }
+    .table-button { border:0; background:none; padding:0; color:var(--blue); font:inherit; text-decoration:underline; text-underline-offset:3px; }
+    .table-bar { display:flex; gap:12px; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+    select { border:1px solid var(--line); border-radius:4px; background:var(--paper); padding:6px 10px; color:var(--ink); font-size:12px; }
+    .pagination { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:14px; color:var(--muted); font-size:11px; }
+    .pagination .button { padding:5px 11px; font-size:11px; }
+
+    /* ============ 弹层与提示 ============ */
+    .button { border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); padding:9px 15px; }
+    .button:hover:not(:disabled) { filter:brightness(.97); }
+    .button.primary { background:#253d50; border-color:#253d50; color:white; }
+    .button.danger { border-color:#b76d61; background:#b76d61; color:white; }
+    dialog { width:min(760px,calc(100% - 28px)); max-height:88vh; padding:0; border:1px solid #d6dcd8; border-radius:12px; color:var(--ink); background:var(--paper); box-shadow:0 25px 90px #12213240; }
+    dialog[open] { display:flex; flex-direction:column; }
+    dialog::backdrop { background:#14223891; backdrop-filter:blur(3px); }
+    dialog:focus { outline:none; }
+    .dialog-head { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:19px 24px; background:var(--paper); border-bottom:1px solid var(--line); flex:0 0 auto; }
+    .dialog-head h2 { font-size:18px; font-weight:500; }
+    .icon-button { background:none; border:1px solid var(--line); color:var(--muted); border-radius:50%; width:30px; height:30px; font-size:20px; line-height:1; }
+    .dialog-head .icon-button { width:26px; height:26px; border-color:transparent; font-size:17px; color:#9aa3ab; transition:color .2s ease, background .2s ease; }
+    .dialog-head .icon-button:hover { color:var(--ink); background:#f1efe9; }
+    .dialog-body { padding:22px 24px; overflow-y:auto; min-height:0; }
+    .dialog-body h3 { font-weight:500; font-size:14px; margin:19px 0 8px; }
+    .dialog-body h3:first-child { margin-top:0; }
+    .dialog-body p,.dialog-body li { color:#68747e; font-size:12px; line-height:1.9; }
+    .dialog-body ol,.dialog-body ul { margin:8px 0; padding-left:20px; }
+    .callout { background:#f8f2e4; color:#92733c !important; padding:12px 14px; border-left:2px solid #c9a76c; border-radius:3px; margin-top:16px; }
+
+    /* ============ 观测详情：基础规则 / 名单 ============ */
+    .rule-lead { display:flex; flex-wrap:wrap; gap:6px 22px; margin:2px 0 15px; }
+    .rule-lead span { font-size:13px; letter-spacing:.2px; }
+    .rule-lead .k5 { color:#8a5aa8; }
+    .rule-lead .k4 { color:#4a7cb8; }
+    .rule-lead .k3 { color:#8a9299; }
+    .rule-p { margin:0 0 12px; color:#4f5a64 !important; font-size:13px !important; line-height:2 !important; }
+    .rule-p:last-child { margin-bottom:0; }
+    .rule-note { margin:20px 0 8px; font-size:12px; color:#8b939b; letter-spacing:.4px; }
+    .rule-list { border-top:1px solid #eceae4; }
+    .rule-group { padding:11px 0; border-bottom:1px solid #eceae4; }
+    .rule-group:last-child { border-bottom:0; padding-bottom:0; }
+    .rule-label { margin-bottom:4px; font-size:12px; color:#8b939b; }
+    .rule-names { font-size:14px; line-height:1.85; color:#3f4a55; overflow-wrap:anywhere; }
+    .rule-edge { margin-top:20px; padding-top:4px; border-top:1px solid #eceae4; }
+    .rule-edge .rule-p { color:#6d7883 !important; font-size:12px !important; line-height:1.95 !important; }
+    details { margin-top:12px; border:1px solid var(--line); border-radius:5px; padding:10px 12px; }
+    summary { font-size:12px; cursor:pointer; }
+    details p { margin-top:8px; }
+    .dialog-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:22px; }
+    .toast { position:fixed; z-index:20; left:50%; bottom:24px; transform:translateX(-50%); color:#fff; background:#253d50; box-shadow:0 8px 30px #18283b30; border-radius:6px; padding:12px 20px; width:max-content; max-width:calc(100% - 32px); font-size:12px; text-align:center; }
+    .storage-warning { margin-top:16px; background:#fff2d9; border:1px solid #e2c58f; padding:12px 16px; border-radius:6px; font-size:12px; color:#85672b; }
+    @media (prefers-reduced-motion:no-preference) { .result-card { animation:appear .2s ease-out; } @keyframes appear { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } } }
+
+    @media (max-width:1100px) {
+      .scene-info { width:min(360px, 44%); right:4%; }
+      .pool-rail { width:240px; }
+    }
+    @media (max-width:900px) {
+      .scene { min-height:0; padding:84px 20px 26px; display:grid; gap:20px; }
+      .scene-top { top:14px; left:16px; right:16px; }
+      .pool-rail { position:static; transform:none; width:auto; display:flex; overflow-x:auto; padding:2px 2px 8px; }
+      .pool-chip { flex-shrink:0; }
+      .pool-chip .cap { display:none; }
+      .pool-chip.active { transform:none; }
+      .scene-info { position:static; transform:none; width:auto; }
+      .scene-art[data-mode="contain"] { background-size:130vw auto; background-position:60% bottom; opacity:.5; }
+      .scene-bg { display:block; opacity:.42; }
+      .scene-bg i { filter:blur(20px) saturate(1.08); }
+      .scene-cards { display:none; }
+      .scene-face, .scene-glyph { display:none; }
+      .scene-veil { background:none; }
+      .scene-theme { position:static; margin:-6px 0 2px; }
+      .scene-theme .en { color:#8d8779; text-shadow:none; }
+      .scene-theme .zh { color:var(--accent) !important; text-shadow:none; }
+      .scene-theme .cap { color:#8d8779 !important; text-shadow:none; }
+      .scene-corner { position:static; }
+      .scene-actions { position:static; justify-content:stretch; }
+      .gacha-btn { flex:1; min-width:0; }
+      .page { padding:20px 16px 50px; }
+      .metrics { gap:8px; } .result-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .result-card:last-child:nth-child(odd) { grid-column:1 / -1; }
+      .history-metrics { grid-template-columns:repeat(2,1fr); gap:8px; }
+      .history-head { align-items:flex-start; flex-wrap:wrap; }
+      .collection-card { width:calc(50% - 5px); }
+      .dialog-head { padding:15px 18px; } .dialog-body { padding:18px; } .dialog-head h2 { font-size:16px; }
+    }
+  </style>
+</head>
+<body>
+  <section id="draw-view" aria-label="抽卡模拟">
+    <div class="scene" id="scene" data-cover="0">
+      <div class="scene-bg" id="scene-bg" aria-hidden="true"><i id="scene-bg-img" data-on="0"></i></div>
+      <div class="scene-art" id="scene-art" data-mode="contain"></div>
+      <div class="scene-cards" id="scene-cards" aria-hidden="true"><div class="cover-stage" id="cover-stage"></div></div>
+      <div class="scene-face" id="scene-face"></div>
+      <div class="scene-glyph" id="scene-glyph" aria-hidden="true"></div>
+      <div class="scene-veil" aria-hidden="true"></div>
+      <div class="scene-theme" id="scene-theme" data-onart="0">
+        <p class="en">A JOURNEY AMONG STARS</p>
+        <p class="zh" id="theme-title"></p>
+        <p class="cap" id="theme-caption"></p>
+      </div>
+      <svg class="scene-grain" aria-hidden="true"><filter id="paper-noise"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/></filter><rect width="100%" height="100%" filter="url(#paper-noise)"/></svg>
+
+      <header class="scene-top">
+        <div class="brand-chip"><span class="mark" aria-hidden="true">✦</span><span>星原观测 <small>QIBO · OBSERVATION</small></span></div>
+        <div class="scene-top-right"><span class="storage-state" id="storage-state">记录保存在本机</span></div>
+      </header>
+
+      <nav id="pool-list" class="pool-rail" aria-label="卡池列表"></nav>
+
+      <div class="scene-info">
+        <p class="overline" id="pool-overline">AZUR PROMILIA / OBSERVATION</p>
+        <h1 id="pool-title" class="pool-title"></h1>
+        <span id="pool-badge" class="pool-tag"></span>
+        <div class="info-divider" aria-hidden="true"><i>✦</i></div>
+        <p id="pool-description" class="pool-desc"></p>
+        <p class="odds-line">五星 0.8% · 四星 6% · 三星 93.2%</p>
+        <div class="up-block" id="up-block">
+          <div class="up-faces" id="up-four"></div>
+          <p class="up-caption" id="up-caption">四星 UP</p>
+        </div>
+        <div class="guarantee">
+          <span class="gold-line" id="cap-line"></span>
+          <span class="purple-line">至多 10 抽必得四星及以上</span>
+        </div>
+      </div>
+
+      <div class="scene-corner">
+        <div class="corner-buttons">
+          <button type="button" class="corner-button" id="open-rules"><span class="dot" aria-hidden="true">✦</span>观测详情</button>
+          <button type="button" class="corner-button" id="pool-history"><span class="dot" aria-hidden="true">✧</span>本池记录</button>
+          <button type="button" class="corner-button" data-view="history"><span class="dot" aria-hidden="true">☰</span>历史记录</button>
+        </div>
+        <p class="corner-note">本地概率模拟 · 非正式服规则 · 不消耗游戏资源</p>
+      </div>
+
+      <div class="scene-actions">
+        <button type="button" class="gacha-btn solo" id="draw-one"><span class="line"><span class="spark" aria-hidden="true">✦</span><span class="count">1</span><i class="vsep" aria-hidden="true"></i>观测一次</span><small>模拟消耗 160</small></button>
+        <button type="button" class="gacha-btn golden" id="draw-ten"><span class="line"><span class="spark" aria-hidden="true">✦</span><span class="count">10</span><i class="vsep" aria-hidden="true"></i>观测十次</span><small>模拟消耗 1,600</small></button>
+      </div>
+    </div>
+
+    <div class="page" hidden>
+      <div class="below-head">
+        <div class="section-title" style="margin:0"><h2>本池观测统计</h2></div>
+        <small class="overline">往下滑动查看统计与最近结果</small>
+      </div>
+      <section class="panel" aria-label="卡池统计">
+        <div class="metrics">
+          <div class="metric"><span>本池累计观测</span><b id="pool-total">0</b></div>
+          <div class="metric"><span>获得五星</span><b id="pool-five" class="gold">0</b></div>
+          <div class="metric"><span id="pity-remaining-label">距五星保底</span><b id="pity-remaining">30</b></div>
+        </div>
+        <div class="progress-label"><b id="five-progress-label">五星保底进度</b><span id="five-progress-text"></span></div>
+        <div class="progress"><i id="five-progress"></i></div>
+        <div class="progress-label"><span>四星及以上保底进度</span><span id="high-progress-text"></span></div>
+        <div class="progress"><i id="high-progress" style="background:#a3aab9"></i></div>
+        <p id="pity-note" class="pity-note"></p>
+      </section>
+      <section aria-label="本次抽卡结果">
+        <div class="section-title"><h2>星光回应之时</h2><small id="result-caption">等待新的相遇</small></div>
+        <div id="latest-results"></div>
+        <p id="result-note" class="result-note"></p>
+      </section>
+      <div id="storage-warning" class="storage-warning" role="status" hidden></div>
+      <footer class="footer-note"><span>一次观测，一份新的相遇 · 5 个卡池，同类卡池保底共享</span><span>消耗估算 = 抽数 × 160</span></footer>
+    </div>
+  </section>
+
+  <section id="history-view" hidden aria-label="抽卡历史">
+    <div class="page">
+      <div class="history-head">
+        <div><p class="overline">OBSERVATION / LOCAL HISTORY</p><h1>观测记录</h1><p>按卡池查看收藏与逐抽明细，同类卡池保底共享。</p></div>
+        <div class="history-actions"><button type="button" class="button" id="open-reset">重置数据</button><button type="button" class="button primary" data-view="draw">返回抽卡</button></div>
+      </div>
+      <nav id="history-filters" class="filter-tabs" aria-label="按卡池筛选记录"></nav>
+      <div class="history-metrics">
+        <div class="panel"><span>累计抽取</span><strong id="history-total">0</strong></div>
+        <div class="panel"><span>模拟消耗</span><strong id="history-cost">0</strong></div>
+        <div class="panel"><span>五星物品</span><strong class="gold" id="history-five">0</strong></div>
+        <div class="panel"><span>四星物品</span><strong class="purple" id="history-four">0</strong></div>
+      </div>
+      <details id="pool-overview"><summary>查看各卡池累计与保底进度</summary><div id="overview-table" class="table-scroll"></div></details>
+      <div class="section-title"><h2>五星物品 <small id="five-collection-count"></small></h2><small>角标为同池距上次五星的抽数</small></div>
+      <div id="five-collection"></div>
+      <div class="section-title"><h2>四星物品 <small id="four-collection-count"></small></h2><small>重复获得按数量汇总</small></div>
+      <div id="four-collection"></div>
+      <div class="section-title"><h2>逐抽明细</h2><small>最新记录在前</small></div>
+      <div class="panel">
+        <div class="table-bar"><span class="overline" id="detail-count"></span><label style="font-size:12px;color:var(--muted)">星级 <select id="rarity-filter"><option value="all">全部星级</option><option value="5">仅五星</option><option value="4">仅四星</option><option value="3">仅三星</option></select></label></div>
+        <div id="history-table" class="table-scroll"></div>
+        <div class="pagination"><button type="button" class="button" id="prev-page">上一页</button><span id="page-label">1 / 1</span><button type="button" class="button" id="next-page">下一页</button></div>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="rules-dialog" tabindex="-1" aria-labelledby="rules-heading">
+    <div class="dialog-head"><h2 id="rules-heading">观测详情</h2><button type="button" class="icon-button" data-close="rules-dialog" aria-label="关闭规则">×</button></div>
+    <div id="rules-body" class="dialog-body"></div>
+  </dialog>
+  <dialog id="reset-dialog" tabindex="-1" aria-labelledby="reset-heading">
+    <div class="dialog-head"><h2 id="reset-heading">重置观测数据</h2><button type="button" class="icon-button" data-close="reset-dialog" aria-label="取消重置">×</button></div>
+    <div class="dialog-body"><p id="reset-description"></p><p class="callout">重置会清除对应记录、收藏、保底和新手池次数，操作后无法恢复。</p><div class="dialog-actions"><button type="button" class="button" data-close="reset-dialog">取消</button><button type="button" class="button" id="reset-pool">仅重置本池</button><button type="button" class="button danger" id="reset-all">重置全部卡池</button></div></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script>
+    'use strict';
+
+    const STORAGE_KEY = 'qibo-observation-html-v1';
+    const PAGE_SIZE = 20;
+    const ROLE_FIVE = ['米砂', '末音', '法兰塔', '璐璐卡', '夏儿', '阿比', '红宝石', '兰香子', '姬瑟贝露', '佩佩'];
+    const ROLE_FOUR = ['诺诺', '忒拉拉', '西芙莉雅', '寒悠悠', '莉莉', '米蒂', '芃芃', '卡塔露', '枫糖', '艾妮丝'];
+    const SOUL_FIVE = ['新生', '厨房的秘密', '碧空之下', '唤灵', '羽夜的思念', '充能时间', '月下秘仪', '一梦千约', '彻底清理！', '修行中'];
+    const SOUL_FOUR = ['折纸寄情', '未来之星', '一点都不痛', '暗中观察', '星晚的追忆', '归来', '药草大丰收', '陪伴', '可以吃吗', '恶作剧前奏', '来者何人', '女仆的疗养日', '精打细算', '汁石就是力量', '狩猎姿态', '风语之愿', '失控飞行', '甜点时光', '飞行试验', '功夫是这样的！', '攀高的幼崽'];
+    const SOUL_THREE = ['森境之灵', '水境之灵', '怀疑', '五谷丰登', '禁咒', '宵祝', '分道扬镳', '屋嘟娃娃', '传承', '璇枢', '魂引', '小小木雕', '远古秘钥', '淳朴之音', '命土', '往事', '苍鹰图腾', '狼魂图腾', '夜鸮图腾', '岚境之灵', '焰境之灵', '黯星花', '残局'];
+    const UP_FOUR_ART = { '枫糖':'gacha-assets/fengtang.png', '艾妮丝':'gacha-assets/ainisi.png' };
+    const POOLS = [
+      { id:'peach', group:'limited-role', name:'桃笺为契', type:'角色限定 · 弦定观测', symbol:'桃', accent:'#98718e', soft:'#f1e7ed', cap:90, kind:'角色', up:'涂山小玉', upFour:['枫糖', '艾妮丝'], desc:'循着星光，邂逅命运中的相遇。', theme:'涂山小玉 · 角色 UP', themeTitle:'弦定之约', themeCaption:'执扇乘春 · 与你相遇', artPos:'31% 102%', artSize:'auto 90%', art:'gacha-assets/tushan-xiaoyu-full.png', artMode:'contain', face:'gacha-assets/tushan-xiaoyu-portrait.png', thumb:'gacha-assets/tushan-xiaoyu-portrait.png', cover:{ bg:'gacha-assets/soul/bg-huazhiwu.png' } },
+      { id:'silk', group:'limited-soul', name:'绯影入怀', type:'灵子限定 · 羁点观测', symbol:'绯', accent:'#837099', soft:'#ece8f2', cap:80, kind:'灵子', up:'花之舞', upFour:['折纸寄情', '未来之星', '一点都不痛'], desc:'于星光交汇之处，唤醒灵子的回响。', theme:'花之舞 · 灵子 UP', themeTitle:'羁点之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huazhiwu.png', cover:{ bg:'gacha-assets/soul/bg-huazhiwu.png', x:'45%', y:'50%', cards:[{ src:'gacha-assets/soul/card-huazhiwu.png', w:27, x:0, y:0, r:-4, z:7, main:true }] } },
+
+      { id:'beginner', group:'beginner', name:'始源观测', type:'新手观测', symbol:'始', accent:'#648c81', soft:'#e6efeb', cap:30, kind:'角色', up:null, upFour:[], desc:'自此启程，与星原的伙伴一同前行。', theme:'始源之约 · 循星而来，与你相遇', themeTitle:'始源之约', themeCaption:'循星而来 · 与你相遇', art:'gacha-assets/beginner-cover.png', artMode:'cover', thumb:'gacha-assets/beginner-cover.png', limit:30 },
+
+      { id:'standard-role', group:'standard-role', name:'恒常观测', type:'角色常驻', symbol:'恒', accent:'#6585a3', soft:'#e8eef4', cap:90, kind:'角色', up:null, upFour:[], desc:'在无垠星海，寻找属于你的回响。', theme:'恒常相伴 · 星原旅途的伙伴', themeTitle:'恒常相伴', themeCaption:'循星而来 · 与你相遇', artPos:'30% center', art:'gacha-assets/standard-cover.png', artMode:'cover', thumb:'gacha-assets/standard-cover.png' },
+      { id:'standard-soul', group:'standard-soul', name:'恒序观测', type:'灵子常驻', symbol:'序', accent:'#6d7e99', soft:'#e9edf3', cap:80, kind:'灵子', up:null, upFour:[], desc:'聆听无垠星海中的灵子之声。', theme:'灵子之约 · 与星光一同共鸣', themeTitle:'灵子之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huanling.png', cover:{ bg:'gacha-assets/soul/bg-huanling.png', x:'44%', y:'48%', cards:[
+        { src:'gacha-assets/soul/card-xiuxing.png', w:11.5, x:-20, y:-5.4, r:-37, z:3, o:.86, far:true },
+        { src:'gacha-assets/soul/card-yuexia.png', w:13, x:-15.2, y:4.8, r:-26, z:4 },
+        { src:'gacha-assets/soul/card-yimeng.png', w:16, x:-9, y:-4, r:-13, z:5 },
+        { src:'gacha-assets/soul/card-huanling.png', w:23, x:0, y:.8, r:-3, z:7, main:true },
+        { src:'gacha-assets/soul/card-xinsheng.png', w:16, x:10, y:4.4, r:12, z:5 },
+        { src:'gacha-assets/soul/card-bikong.png', w:13, x:16.4, y:-4.6, r:25, z:4 },
+        { src:'gacha-assets/soul/card-chedi.png', w:11.5, x:22, y:4.8, r:35, z:3, o:.86, far:true }
+      ] } }
+
+    ];
+    const CATALOG = buildCatalog();
+    let storageIssue = '';
+    let store = loadStore();
+    let activePoolId = 'peach';
+    let activeView = 'draw';
+    let historyPoolId = 'all';
+    let historyRarity = 'all';
+    let historyPage = 1;
+    let lastBatch = [];
+    let busy = false;
+    let toastTimer;
+    const numberFormat = new Intl.NumberFormat('zh-CN');
+    const timeFormat = new Intl.DateTimeFormat('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+
+    /** 建立带有种类、星级和名称的演示名单。 */
+    function buildCatalog() {
+      const groups = [[ROLE_FIVE, 5, '角色'], [ROLE_FOUR, 4, '角色'], [SOUL_FIVE, 5, '灵子'], [SOUL_FOUR, 4, '灵子'], [SOUL_THREE, 3, '灵子'], [['涂山小玉'], 5, '角色'], [['花之舞'], 5, '灵子']];
+      return groups.flatMap(([names, rarity, kind]) => names.map(name => ({ name, rarity, kind })));
+    }
+
+    /** 获取页面元素，供渲染及事件绑定复用。 */
+    function el(id) { return document.getElementById(id); }
+
+    /** 格式化统计数字。 */
+    function format(value) { return numberFormat.format(value); }
+
+    /** 转义用于模板输出的文本。 */
+    function escapeHtml(value) { return String(value).replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]); }
+
+    /** 创建所有卡池的独立空状态；保底计数按「同类池共享组」另行保存。 */
+    function emptyStore() {
+      return {
+        history:[],
+        pools:Object.fromEntries(POOLS.map(pool => [pool.id, { total:0, five:0, four:0, up:0, sinceFive:0, sinceHigh:0, sinceUp:0 }])),
+        groups:Object.fromEntries(POOLS.map(pool => pool.group).filter((group, index, list) => list.indexOf(group) === index).map(group => [group, { sinceFive:0, sinceUp:0 }]))
+      };
+    }
+
+    /** 取某卡池所属的保底组（同类限定池共享同一组）。 */
+    function pityOf(target, pool) {
+      const group = target.groups[pool.group] || (target.groups[pool.group] = { sinceFive:0, sinceUp:0 });
+      return group;
+    }
+
+    /** 更新指定卡池与所属保底组的计数，并为记录附加五星间隔。 */
+    function applyRecord(target, record, pool = POOLS.find(item => item.id === record.poolId)) {
+      const stats = target.pools[record.poolId];
+      const pity = pityOf(target, pool);
+      record.serial = stats.total + 1;
+      record.fiveGap = record.rarity === 5 ? pity.sinceFive + 1 : null;
+      stats.total += 1;
+      stats.sinceFive += 1;
+      stats.sinceHigh += 1;
+      stats.sinceUp += 1;
+      pity.sinceFive += 1;
+      pity.sinceUp += 1;
+      if (record.rarity === 5) { stats.five += 1; stats.sinceFive = 0; pity.sinceFive = 0; }
+      if (record.rarity === 4) stats.four += 1;
+      if (record.rarity >= 4) stats.sinceHigh = 0;
+      if (record.isUp) { stats.up += 1; stats.sinceUp = 0; pity.sinceUp = 0; }
+      target.history.push(record);
+    }
+
+    /** 从本地记录重建保底，数据损坏时保留原始存储并提示。 */
+    function loadStore() {
+      const target = emptyStore();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return target;
+        const saved = JSON.parse(raw);
+        if (saved.version !== 1 || !Array.isArray(saved.history)) throw new Error('invalid storage');
+        for (const entry of saved.history) {
+          const pool = POOLS.find(item => item.id === entry.poolId);
+          const item = CATALOG.find(candidate => candidate.name === entry.name && candidate.rarity === entry.rarity && candidate.kind === entry.kind);
+          if (!pool || !item || !Number.isSafeInteger(entry.at) || entry.at < 0 || entry.at > 8640000000000000 || (entry.rarity === 5 && entry.kind !== pool.kind)) throw new Error('invalid record');
+          if (pool.limit && target.pools[pool.id].total >= pool.limit) throw new Error('invalid beginner total');
+          applyRecord(target, { poolId:pool.id, name:item.name, rarity:item.rarity, kind:item.kind, isUp:Boolean(pool.up && item.name === pool.up), at:entry.at }, pool);
+        }
+        return target;
+      } catch (error) {
+        storageIssue = '无法读取原本的本地记录。本次可临时体验；为保留原数据，暂不覆盖保存。可在观测记录中重置全部后重新开始。';
+        return emptyStore();
+      }
+    }
+
+    /** 保存完整记录，存储失败时明确提示当前只在内存保留。 */
+    function persist() {
+      if (storageIssue.startsWith('无法读取')) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version:1, history:store.history }));
+        storageIssue = '';
+      } catch (error) {
+        storageIssue = '浏览器暂时无法保存记录（可能是存储空间不足或本地存储被禁用）。当前页面仍可使用，关闭或刷新后本次未保存的记录会丢失。';
+      }
+    }
+
+    /** 从指定名单等概率选取一个项目。 */
+    function pick(items, random) { return items[Math.floor(random() * items.length)]; }
+
+    /** 根据星级、类别及 UP 权重选择物品。 */
+    function chooseItem(pool, rarity, random) {
+      if (rarity === 3) {
+        const name = pick(SOUL_THREE, random);
+        return CATALOG.find(item => item.name === name && item.rarity === 3);
+      }
+      if (rarity === 5) {
+        // 公测口径：限定池五星 100% 为当期 UP，不歪常驻五星。
+        const name = pool.up ? pool.up : pick(pool.kind === '角色' ? ROLE_FIVE : SOUL_FIVE, random);
+        return CATALOG.find(item => item.name === name && item.rarity === 5);
+      }
+      if (pool.up && random() < .5) {
+        const name = pick(pool.upFour, random);
+        return CATALOG.find(item => item.name === name && item.rarity === 4);
+      }
+      const roleNames = ROLE_FOUR.filter(name => !pool.upFour.includes(name));
+      const soulNames = SOUL_FOUR.filter(name => !pool.upFour.includes(name));
+      const name = pick(random() < .5 ? roleNames : soulNames, random);
+      return CATALOG.find(item => item.name === name && item.rarity === 4);
+    }
+
+    /** 计算下一抽的五星概率：公测口径为前 70（灵子 60）抽 0.8%，之后逐抽递增至硬保底。 */
+    function fiveRate(pity, pool) {
+      const next = pity.sinceFive + 1;
+      const start = pool.kind === '灵子' ? 60 : 70;
+      if (next <= start) return .008;
+      if (next <= start + 10) return .008 + (next - start) * .02;
+      return Math.min(.208 + (next - start - 10) * .08, 1);
+    }
+
+    /** 执行一次概率抽取：先判五星（含 UP 硬保底），再判四星与十抽四星保底。 */
+    function rollOne(pool, target, random = Math.random, at = Date.now()) {
+      const stats = target.pools[pool.id];
+      const pity = pityOf(target, pool);
+      if (pool.limit && stats.total >= pool.limit) return null;
+      const forceUp = Boolean(pool.up && pity.sinceUp + 1 >= pool.cap);
+      const forceFive = forceUp || pity.sinceFive + 1 >= pool.cap;
+      const five = forceFive ? 1 : fiveRate(pity, pool);
+      const chance = random();
+      let rarity = chance < five ? 5 : chance < five + .06 ? 4 : 3;
+      if (rarity === 3 && stats.sinceHigh + 1 >= 10) rarity = 4;
+      const item = chooseItem(pool, rarity, random);
+      const record = { poolId:pool.id, name:item.name, kind:item.kind, rarity, isUp:Boolean(pool.up && item.name === pool.up), at };
+      applyRecord(target, record, pool);
+      return record;
+    }
+
+    /** 显示临时操作反馈。 */
+    function toast(message) {
+      clearTimeout(toastTimer);
+      el('toast').textContent = message;
+      el('toast').hidden = false;
+      toastTimer = setTimeout(() => { el('toast').hidden = true; }, 3000);
+    }
+
+    /** 完成单抽或十连，并同步结果、统计和存储。 */
+    function draw(count) {
+      if (busy) return;
+      const pool = POOLS.find(item => item.id === activePoolId);
+      const stats = store.pools[pool.id];
+      if (pool.limit && (count !== 10 || stats.total + count > pool.limit)) { toast('新手池仅可十连，累计最多 30 抽。'); return; }
+      busy = true;
+      const batch = [];
+      for (let index = 0; index < count; index += 1) batch.push(rollOne(pool, store));
+      lastBatch = batch;
+      persist();
+      renderDraw();
+      renderStorage();
+      busy = false;
+      const five = batch.filter(item => item.rarity === 5).length;
+      const four = batch.filter(item => item.rarity === 4).length;
+      toast(count === 1 ? '获得：' + batch[0].name + ' · ' + batch[0].rarity + ' 星' : '十连完成：五星 ' + five + ' 个，四星 ' + four + ' 个。');
+      el('latest-results').scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }
+
+    /** 切换抽卡和记录页面，并保留各自的选择状态。 */
+    function showView(view) {
+      activeView = view;
+      el('draw-view').hidden = view !== 'draw';
+      el('history-view').hidden = view !== 'history';
+      if (view === 'history') renderHistory();
+      else renderDraw();
+      window.scrollTo({ top:0 });
+    }
+
+    /** 切换卡池，恢复该池保底并展示其最近一次结果。 */
+    function selectPool(poolId) {
+      if (!POOLS.some(pool => pool.id === poolId)) return;
+      activePoolId = poolId;
+      lastBatch = [];
+      renderPools();
+      showView('draw');
+    }
+
+    /** 渲染左侧卡池胶囊导航。 */
+    function renderPools() {
+      el('pool-list').innerHTML = POOLS.map(pool => {
+        const active = pool.id === activePoolId;
+        const thumb = pool.thumb ? '<img class="pool-thumb" src="' + pool.thumb + '" alt="" loading="lazy">' : '<span class="pool-thumb" aria-hidden="true">' + pool.symbol + '</span>';
+        const total = store.pools[pool.id].total;
+        return '<button type="button" class="pool-chip ' + (active ? 'active' : '') + '" data-pool="' + pool.id + '" aria-pressed="' + active + '" style="--pool-color:' + pool.accent + ';--pool-soft:' + pool.soft + '">' + thumb + '<span><small class="en">OBSERVATION</small><strong>' + pool.name + '</strong></span><small class="cap">' + (pool.type.split(' · ')[1] || pool.type) + (total ? ' · ' + total + ' 抽' : '') + '</small></button>';
+      }).join('');
+    }
+
+    /** 按卡池生成名单分组：限定池五星 100% UP，四星 50% UP + 常驻对半；常驻池五星全部来自常驻名单。 */
+    function rosterGroups(pool) {
+      const groups = [];
+      if (pool.up) {
+        groups.push({ label:'UP 五星 ' + pool.kind + ' · 100%', names:[pool.up] });
+        if (pool.upFour.length) groups.push({ label:'UP 四星 ' + pool.kind + ' · 50%', names:pool.upFour });
+        groups.push({ label:'四星 角色 · 25%', names:ROLE_FOUR.filter(name => !pool.upFour.includes(name)) });
+        groups.push({ label:'四星 灵子 · 25%', names:SOUL_FOUR.filter(name => !pool.upFour.includes(name)) });
+      } else {
+        groups.push({ label:'五星 ' + pool.kind + ' · 100%', names:pool.kind === '角色' ? ROLE_FIVE : SOUL_FIVE });
+        groups.push({ label:'四星 角色 · 50%', names:ROLE_FOUR });
+        groups.push({ label:'四星 灵子 · 50%', names:SOUL_FOUR });
+      }
+      groups.push({ label:'三星 灵子 · 100%', names:SOUL_THREE });
+      return groups;
+    }
+
+    /** 生成观测详情：各池共用的基础规则在前，本池名单在后，末尾补模拟边界与口径说明。 */
+    function rulesHtml(pool, stats) {
+      const pity = pityOf(store, pool);
+      const kind = pool.kind;
+      const crystal = Math.min(Math.floor(stats.total / 10), 10) * 150;
+      const softStart = kind === '灵子' ? 60 : 70;
+      const paragraphs = pool.limit
+        ? [
+            '本池最多 30 抽，抽满必得五星角色；10 抽必得四星及以上。',
+            '本池不设概率递增，保底只在本池内计算，不与其他卡池共享。',
+            '当前已累计 ' + stats.total + ' 抽，五星 ' + stats.five + ' 个。'
+          ]
+        : [
+            pool.cap + ' 抽必得' + (pool.up ? '当期 UP 五星' : '五星') + '；10 抽必得四星及以上。',
+            '五星基础概率 0.8%，四星 6%，三星 93.2%。第 1 ~ ' + softStart + ' 抽保持 0.8%，第 ' + (softStart + 1) + ' ~ ' + (softStart + 10) + ' 抽每抽增加 2 个百分点，之后每抽增加 8 个百分点，第 ' + pool.cap + ' 抽必得。',
+            '当前连续 ' + pity.sinceFive + ' 抽未出五星，下一抽五星概率约 ' + (fiveRate(pity, pool) * 100).toFixed(1) + '%。',
+            pool.up
+              ? '本池五星 100% 为当期 UP，不会歪出任何常驻五星；四星有 50% 为 UP 四星，其余为常驻四星。'
+              : '本池五星只在下方常驻名单内产生，不会出现限定角色或限定灵子。',
+            pool.up
+              ? '保底继承：同类型限定池的五星保底计数完全共享，跨池累计，获得当期 UP 后清零。'
+              : '保底独立：常驻池与限定池、新手池互不共享保底计数。',
+            '本池累计 ' + stats.total + ' 抽，五星 ' + stats.five + ' 个' + (pool.up ? '，UP 五星 ' + stats.up + ' 个' : '') + '。抽卡道具：璀璨忆痕（不实际扣除）。',
+            '阶梯奖励：每 10 抽 150 秘虹晶，至 100 抽；本池模拟累计 ' + crystal + ' 秘虹晶，不抵扣消耗。'
+          ];
+      const groups = rosterGroups(pool).map(group => '<div class="rule-group"><div class="rule-label">' + group.label + '</div><div class="rule-names">' + group.names.join('、') + '</div></div>').join('');
+      return '<div class="rule-lead"><span class="k5">基础五星 0.8%</span><span class="k4">四星 6%</span><span class="k3">三星 93.2%</span></div>'
+        + paragraphs.map(text => '<p class="rule-p">' + text + '</p>').join('')
+        + '<p class="rule-note">类别占比与池内名单（占该星级比例）</p><div class="rule-list">' + groups + '</div>'
+        + '<div class="rule-edge"><p class="rule-note">模拟边界与口径说明</p>'
+        + '<p class="rule-p">概率与保底按公测版口径整理：0.8% / 6% 基础概率、角色池 90 抽、灵子池 80 抽硬保底、限定池五星不歪常驻、同类限定池保底继承。</p>'
+        + '<p class="rule-p">官方未公布逐抽概率表。71 抽（灵子 61 抽）后的递增幅度按「70 抽内 43.0%、80 抽内 84.1%、中位数 73 抽」反推拟合，综合五星约 1.72%，与实际可能存在细微差异。</p>'
+        + '<p class="rule-p">UP 获取奖励、重复转化语义未确认，暂不自动发放；消耗展示仍按抽数 × 160 估算。旧版演示记录不参与保底。重置历史会同时清空本地抽数、保底和新手池次数。记录仅存在当前浏览器，换浏览器或换打开地址可能不互通。</p></div>';
+    }
+
+    /** 渲染封面合成层：灵子卡面底图柔化 + 官方相框卡扇形排布。只在该池变化时重建，避免重复抽卡时图片重载。 */
+    function renderCover(pool) {
+      const cover = pool.cover || null;
+      const bgImage = el('scene-bg-img');
+      const bgUrl = cover && cover.bg ? 'url("' + cover.bg + '")' : 'none';
+      if (bgImage.style.backgroundImage !== bgUrl) bgImage.style.backgroundImage = bgUrl;
+      bgImage.dataset.on = cover && cover.bg ? '1' : '0';
+      el('scene').dataset.cover = cover ? '1' : '0';
+      const stage = el('cover-stage');
+      if (stage.dataset.pool === pool.id + ':' + Boolean(cover)) return;
+      stage.dataset.pool = pool.id + ':' + Boolean(cover);
+      stage.style.setProperty('--stage-x', (cover && cover.x) || '44%');
+      stage.style.setProperty('--stage-y', (cover && cover.y) || '49%');
+      stage.innerHTML = cover && cover.cards ? cover.cards.map(card => '<div class="cover-card" data-main="' + (card.main ? '1' : '0') + '" data-far="' + (card.far ? '1' : '0') + '" style="--w:' + card.w + ';--x:' + card.x + ';--y:' + card.y + ';--r:' + card.r + ';--o:' + (card.o || 1) + ';z-index:' + (card.z || 1) + '"><img src="' + card.src + '" alt=""></div>').join('') : '';
+      el('scene-cards').dataset.on = cover && cover.cards ? '1' : '0';
+    }
+
+    /** 渲染当前卡池、保底和最近的抽取结果。 */
+    function renderDraw() {
+      const pool = POOLS.find(item => item.id === activePoolId);
+      const stats = store.pools[pool.id];
+      const pity = pityOf(store, pool);
+      const progress = pool.up ? pity.sinceUp : pity.sinceFive;
+      document.documentElement.style.setProperty('--accent', pool.accent);
+      document.documentElement.style.setProperty('--soft', pool.soft);
+      el('scene-art').style.backgroundImage = pool.art ? 'url("' + pool.art + '")' : 'none';
+      el('scene-art').dataset.mode = pool.artMode || 'contain';
+      renderCover(pool);
+      el('scene-face').style.backgroundImage = pool.face ? 'url("' + pool.face + '")' : 'none';
+      el('scene-glyph').textContent = pool.art || pool.cover ? '' : pool.symbol;
+      el('scene-art').style.backgroundPosition = pool.artPos || '';
+      el('scene-art').style.backgroundSize = pool.artSize || '';
+      el('scene-theme').dataset.onart = pool.art || pool.cover ? '1' : '0';
+      el('theme-title').textContent = pool.themeTitle;
+      el('theme-caption').textContent = '✦ ' + pool.themeCaption;
+      el('pool-overline').textContent = 'AZUR PROMILIA / ' + (pool.up ? 'LIMITED' : 'STANDARD') + ' OBSERVATION';
+      el('pool-badge').textContent = '✦ ' + pool.type + ' ✦';
+      el('pool-title').textContent = pool.name;
+      el('pool-description').textContent = pool.desc;
+      el('up-block').hidden = !pool.up;
+      el('up-four').innerHTML = pool.upFour.map(name => {
+        const art = UP_FOUR_ART[name];
+        return art ? '<span class="up-face"><img src="' + art + '" alt="' + escapeHtml(name) + '"><i>' + escapeHtml(name) + '</i></span>' : '<span class="up-face"><b aria-hidden="true">' + escapeHtml(name[0]) + '</b><i>' + escapeHtml(name) + '</i></span>';
+      }).join('');
+      el('up-caption').textContent = '四星 UP';
+      el('cap-line').textContent = '至多 ' + pool.cap + ' 抽必得' + (pool.up ? ' UP 五星' : '五星');
+      el('pool-total').textContent = format(stats.total);
+      el('pool-five').textContent = format(stats.five);
+      el('pity-remaining-label').textContent = pool.up ? '距 UP 五星保底' : '距五星保底';
+      el('pity-remaining').textContent = pool.limit && stats.total >= pool.limit ? '已结束' : pool.cap - progress;
+      el('five-progress-label').textContent = pool.up ? 'UP 五星保底进度' : '五星保底进度';
+      el('five-progress-text').textContent = progress + ' / ' + pool.cap;
+      el('five-progress').style.width = progress / pool.cap * 100 + '%';
+      el('high-progress-text').textContent = stats.sinceHigh + ' / 10';
+      el('high-progress').style.width = stats.sinceHigh * 10 + '%';
+      el('pity-note').textContent = pool.limit ? '剩余新手观测次数：' + (pool.limit - stats.total) + ' / 30 · 提前获得五星后仍可抽满 30 次。' : pool.up ? '与同类型限定池共享保底；五星 100% 为当期 UP，不会歪出常驻五星。已获得 ' + stats.up + ' 个。' : '五星只在下方常驻名单内产生；本池保底独立计算，不与其他卡池共享。已连续 ' + pity.sinceFive + ' 抽未出五星。';
+      el('draw-one').hidden = Boolean(pool.limit);
+      el('draw-ten').disabled = Boolean(pool.limit && stats.total >= pool.limit);
+      el('draw-ten').innerHTML = pool.limit && stats.total >= pool.limit ? '新手观测已结束<small>可在记录页重置本池后重试</small>' : '<span class="line"><span class="spark" aria-hidden="true">✦</span><span class="count">10</span><i class="vsep" aria-hidden="true"></i>观测十次</span><small>模拟消耗 1,600</small>';
+      const latest = lastBatch.length && lastBatch[0].poolId === pool.id ? lastBatch : store.history.filter(item => item.poolId === pool.id).slice(-10);
+      el('result-caption').textContent = latest.length ? (lastBatch.length ? '本次结果' : '本池最近 ' + latest.length + ' 抽') + ' · 五星 ' + latest.filter(item => item.rarity === 5).length + ' / 四星 ' + latest.filter(item => item.rarity === 4).length : '等待新的相遇';
+      el('latest-results').innerHTML = latest.length ? '<div class="result-grid">' + latest.map(resultCard).join('') + '</div>' : emptyMessage('还没有观测记录', '选择右上或下方的观测次数，开始与星原的第一次相遇。');
+      el('result-note').textContent = latest.length ? '结果按抽取顺序展示 · 五星卡标记同池出货间隔 · 完整记录可在「历史记录」中查看。' : '';
+    }
+
+    /** 生成统一的空状态提示。 */
+    function emptyMessage(title, description = '') { return '<div class="empty"><span class="empty-symbol" aria-hidden="true">✧</span>' + escapeHtml(title) + (description ? '<small>' + escapeHtml(description) + '</small>' : '') + '</div>'; }
+
+    /** 生成单张抽取结果卡片。 */
+    function resultCard(item) {
+      return '<article class="result-card rarity-' + item.rarity + '"><div class="card-top"><span>' + String(item.serial).padStart(2, '0') + '</span><span class="stars">' + '★'.repeat(item.rarity) + '</span></div><div class="result-symbol" aria-hidden="true">' + (item.rarity === 5 ? '✦' : item.rarity === 4 ? '✧' : '◇') + '</div><h3>' + escapeHtml(item.name) + (item.isUp ? ' <span class="gold">UP</span>' : '') + '</h3><small>' + item.kind + ' · ' + item.rarity + ' 星' + (item.rarity === 5 ? ' · ' + item.fiveGap + ' 抽出货' : '') + '</small></article>';
+    }
+
+    /** 取得记录页当前所选卡池的全部记录。 */
+    function selectedRecords() { return historyPoolId === 'all' ? store.history : store.history.filter(item => item.poolId === historyPoolId); }
+
+    /** 切换记录页卡池筛选并回到第一页。 */
+    function filterHistory(poolId) {
+      historyPoolId = poolId;
+      historyPage = 1;
+      showView('history');
+    }
+
+    /** 渲染跨卡池统计、五星记录和四星收藏。 */
+    function renderHistory() {
+      const records = selectedRecords();
+      const five = records.filter(item => item.rarity === 5);
+      const four = records.filter(item => item.rarity === 4);
+      const filters = [{ id:'all', name:'全部卡池' }, ...POOLS];
+      el('history-filters').innerHTML = filters.map(pool => '<button type="button" class="filter-tab ' + (pool.id === historyPoolId ? 'active' : '') + '" data-history-pool="' + pool.id + '" aria-pressed="' + (pool.id === historyPoolId) + '">' + pool.name + '</button>').join('');
+      el('history-total').textContent = format(records.length);
+      el('history-cost').textContent = format(records.length * 160);
+      el('history-five').textContent = format(five.length);
+      el('history-four').textContent = format(four.length);
+      el('five-collection-count').textContent = '共 ' + format(five.length) + ' 个';
+      el('four-collection-count').textContent = '共 ' + format(four.length) + ' 个';
+      el('five-collection').innerHTML = five.length ? '<div class="collection">' + [...five].reverse().map(item => '<article class="collection-card"><strong>' + escapeHtml(item.name) + (item.isUp ? ' <span class="gold">UP</span>' : '') + '</strong><small>' + POOLS.find(pool => pool.id === item.poolId).name + ' · 第 ' + item.serial + ' 抽</small><b class="gold">' + item.fiveGap + ' 抽出货</b></article>').join('') + '</div>' : emptyMessage('暂无五星物品');
+      const groups = new Map();
+      for (const item of four) {
+        const key = item.kind + ':' + item.name;
+        const group = groups.get(key) || { name:item.name, kind:item.kind, count:0, pools:new Set() };
+        group.count += 1;
+        group.pools.add(POOLS.find(pool => pool.id === item.poolId).name);
+        groups.set(key, group);
+      }
+      el('four-collection').innerHTML = groups.size ? '<div class="collection">' + [...groups.values()].sort((a, b) => b.count - a.count).map(item => '<article class="collection-card four"><strong>' + escapeHtml(item.name) + '</strong><small>' + item.kind + ' · ' + [...item.pools].join(' / ') + '</small><b class="purple">× ' + item.count + '</b></article>').join('') + '</div>' : emptyMessage('暂无四星物品');
+      el('overview-table').innerHTML = '<table><thead><tr><th>卡池</th><th>累计抽数</th><th>五星 / 四星</th><th>五星或 UP 保底</th><th>四星及以上保底</th></tr></thead><tbody>' + POOLS.map(pool => {
+        const stats = store.pools[pool.id];
+        const pity = pityOf(store, pool);
+        return '<tr><td><button type="button" class="table-button" data-history-pool="' + pool.id + '">' + pool.name + '</button></td><td>' + stats.total + (pool.limit ? ' / 30' : '') + '</td><td>' + stats.five + ' / ' + stats.four + '</td><td>' + (pool.up ? pity.sinceUp : pity.sinceFive) + ' / ' + pool.cap + (pool.up ? ' UP' : '') + '</td><td>' + stats.sinceHigh + ' / 10</td></tr>';
+      }).join('') + '</tbody></table>';
+      renderHistoryTable();
+    }
+
+    /** 按星级和页码渲染完整逐抽明细。 */
+    function renderHistoryTable() {
+      const records = selectedRecords().filter(item => historyRarity === 'all' || item.rarity === Number(historyRarity)).slice().reverse();
+      const pages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
+      historyPage = Math.min(Math.max(historyPage, 1), pages);
+      const page = records.slice((historyPage - 1) * PAGE_SIZE, historyPage * PAGE_SIZE);
+      el('detail-count').textContent = '共 ' + format(records.length) + ' 条记录 · 每页 ' + PAGE_SIZE + ' 条';
+      el('history-table').innerHTML = page.length ? '<table><thead><tr><th>本池抽数</th><th>物品</th><th>星级</th><th>卡池</th><th>出货间隔</th><th>时间</th></tr></thead><tbody>' + page.map(item => '<tr><td>#' + item.serial + '</td><td>' + escapeHtml(item.name) + (item.isUp ? ' <span class="gold">UP</span>' : '') + '<small style="color:var(--muted)"> · ' + item.kind + '</small></td><td class="' + (item.rarity === 5 ? 'gold' : item.rarity === 4 ? 'purple' : '') + '">' + item.rarity + ' 星</td><td>' + POOLS.find(pool => pool.id === item.poolId).name + '</td><td>' + (item.rarity === 5 ? item.fiveGap + ' 抽' : '—') + '</td><td>' + escapeHtml(timeFormat.format(item.at)) + '</td></tr>').join('') + '</tbody></table>' : emptyMessage('当前筛选下暂无记录');
+      el('prev-page').disabled = historyPage === 1;
+      el('next-page').disabled = historyPage >= pages;
+      el('page-label').textContent = historyPage + ' / ' + pages;
+    }
+
+    /** 显示当前卡池的完整规则、名单和已知演示设定。 */
+    function openRules() {
+      const pool = POOLS.find(item => item.id === activePoolId);
+      const stats = store.pools[pool.id];
+      el('rules-heading').textContent = pool.name + ' · 观测详情';
+      el('rules-body').innerHTML = rulesHtml(pool, stats);
+      el('rules-dialog').showModal();
+      el('rules-dialog').focus();
+    }
+
+    /** 打开重置确认框，展示实际要影响的数据范围。 */
+    function openReset() {
+      const id = historyPoolId === 'all' ? activePoolId : historyPoolId;
+      const pool = POOLS.find(item => item.id === id);
+      el('reset-description').textContent = '当前可单独重置「' + pool.name + '」（' + store.pools[id].total + ' 抽），或清空全部 5 个卡池（' + store.history.length + ' 抽）。';
+      el('reset-pool').textContent = '仅重置「' + pool.name + '」';
+      el('reset-pool').dataset.targetPool = id;
+      el('reset-dialog').showModal();
+      el('reset-dialog').focus();
+    }
+
+    /** 清除指定范围并按保留记录重建统计。 */
+    function resetData(poolId) {
+      const target = emptyStore();
+      for (const record of store.history) if (poolId && record.poolId !== poolId) applyRecord(target, { ...record });
+      store = target;
+      if (!poolId) storageIssue = '';
+      lastBatch = [];
+      historyPage = 1;
+      persist();
+      renderDraw();
+      renderHistory();
+      renderStorage();
+      el('reset-dialog').close();
+      toast(poolId ? '已重置该卡池，其他卡池记录保留。' : '已重置所有卡池的记录与保底。');
+    }
+
+    /** 显示真实的本地保存状态。 */
+    function renderStorage() {
+      el('storage-state').textContent = storageIssue ? '当前仅临时保存' : '记录保存在本机';
+      el('storage-warning').hidden = !storageIssue;
+      el('storage-warning').textContent = storageIssue;
+    }
+
+    /** 使用事件委托处理动态卡池、视图切换和记录筛选。 */
+    function handleClick(event) {
+      const poolButton = event.target.closest('[data-pool]');
+      const historyButton = event.target.closest('[data-history-pool]');
+      const viewButton = event.target.closest('[data-view]');
+      const closeButton = event.target.closest('[data-close]');
+      if (poolButton) selectPool(poolButton.dataset.pool);
+      if (historyButton) filterHistory(historyButton.dataset.historyPool);
+      if (viewButton) showView(viewButton.dataset.view);
+      if (closeButton) el(closeButton.dataset.close).close();
+    }
+
+    /** 初始化独立页面的所有按钮和筛选事件。 */
+    function initialize() {
+      document.addEventListener('click', handleClick);
+      el('draw-one').addEventListener('click', () => draw(1));
+      el('draw-ten').addEventListener('click', () => draw(10));
+      el('open-rules').addEventListener('click', openRules);
+      el('pool-history').addEventListener('click', () => filterHistory(activePoolId));
+      el('open-reset').addEventListener('click', openReset);
+      el('reset-pool').addEventListener('click', () => resetData(el('reset-pool').dataset.targetPool));
+      el('reset-all').addEventListener('click', () => resetData(null));
+      el('rarity-filter').addEventListener('change', event => { historyRarity = event.target.value; historyPage = 1; renderHistoryTable(); });
+      el('prev-page').addEventListener('click', () => { historyPage -= 1; renderHistoryTable(); });
+      el('next-page').addEventListener('click', () => { historyPage += 1; renderHistoryTable(); });
+      renderPools();
+      renderDraw();
+      renderStorage();
+    }
+
+    initialize();
+  </script>
+</body>
+</html>

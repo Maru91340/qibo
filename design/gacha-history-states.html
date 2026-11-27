@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>观测记录 · 横屏展示状态确认稿</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 20px 60px;
+    background: #eef0f4;
+    color: #2b2f3a;
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, Arial, sans-serif;
+  }
+  .doc { max-width: 900px; margin: 0 auto; }
+  .doc > h1 { font-size: 20px; margin: 0 0 6px; font-weight: 600; }
+  .doc > p { margin: 0 0 22px; font-size: 13px; line-height: 1.7; color: #5a6070; }
+
+  .case { margin-bottom: 34px; }
+  .case__label {
+    display: flex; align-items: baseline; gap: 10px;
+    margin-bottom: 8px;
+  }
+  .case__no {
+    font-size: 12px; font-weight: 600; color: #fff;
+    background: #5a6070; border-radius: 4px; padding: 2px 7px;
+  }
+  .case__title { font-size: 15px; font-weight: 600; }
+  .case__desc { font-size: 12px; color: #6a7080; }
+
+  /* ---------- 横屏屏幕：模拟小程序横屏可视区 ---------- */
+  .screen {
+    position: relative;
+    width: 820px;
+    min-height: 385px;
+    background:
+      radial-gradient(60% 42% at 12% -8%, rgba(93,79,150,.22), transparent 62%),
+      radial-gradient(50% 38% at 96% 4%, rgba(60,72,130,.18), transparent 62%),
+      linear-gradient(160deg, #191b30 0%, #141625 55%, #101222 100%);
+    color: #e9eaf2;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(20,24,45,.22);
+  }
+  /* 首屏边界：385px 以下需要滚动才能看到 */
+  .fold {
+    position: absolute; left: 0; right: 0; top: 385px;
+    border-top: 1px dashed rgba(255,190,120,.55);
+    z-index: 5; pointer-events: none;
+  }
+  .fold span {
+    position: absolute; right: 8px; top: 3px;
+    font-size: 10px; color: #e0b070;
+    background: rgba(16,18,34,.85); padding: 0 5px; border-radius: 3px;
+  }
+
+  /* 顶栏 */
+  .bar { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 18px; }
+  .bar__back {
+    width: 24px; height: 24px; flex: none; border-radius: 50%;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+    display: grid; place-items: center;
+    color: #d6b870; font-size: 15px; line-height: 1;
+  }
+  .bar__title { font-size: 15px; font-weight: 600; letter-spacing: 2px; color: #f2f0f8; }
+  .bar__spacer { flex: 1; }
+  .btn {
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; line-height: 1.3;
+  }
+  .btn--gold { background: linear-gradient(135deg, #e0c789, #b99b5b); color: #2b2617; font-weight: 600; }
+  .btn--ghost { color: #d6b870; background: rgba(214,184,112,.06); border: 1px solid rgba(214,184,112,.45); }
+  .capsule {
+    width: 58px; height: 22px; flex: none; border-radius: 999px;
+    background: #d8d9e2; color: #303143;
+    display: flex; align-items: center; justify-content: space-around;
+    font-size: 11px; font-weight: 700;
+  }
+  .capsule i { display: block; width: 11px; height: 11px; border: 2px solid #303143; border-radius: 50%; }
+
+  /* 筛选 + 统计 */
+  .topline { display: flex; align-items: center; gap: 10px; padding: 0 18px; }
+  .filters { display: flex; gap: 5px; flex: 1; min-width: 0; }
+  .filter { padding: 3px 9px; border-radius: 999px; font-size: 11px; color: #b7bad2; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); white-space: nowrap; }
+  .filter--on { background: linear-gradient(135deg, #e0c789, #b99b5b); color: #2b2617; font-weight: 600; border-color: transparent; }
+  .stats { flex: none; text-align: right; font-size: 11px; color: #8b8da7; line-height: 1.5; }
+  .stats b { color: #d6b870; font-size: 13px; }
+  .stats .purple { color: #b99ae6; }
+
+  /* 板块 */
+  .section {
+    margin: 5px 18px 0; padding: 6px 8px 8px;
+    border-radius: 8px; border: 1px solid rgba(255,255,255,.08);
+    background: rgba(255,255,255,.025);
+  }
+  .section--five { background: linear-gradient(150deg, rgba(214,184,112,.10), rgba(255,255,255,.02)); border-color: rgba(214,184,112,.22); }
+  .section--four { background: linear-gradient(150deg, rgba(138,99,255,.12), rgba(255,255,255,.02)); border-color: rgba(138,99,255,.22); }
+  .section__head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .section__title { font-size: 12px; font-weight: 600; letter-spacing: 1px; }
+  .section--five .section__title { color: #d6b870; }
+  .section--four .section__title { color: #b99ae6; }
+  .section__sub { font-size: 10px; color: #8b8da7; margin-right: auto; }
+
+  /* 不显示四星 开关（默认勾选） */
+  .toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #d6b870; cursor: pointer; user-select: none; white-space: nowrap; }
+  .toggle input { width: 13px; height: 13px; margin: 0; accent-color: #d6b870; cursor: pointer; }
+  .section--four.is-hidden { display: none; }
+
+  /* 卡片行：flex-wrap 自动换行 */
+  .grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .card { width: 88px; flex: none; }
+  .card__frame { padding: 2px; border-radius: 5px; }
+  .section--five .card__frame { background: linear-gradient(160deg, #e0c789, #b99b5b); }
+  .section--four .card__frame { background: linear-gradient(160deg, #a988f0, #6d47c9); }
+  .card__media {
+    position: relative; width: 100%; padding-bottom: 80%;
+    border-radius: 4px; overflow: hidden; background: #1a1c2e;
+  }
+  .card__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .card__gap, .card__count {
+    position: absolute; font-size: 10px; padding: 1px 5px; border-radius: 3px;
+    background: rgba(12,13,24,.88); color: #fff;
+  }
+  .card__gap { left: 0; right: 0; bottom: 0; text-align: center; }
+  .card__count { right: 3px; bottom: 3px; }
+  /* 身份角标：角色 / 灵子 */
+  .card__kind {
+    position: absolute; left: 3px; top: 3px;
+    font-size: 9px; line-height: 1.2; padding: 1px 4px; border-radius: 3px;
+    color: #fff; font-weight: 600;
+  }
+  .card__kind--role { background: rgba(214,184,112,.92); color: #2b2617; }
+  .card__kind--soul { background: rgba(138,99,255,.92); }
+  .card__name { margin-top: 2px; font-size: 11px; text-align: center; color: #e9eaf2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 空状态：压缩高度 */
+  .empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; height: 62px;
+    border: 1px dashed rgba(255,255,255,.14); border-radius: 6px;
+    background: rgba(255,255,255,.02);
+  }
+  .empty__s { font-size: 16px; color: #d6b870; }
+  .empty__t { font-size: 12px; color: #b7bad2; }
+  .empty__sub { font-size: 10px; color: #8b8da7; }
+
+  .foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    margin: 7px 18px 0; font-size: 10px; color: #6f7188;
+  }
+  .hint {
+    font-size: 11px; color: #6a7080; margin: 8px 0 0 2px;
+  }
+  .hint b { color: #b4622a; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>观测记录 · 横屏展示状态确认稿</h1>
+  <p>每个板块等同小程序横屏可视区（820×385）。虚线为<strong>首屏边界</strong>，虚线以下内容需要滚动才能看到。五星标题右侧的「不显示四星」<strong>默认勾选</strong>，勾选时四星板块隐藏；<strong>取消勾选即可展开四星</strong>查看下方各状态。每张卡左上角标注<strong>角色</strong>或<strong>灵子</strong>。</p>
+  <div id="cases"></div>
+</div>
+
+<script>
+// 卡面素材（相对本 HTML 所在的 design 目录）
+const FIVE = [
+  { img: 'gacha-assets/card/char-107001.webp', name: '佩佩', gap: 22 },
+  { img: 'gacha-assets/card/char-108001.webp', name: '枫糖', gap: 34 },
+  { img: 'gacha-assets/card/char-101003.webp', name: '艾妮丝', gap: 4 },
+  { img: 'gacha-assets/big/兰香子.png', name: '兰香子', gap: 61 },
+  { img: 'gacha-assets/big/卡塔露.png', name: '卡塔露', gap: 78 },
+  { img: 'gacha-assets/big/米砂.png', name: '米砂', gap: 12 },
+  { img: 'gacha-assets/big/诺诺.webp', name: '诺诺', gap: 45 },
+  { img: 'gacha-assets/big/莉莉.png', name: '莉莉', gap: 30 },
+  { img: 'gacha-assets/big/夏儿.webp', name: '夏儿', gap: 19 },
+  { img: 'gacha-assets/big/阿比.png', name: '阿比', gap: 55 }
+];
+const FOUR = [
+  { img: 'gacha-assets/card/soul-0_014.webp', name: '新生', count: 1 },
+  { img: 'gacha-assets/card/soul-0_015.webp', name: '花之舞', count: 1 },
+  { img: 'gacha-assets/card/soul-0_034.webp', name: '环铃', count: 2 },
+  { img: 'gacha-assets/card/soul-0_047.webp', name: '碧空', count: 1 },
+  { img: 'gacha-assets/card/soul-0_048.webp', name: '彻地', count: 1 },
+  { img: 'gacha-assets/card/soul-0_050.webp', name: '充能', count: 1 },
+  { img: 'gacha-assets/card/soul-0_052.webp', name: '厨房', count: 1 },
+  { img: 'gacha-assets/card/soul-0_055.webp', name: '修行', count: 1 },
+  { img: 'gacha-assets/card/soul-0_056.webp', name: '一梦', count: 1 },
+  { img: 'gacha-assets/card/soul-0_057.webp', name: '月下', count: 1 },
+  { img: 'gacha-assets/card/soul-0_058.webp', name: '往事', count: 1 },
+  { img: 'gacha-assets/card/soul-0_059.webp', name: '禁呪', count: 1 },
+  { img: 'gacha-assets/card/char-101006.webp', name: '蕊蕊', count: 1 },
+  { img: 'gacha-assets/card/char-101007.webp', name: '小玉', count: 1 }
+];
+
+const cases = [
+  {
+    no: 1, title: '空记录', desc: '从未抽取：五星与四星都是空状态',
+    five: [], four: [], stats: false,
+    hint: '空状态压到 62px 高，两块都能完整看到，不再被一个巨大的空面板占满首屏。'
+  },
+  {
+    no: 2, title: '只有四星', desc: '还没有五星，但已有四星记录',
+    five: [], four: FOUR.slice(0, 6), stats: true,
+    hint: '五星空状态保持紧凑，四星一行展示 6 张，全部落在首屏内。'
+  },
+  {
+    no: 3, title: '四星放不下换行', desc: '四星数量多，一行排不下自动换行',
+    five: [], four: FOUR.slice(0, 14), stats: true,
+    hint: '8 列一行排满后换到第 2 行；第 2 行已接近/越过首屏边界，是需要压缩的场景。'
+  },
+  {
+    no: 4, title: '五星四星各一行', desc: '抽到五星与四星，且都能一行展示完',
+    five: FIVE.slice(0, 3), four: FOUR.slice(0, 6), stats: true,
+    hint: '推荐目标态：五星 3 张一行、四星 6 张一行，两块都在首屏内，一眼看全。'
+  },
+  {
+    no: 5, title: '五星四星都换行', desc: '五星和四星数量都多，都需要换行',
+    five: FIVE.slice(0, 10), four: FOUR.slice(0, 14), stats: true,
+    hint: '极端情况：五星 2 行 + 四星 2 行，明显超出首屏。需要靠「单行横滑」或进一步压缩卡面解决。'
+  }
+];
+
+// 身份：soul- 素材为灵子，char-/big/ 为角色
+function kindOf(item) {
+  return item.kind || (item.img.indexOf('soul-') >= 0 ? '灵子' : '角色');
+}
+
+function cardHTML(item, type) {
+  const badge = type === 'five'
+    ? `<span class="card__gap">${item.gap}抽</span>`
+    : `<span class="card__count">×${item.count}</span>`;
+  const kind = kindOf(item);
+  const kindCls = kind === '灵子' ? 'soul' : 'role';
+  return `<div class="card">
+    <div class="card__frame"><div class="card__media">
+      <img src="${item.img}" alt="${item.name}" />
+      <span class="card__kind card__kind--${kindCls}">${kind}</span>${badge}
+    </div></div>
+    <div class="card__name">${item.name}</div>
+  </div>`;
+}
+
+// 五星标题右侧开关：勾选则隐藏该屏的四星板块
+function toggleFour(el) {
+  const four = el.closest('.screen').querySelector('.section--four');
+  four.classList.toggle('is-hidden', el.checked);
+}
+
+function emptyHTML(type) {
+  if (type === 'five') {
+    return `<div class="empty"><span class="empty__s">✧</span>
+      <span class="empty__t">还没有五星记录 · 星光会在某一次回应</span>
+      <span class="empty__sub">抽到五星后会在这里留下卡面与出货抽数</span></div>`;
+  }
+  return `<div class="empty"><span class="empty__s">✧</span>
+    <span class="empty__t">还没有四星记录</span></div>`;
+}
+
+function screenHTML(c) {
+  const fiveCount = c.five.length;
+  const fourCount = c.four.length;
+  return `<div class="screen">
+    <div class="fold"><span>首屏边界 385px</span></div>
+    <div class="bar">
+      <div class="bar__back">‹</div>
+      <div class="bar__title">观测记录</div>
+      <div class="bar__spacer"></div>
+      <div class="btn btn--gold">观测报告 ✧</div>
+      <div class="btn btn--ghost">重置数据</div>
+      <div class="capsule"><span>•••</span><i></i></div>
+    </div>
+    <div class="topline">
+      <div class="filters">
+        <span class="filter filter--on">全部卡池</span>
+        <span class="filter">桃笺为契</span>
+        <span class="filter">绯影入怀</span>
+        <span class="filter">始源观测</span>
+        <span class="filter">恒常观测</span>
+      </div>
+      ${c.stats ? `<div class="stats">累计抽取 <b>141</b> 次 · 五星 <b>${fiveCount}</b> · <span class="purple">四星 <b class="purple">${fourCount}</b></span><br/>相当于消耗 <b>22560</b></div>` : ''}
+    </div>
+    <div class="section section--five">
+      <div class="section__head">
+        <span class="section__title">五星物品</span>
+        <span class="section__sub">共 ${fiveCount} 个 · 角标为同池间隔</span>
+        <label class="toggle"><input type="checkbox" checked onchange="toggleFour(this)" />不显示四星</label>
+      </div>
+      ${fiveCount ? `<div class="grid">${c.five.map(i => cardHTML(i, 'five')).join('')}</div>` : emptyHTML('five')}
+    </div>
+    <div class="section section--four is-hidden">
+      <div class="section__head"><span class="section__title">四星物品</span><span class="section__sub">共 ${fourCount} 个 · 重复按数量汇总</span></div>
+      ${fourCount ? `<div class="grid">${c.four.map(i => cardHTML(i, 'four')).join('')}</div>` : emptyHTML('four')}
+    </div>
+    <div class="foot"><span>仅保存在本机 · 消耗按 160 / 抽折算 · 五星角标为同池距上次五星的抽数</span><span>模拟统计，不扣除游戏资源</span></div>
+  </div>`;
+}
+
+document.getElementById('cases').innerHTML = cases.map(c => `
+  <div class="case">
+    <div class="case__label">
+      <span class="case__no">${c.no}</span>
+      <span class="case__title">${c.title}</span>
+      <span class="case__desc">${c.desc}</span>
+    </div>
+    ${screenHTML(c)}
+    <p class="hint"><b>观察点：</b>${c.hint}</p>
+  </div>
+`).join('');
+</script>
+</body>
+</html>

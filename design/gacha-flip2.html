@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星原观测 · 翻牌动画</title>
+  <style>
+    :root {
+      --ink:#4c4a52; --muted:#8d877f; --gold:#c9a05a; --purple:#9874b6; --blue:#7b98b6;
+      --serif:"Songti SC","SimSun",serif;
+      --band1:#3a4a68; --band2:#26304a;   /* 底部深色铭牌 */
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html, body { height:100%; }
+    body {
+      font-family:"Microsoft YaHei","PingFang SC",sans-serif; color:var(--ink); overflow:hidden;
+      background:
+        radial-gradient(58% 42% at 12% 8%, #ffffff 0%, transparent 62%),
+        radial-gradient(50% 46% at 92% 92%, #ffffff 0%, transparent 60%),
+        radial-gradient(80% 70% at 50% 46%, #f8f3ea 0%, #efe7da 74%, #e7ddcd 100%);
+      cursor:pointer;
+    }
+    body::before { content:"❀"; position:fixed; left:-40px; bottom:-60px; font-size:300px; color:#fff; opacity:.5; transform:rotate(14deg); pointer-events:none; }
+    body::after { content:"❀"; position:fixed; right:-50px; top:-70px; font-size:320px; color:#fff; opacity:.42; transform:rotate(-160deg); pointer-events:none; }
+    .grain { position:fixed; inset:0; width:100%; height:100%; opacity:.045; mix-blend-mode:multiply; pointer-events:none; }
+
+    .stage { position:relative; height:100vh; display:flex; flex-direction:column; padding:24px 4vw 18px; z-index:1; }
+    .head { display:flex; align-items:baseline; gap:14px; }
+    .head .en { font:400 clamp(20px,1.8vw,28px)/1 Georgia,serif; letter-spacing:3px; color:#5a5860; }
+    .head .zh { font-size:13px; letter-spacing:4px; color:var(--muted); }
+    .rule { margin-top:10px; height:1px; background:linear-gradient(to right, #b9b2a6 0%, #cfc8bb 60%, transparent 100%); }
+
+    /* ===== 卡片区 ===== */
+    .cards { flex:1; display:flex; align-items:flex-end; justify-content:center; padding:2.2vh 0 0; min-height:0; }
+    .item { position:relative; flex-shrink:0; opacity:0; transition:opacity .3s ease; }
+    .item.show { opacity:1; }
+    .item:first-child { margin-left:0 !important; }
+    .skip .item, .skip .flip, .skip .slab-inner, .skip .beam, .skip .plaque { transition:none !important; animation:none !important; }
+
+    /* --- 灵子小卡（逆时针倾斜 ~10°） --- */
+    .item.mini { width:15vh; margin-left:-1.2vh; transform:rotate(var(--tilt,-10deg)) translateY(var(--dy,0)); transition:opacity .3s ease, transform .5s cubic-bezier(.22,1,.36,1); }
+    .flip { position:relative; width:100%; aspect-ratio:10/24; transform-style:preserve-3d; transition:transform .58s cubic-bezier(.4,.1,.2,1); transform:rotateY(180deg); }
+    .item.show .flip { transform:rotateY(0deg); }
+    .face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:7px; overflow:hidden; }
+    .face.front {
+      background:linear-gradient(165deg, color-mix(in srgb, var(--el) 30%, #fff) 0%, color-mix(in srgb, var(--el) 62%, #fff) 58%, var(--el) 100%);
+      border:1px solid #fff; padding:6.5% 6.5% 20%;
+      box-shadow:0 12px 26px #4c43352e, 0 3px 8px #4c43351f;
+    }
+    .face.front::before { content:""; position:absolute; inset:5.5% 5.5% 17%; border:1px solid #ffffffc2; border-radius:4px; pointer-events:none; }
+    .face.front img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 4px 10px #2c303844); position:relative; }
+    .face.front .sig { position:absolute; left:50%; bottom:6.5%; transform:translateX(-50%) rotate(-7deg); font:italic 400 clamp(13px,1.6vh,19px)/1 Georgia,serif; color:#fff; text-shadow:0 1px 6px #4c433566; letter-spacing:1px; white-space:nowrap; }
+    .face.back { transform:rotateY(180deg); background:radial-gradient(120% 90% at 50% 0%, #3d5878 0%, #2b3f5c 52%, #223450 100%); border:1px solid #557198; box-shadow:0 10px 24px #22304a44; display:grid; place-items:center; }
+    .face.back::before { content:""; position:absolute; inset:7px; border:1px solid #ffffff2e; border-radius:4px; }
+    .face.back i { font-style:normal; color:#e8d5a8; font-size:clamp(16px,2.2vh,24px); text-shadow:0 0 14px #e8d5a866; }
+
+    /* --- 角色整板（由上到下） --- */
+    .item.slab { width:23vh; margin-left:-1.6vh; align-self:stretch; z-index:4; }
+    .slab-inner {
+      position:relative; height:100%; display:flex; flex-direction:column; border-radius:10px; overflow:hidden;
+      background:
+        radial-gradient(90% 60% at 50% 24%, color-mix(in srgb, var(--el) 34%, #fff) 0%, transparent 70%),
+        linear-gradient(180deg, color-mix(in srgb, var(--el) 22%, #fbf7ef) 0%, color-mix(in srgb, var(--el) 40%, #f3ecdf) 66%, #e9e0cf 100%);
+      border:1px solid #fff; box-shadow:0 16px 40px #4c433533, 0 4px 12px #4c433521;
+      clip-path:inset(0 0 100% 0); transition:clip-path .7s cubic-bezier(.3,.1,.2,1);
+    }
+    .item.show .slab-inner { clip-path:inset(0 0 0% 0); }
+    .slab-plate { position:relative; z-index:3; text-align:center; padding:2vh 8px 0; }
+    .slab-plate b { display:block; font:400 clamp(15px,2vh,22px)/1 Georgia,serif; letter-spacing:3px; color:#5a5860; }
+    .slab-plate small { display:block; margin-top:5px; font-size:9px; letter-spacing:2px; color:#9a948a; }
+    .slab-art { position:relative; flex:1; min-height:0; }
+    .slab-art img { position:absolute; inset:6% 2% 0; width:96%; height:94%; object-fit:contain; filter:drop-shadow(0 8px 18px #4c433540); }
+    .slab-rays { position:absolute; inset:0; background:conic-gradient(from 0deg at 50% 32%, transparent 0 12deg, #ffffff59 14deg, transparent 18deg 30deg, #ffffff45 33deg, transparent 37deg 60deg, #ffffff59 63deg, transparent 67deg 90deg, #ffffff45 93deg, transparent 97deg 120deg, #ffffff59 123deg, transparent 127deg 150deg, #ffffff45 153deg, transparent 157deg 180deg, #ffffff59 183deg, transparent 187deg 210deg, #ffffff45 213deg, transparent 217deg 240deg, #ffffff59 243deg, transparent 247deg 270deg, #ffffff45 273deg, transparent 277deg 300deg, #ffffff59 303deg, transparent 307deg 330deg, #ffffff45 333deg, transparent 337deg); opacity:.5; }
+
+    /* 底部深色铭牌（每个板块都有） */
+    .plaque {
+      position:relative; z-index:3; margin:0 auto; width:112%;
+      background:linear-gradient(180deg, var(--band1) 0%, var(--band2) 100%);
+      border:1px solid #55719888; border-radius:6px;
+      display:grid; justify-items:center; gap:2px; padding:1.1vh 4px 1.2vh;
+      box-shadow:0 4px 12px #1c243866, inset 0 1px 0 #ffffff2e;
+      transform:translateY(-1.2vh);
+    }
+    .item.mini .plaque { position:absolute; left:50%; bottom:calc(-1 * var(--plaque-h, 7.6vh)); transform:translateX(-50%); width:116%; }
+    .plaque .p-kind { font-size:1.35vh; letter-spacing:3px; color:#eef1f6; }
+    .plaque .p-name { font-size:1.5vh; letter-spacing:2px; color:#fdfcf8; font-weight:600; white-space:nowrap; }
+    .p-stars { display:flex; gap:2px; margin-top:2px; }
+    .p-stars img { width:1.9vh; height:1.9vh; object-fit:contain; }
+
+    /* 炫彩流光（透明度动画） */
+    .beam {
+      position:absolute; left:50%; top:-6%; width:170%; height:106%; transform:translateX(-50%); z-index:-1;
+      background:linear-gradient(to bottom, transparent 0%, var(--iri-a) 42%, transparent 100%);
+      opacity:0; animation:beamPulse 2.6s ease-in-out infinite;
+    }
+    .item.show .beam { opacity:1; }
+    .iri { position:absolute; inset:-1px; z-index:6; pointer-events:none; border-radius:inherit; overflow:hidden;
+      background:linear-gradient(115deg, transparent 18%, var(--iri-a) 38%, var(--iri-b) 50%, var(--iri-a) 62%, transparent 82%);
+      background-size:240% 100%; mix-blend-mode:screen; animation:iriFlow 3.4s ease-in-out infinite; }
+    @keyframes iriFlow { 0% { background-position:120% 0; opacity:.18; } 50% { background-position:-20% 0; opacity:.55; } 100% { background-position:120% 0; opacity:.18; } }
+    @keyframes beamPulse { 0%,100% { opacity:.5; } 50% { opacity:1; } }
+    .item.r3 { --iri-a:#6ea7e05c; --iri-b:#a8d4ff8c; }
+    .item.r4 { --iri-a:#a874d45c; --iri-b:#d9b3ff8c; }
+    .item.r5 { --iri-a:#e3b34e5c; --iri-b:#ffe9a88c; }
+
+    /* ===== 底部栏 ===== */
+    .bottom { display:flex; align-items:center; justify-content:center; gap:14px; padding:2.4vh 0 6px; position:relative; }
+    .res-pill { display:flex; align-items:center; gap:8px; background:#fbf8f1d2; border:1px solid #e3dccb; border-radius:999px; padding:9px 20px; font:600 14px Georgia,serif; color:#6c675c; box-shadow:0 4px 14px #4c43351a; }
+    .res-pill .spark { color:var(--blue); font-size:11px; }
+    .res-pill .spark.gold { color:var(--gold); }
+    .btn-dark { cursor:pointer; min-width:min(240px,26vw); padding:13px 18px; border-radius:999px; display:grid; justify-items:center; gap:2px; transition:filter .15s, transform .15s; }
+    .btn-dark:hover { filter:brightness(1.1); transform:translateY(-1px); }
+    .btn-dark { border:0; background:linear-gradient(180deg, #4e4c55 0%, #37363e 100%); color:#f5f2ea; box-shadow:0 10px 26px #2c2a3240, inset 0 1px 0 #ffffff2a; }
+    .btn-gold { border:1px solid #f3dfa0; background:linear-gradient(135deg, #f9e79a 0%, #eecf5e 55%, #e0ba4a 100%); color:#5d4423; box-shadow:0 10px 26px #8a642033, inset 0 1px 0 #fffefa; }
+    .btn-dark b, .btn-gold b { font-size:14px; letter-spacing:5px; font-weight:500; }
+    .btn-dark small, .btn-gold small { font-size:8px; letter-spacing:3px; opacity:.6; }
+    .share { position:absolute; right:0; width:44px; height:44px; border-radius:50%; background:#fbf8f1d2; border:1px solid #e3dccb; display:grid; place-items:center; color:#6c675c; font-size:16px; box-shadow:0 4px 14px #4c43351a; }
+
+    .hint { position:fixed; left:50%; bottom:8px; transform:translateX(-50%); font-size:10.5px; letter-spacing:2px; color:#a49d90; pointer-events:none; }
+
+    @media (max-width:900px) {
+      .item.mini { width:11.5vh; margin-left:-2.6vh; }
+      .item.slab { width:16vh; margin-left:-3vh; }
+      .item.mini .plaque { --plaque-h:6.4vh; bottom:calc(-1 * var(--plaque-h)); width:126%; }
+      .plaque .p-name { font-size:1.2vh; }
+      .btn-dark, .btn-gold { min-width:0; flex:1; padding:11px 10px; }
+      .bottom { gap:8px; }
+      .res-pill { display:none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="stage">
+    <header class="head">
+      <span class="en">FATE RESONANCE</span>
+      <span class="zh">观测结果</span>
+    </header>
+    <div class="rule"></div>
+    <section class="cards" id="cards" aria-label="抽卡结果卡片"></section>
+    <footer class="bottom">
+      <div class="res-pill"><span class="spark">✦</span>180</div>
+      <div class="res-pill"><span class="spark gold">✦</span>5</div>
+      <button type="button" class="btn-dark" id="confirm"><b>确 认</b><small>CONFIRM</small></button>
+      <button type="button" class="btn-gold" id="again"><b>再抽十次</b><small>DRAW × 10</small></button>
+      <div class="share" title="分享">⤴</div>
+    </footer>
+  </main>
+  <p class="hint">点击空白处跳过动画</p>
+  <svg class="grain" aria-hidden="true"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
+
+  <script>
+    'use strict';
+    /* ===== 素材 ===== */
+    const CHAR_DIR = 'gacha-assets/flip/';           // 角色全身竖版裁剪（scripts/crop-gacha-portraits.py 生成）
+    const SPIRIT_DIR = '../src/static/wiki/灵子/';   // 灵子图标（对应云端 images/detail-assets/灵子/）
+    const ELEMENT_STAR = 'gacha-assets/element-attack.png';  // 星级星：一张 = 一星
+    const CHARS = [
+      ['199008','枫糖'],['199003','诺诺'],['199002','星临者'],['112002','艾妮丝'],['112001','姬瑟贝露'],
+      ['111001','法兰塔'],['109002','夏儿'],['109001','末音'],['108005','卡塔露'],['108003','米蒂'],
+      ['108002','璐璐卡'],['108001','忒拉拉'],['107003','阿比'],['107002','米砂'],['107001','西芙莉雅'],
+      ['104001','源 千代'],['103002','红宝石'],['102001','莉莉'],['101014','兰香子'],['101010','涂山小玉'],
+      ['101008','佩佩'],['101007','芃芃'],['101006','洛卿'],['101003','寒悠悠']
+    ];
+    const SPIRIT_ICONS = ['Tex_icon_soulessenceb_0_014-icon.webp','Tex_icon_soulessenceb_0_015-icon.webp','Tex_icon_soulessenceb_0_034-icon.webp','Tex_icon_soulessenceb_0_047-icon.webp','Tex_icon_soulessenceb_0_048-icon.webp','Tex_icon_soulessenceb_0_050-icon.webp','Tex_icon_soulessenceb_0_052-icon.webp','Tex_icon_soulessenceb_0_055-icon.webp','Tex_icon_soulessenceb_0_056-icon.webp','Tex_icon_soulessenceb_0_057-icon.webp','Tex_icon_soulessenceb_0_058-icon.webp','Tex_icon_soulessenceb_0_059-icon.webp','Tex_icon_soulessenceb_0_060-icon.webp','Tex_icon_soulessenceb_0_061-icon.webp','Tex_icon_soulessenceb_0_062-icon.webp','Tex_icon_soulessenceb_0_063-icon.webp','Tex_icon_soulessenceb_0_066-icon.webp','Tex_icon_soulessenceb_0_067-icon.webp','Tex_icon_soulessenceb_0_068-icon.webp','Tex_icon_soulessenceb_0_069-icon.webp','Tex_icon_soulessenceb_0_070-icon.webp','Tex_icon_soulessenceb_0_073-icon.webp','Tex_icon_soulessenceb_0_074-icon.webp','Tex_icon_soulessenceb_0_198-icon.webp','Tex_icon_soulessenceb_1_196-icon.webp','Tex_icon_soulessenceb_1_197-icon.webp','Tex_icon_soulessenceb_1_216-icon.webp','Tex_icon_soulessenceb_1_217-icon.webp','Tex_icon_soulessenceb_1_218-icon.webp','Tex_icon_soulessenceb_1_219-icon.webp','Tex_icon_soulessenceb_1_220-icon.webp','Tex_icon_soulessenceb_1_221-icon.webp','Tex_icon_soulessenceb_1_222-icon.webp','Tex_icon_soulessenceb_1_223-icon.webp','Tex_icon_soulessenceb_1_224-icon.webp','Tex_icon_soulessenceb_1_225-icon.webp','Tex_icon_soulessenceb_1_237-icon.webp','Tex_icon_soulessenceb_1_238-icon.webp','Tex_icon_soulessenceb_1_239-icon.webp','Tex_icon_soulessenceb_1_240-icon.webp','Tex_icon_soulessenceb_1_241-icon.webp','Tex_icon_soulessenceb_1_252-icon.webp','Tex_icon_soulessenceb_101003_149-icon.webp','Tex_icon_soulessenceb_101007_011-icon.webp','Tex_icon_soulessenceb_101008_021-icon.webp','Tex_icon_soulessenceb_101008_248-icon.webp','Tex_icon_soulessenceb_101010_121-icon.webp','Tex_icon_soulessenceb_101010_122-icon.webp','Tex_icon_soulessenceb_101014_083-icon.webp','Tex_icon_soulessenceb_101014_120-icon.webp','Tex_icon_soulessenceb_102001_095-icon.webp','Tex_icon_soulessenceb_103002_154-icon.webp','Tex_icon_soulessenceb_103002_155-icon.webp','Tex_icon_soulessenceb_107001_084-icon.webp','Tex_icon_soulessenceb_107002_132-icon.webp','Tex_icon_soulessenceb_107002_146-icon.webp','Tex_icon_soulessenceb_107003_008-icon.webp','Tex_icon_soulessenceb_107003_147-icon.webp','Tex_icon_soulessenceb_108001_044-icon.webp','Tex_icon_soulessenceb_108002_032-icon.webp','Tex_icon_soulessenceb_108002_107-icon.webp','Tex_icon_soulessenceb_108003_018-icon.webp','Tex_icon_soulessenceb_108005_170-icon.webp','Tex_icon_soulessenceb_109001_037-icon.webp','Tex_icon_soulessenceb_109001_078-icon.webp','Tex_icon_soulessenceb_109002_071-icon.webp','Tex_icon_soulessenceb_109002_094-icon.webp','Tex_icon_soulessenceb_111001_076-icon.webp','Tex_icon_soulessenceb_111001_101-icon.webp','Tex_icon_soulessenceb_112001_130-icon.webp','Tex_icon_soulessenceb_112001_255-icon.webp','Tex_icon_soulessenceb_112002_175-icon.webp','Tex_icon_soulessenceb_199001_253-icon.webp','Tex_icon_soulessenceb_199003_001-icon.webp','Tex_icon_soulessenceb_199008_200-icon.webp'];
+    const SOUL_NAMES = {
+      3: ['森境之灵','水境之灵','怀疑','五谷丰登','禁咒','宵祝','分道扬镳','屋嘟娃娃','传承','璇枢','魂引','小小木雕','远古秘钥','淳朴之音','命土','往事','苍鹰图腾','狼魂图腾','夜鸮图腾','岚境之灵','焰境之灵','黯星花','残局'],
+      4: ['折纸寄情','未来之星','一点都不痛','暗中观察','星晚的追忆','归来','药草大丰收','陪伴','可以吃吗','恶作剧前奏','来者何人','女仆的疗养日','精打细算','汁石就是力量','狩猎姿态','风语之愿','失控飞行','甜点时光','飞行试验','功夫是这样的！','攀高的幼崽'],
+      5: ['新生','厨房的秘密','碧空之下','唤灵','羽夜的思念','充能时间','月下秘仪','一梦千约','彻底清理！','修行中']
+    };
+    const ELEMENT_HUES = [95, 45, 205, 25, 165];   // 灵子小卡的元素色相（绿/黄/蓝/橙/青）
+    const COUNT = 10, STEP = 260;
+
+    const cardsBox = document.getElementById('cards');
+    const stage = document.getElementById('stage');
+    let timers = [];
+    let dealing = false;
+
+    const rand = arr => arr[Math.floor(Math.random() * arr.length)];
+    const starImgs = n => Array.from({ length: n }, () => `<img src="${ELEMENT_STAR}" alt="★">`).join('');
+
+    /** 一抽：kind=char|spirit + rarity。 */
+    function rollOne() {
+      const r = Math.random();
+      if (r < 0.055) return { kind:'char', rarity:5 };
+      if (r < 0.31)  return { kind:'char', rarity:4 };
+      if (r < 0.37)  return { kind:'spirit', rarity:5 };
+      if (r < 0.63)  return { kind:'spirit', rarity:4 };
+      return { kind:'spirit', rarity:3 };
+    }
+
+    /** 十连：必含 3★灵子 / 4★灵子 / 5★灵子 / 4★角色 / 5★角色 各至少一张，其余随机，打乱顺序。 */
+    function rollBatch() {
+      const batch = [
+        { kind:'spirit', rarity:3 }, { kind:'spirit', rarity:4 }, { kind:'spirit', rarity:5 },
+        { kind:'char', rarity:4 }, { kind:'char', rarity:5 }
+      ];
+      while (batch.length < COUNT) batch.push(rollOne());
+      for (let i = batch.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [batch[i], batch[j]] = [batch[j], batch[i]];
+      }
+      return batch;
+    }
+
+    /** 灵子小卡（逆时针 ~10° 翻牌）。 */
+    function buildSpirit(item) {
+      const el = document.createElement('div');
+      el.className = `item mini r${item.rarity}`;
+      el.style.setProperty('--tilt', (-8.4 - Math.random() * 2.6).toFixed(1) + 'deg');
+      el.style.setProperty('--dy', (((cardsBox.children.length % 3) - 1) * 0.8).toFixed(1) + 'vh');
+      el.style.setProperty('--el', `hsl(${rand(ELEMENT_HUES)},48%,58%)`);
+      const name = item.rarity >= 5 ? `<span class="p-name">${rand(SOUL_NAMES[item.rarity])}</span>` : '';
+      el.innerHTML =
+        `<div class="beam"></div>` +
+        `<div class="flip">` +
+          `<div class="face back"><i>✦</i></div>` +
+          `<div class="face front"><img src="${SPIRIT_DIR}${rand(SPIRIT_ICONS)}" alt="灵子"><span class="sig">Qibo</span></div>` +
+        `</div>` +
+        `<div class="plaque"><span class="p-kind">灵子</span>${name}<span class="p-stars">${starImgs(item.rarity)}</span></div>` +
+        `<div class="iri"></div>`;
+      return el;
+    }
+
+    /** 角色整板（由上到下加载）。 */
+    function buildChar(item) {
+      const [id, name] = rand(CHARS);
+      const el = document.createElement('div');
+      el.className = `item slab r${item.rarity}`;
+      el.style.setProperty('--el', `hsl(${rand(ELEMENT_HUES)},42%,58%)`);
+      el.innerHTML =
+        `<div class="beam"></div>` +
+        `<div class="slab-inner">` +
+          `<div class="slab-plate"><b>- ${name} -</b><small>NO.${id}</small></div>` +
+          `<div class="slab-art"><div class="slab-rays"></div><img src="${CHAR_DIR}${id}.png" alt="${name}"></div>` +
+          `<div class="plaque"><span class="p-kind">角色</span><span class="p-name">${name}</span><span class="p-stars">${starImgs(item.rarity)}</span></div>` +
+        `</div>` +
+        `<div class="iri"></div>`;
+      return el;
+    }
+
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+    /** 开始新一轮十连：从左到右依次揭示。 */
+    function deal() {
+      clearTimers();
+      cardsBox.classList.remove('skip');
+      cardsBox.innerHTML = '';
+      dealing = true;
+      const items = rollBatch().map((item, i) => item.kind === 'char' ? buildChar(item) : buildSpirit(item));
+      items.forEach(el => cardsBox.appendChild(el));
+      items.forEach((el, i) => {
+        timers.push(setTimeout(() => el.classList.add('show'), 200 + i * STEP));
+      });
+      timers.push(setTimeout(() => { dealing = false; }, 200 + COUNT * STEP + 800));
+    }
+
+    /** 点击空白处：立即揭示全部。 */
+    function skip() {
+      if (!dealing) return;
+      clearTimers();
+      dealing = false;
+      cardsBox.classList.add('skip');
+      cardsBox.querySelectorAll('.item').forEach(el => el.classList.add('show'));
+    }
+
+    stage.addEventListener('click', event => {
+      if (event.target.closest('#again') || event.target.closest('#confirm') || event.target.closest('.share')) return;
+      skip();
+    });
+    document.getElementById('again').addEventListener('click', deal);
+
+    deal();
+  </script>
+</body>
+</html>

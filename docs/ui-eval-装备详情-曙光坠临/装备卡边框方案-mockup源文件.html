@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>装备卡边框方案效果图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #eef1f6; font-family: -apple-system, "PingFang SC", sans-serif; padding: 16px 12px 32px; color: #1a2138; }
+  h1 { font-size: 18px; margin-bottom: 4px; }
+  .sub { font-size: 12px; color: #8a93a8; margin-bottom: 18px; }
+  .scheme { margin-bottom: 26px; }
+  .scheme-title { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .scheme-title .bar { width: 5px; height: 18px; border-radius: 3px; background: #ff8a3d; }
+  .scheme-title b { font-size: 15px; }
+  .scheme-desc { font-size: 11px; color: #8a93a8; margin: 2px 0 10px 13px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .card { background: #fff; border-radius: 12px; overflow: hidden; font-size: 12px; }
+  .fig { position: relative; display: flex; align-items: center; justify-content: center; height: 92px; }
+  .fig .icon { width: 56px; height: 56px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 26px; color: #fff; }
+  .fig .diamonds { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 10px; letter-spacing: 1px; }
+  .body { padding: 8px 8px 10px; text-align: center; }
+  .name { font-weight: 700; font-size: 13px; }
+  .meta { margin-top: 3px; color: #97a0b5; font-size: 10px; }
+  .suit { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 10px; background: #eaf0ff; color: #1f3d9e; }
+  /* 稀有度色板 */
+  .r5 { color: #ffb02e; } .t5 { background: #fff7e0; } .b5 { background: #ffb02e; }
+  .r4 { color: #8a6cff; } .t4 { background: #f0ecff; } .b4 { background: #8a6cff; }
+  .r3 { color: #3f8cff; } .t3 { background: #eaf4ff; } .b3 { background: #3f8cff; }
+  /* 方案A：统一四边细描边（稀有度色）+ 图标区 tint 底，无色条 */
+  .A .card { border: 1.5px solid var(--rc); background: #fff; }
+  .A .fig { background: var(--rt); border-bottom: 1px solid var(--rc33); }
+  .A .icon { background: #fff; border: 1px solid var(--rc33); }
+  /* 方案B：白卡 + 顶部通栏色带（3px），四边灰线统一 */
+  .B .card { border: 1px solid #e3e7f0; background: #fff; }
+  .B .topbar { height: 4px; background: var(--rc); }
+  .B .fig { background: var(--rt); }
+  .B .icon { background: #fff; }
+  /* 方案C：整卡 tint 底 + 底部通栏色条（当前方案修正版：色条贴住整卡底边） */
+  .C .card { background: var(--rt); border: none; }
+  .C .fig { background: rgba(255,255,255,.55); }
+  .C .icon { background: #fff; }
+  .C .body { padding-bottom: 14px; }
+  .C .rbar { height: 5px; background: var(--rc); }
+  /* 方案D：深色模式下的方案A */
+  .D { background: #1a2232; padding: 14px 12px; border-radius: 12px; }
+  .D .scheme-desc { color: #8d98b2; }
+  .D .grid3 .card { background: #222c40; border: 1.5px solid var(--rc-d, var(--rc)); }
+  .D .body .name { color: #edf2ff; } .D .body .meta { color: #8d98b2; }
+  .D .fig { background: rgba(255,255,255,.06); border-bottom: 1px solid rgba(255,255,255,.12); }
+  .D .fig .icon { background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.12); }
+  .D .suit { background: #22304f; color: #9db8ff; }
+  .D .r5d { color: #ffc65e; } .D .r4d { color: #a98dff; } .D .r3d { color: #6ba6ff; }
+</style>
+</head>
+<body>
+  <h1>装备卡 · 边框/底色方案效果图</h1>
+  <div class="sub">同一组数据（5星金 / 4星紫 / 3星蓝）在四种处理下的观感对比 · 390px 视口</div>
+
+  <div class="scheme">
+    <div class="scheme-title"><span class="bar"></span><b>方案A · 统一四边描边（推荐）</b></div>
+    <div class="scheme-desc">整卡 1.5px 稀有度色描边（四边一致）+ 图标区 tint 浅底 + 细分隔线；去掉独立色条。层次靠「描边 + 底色」双通道，无断裂感。</div>
+    <div class="grid3 A" style="--rc:#ffb02e; --rt:#fff7e0;">
+      <div class="card" style="--rc:#ffb02e; --rt:#fff7e0;">
+        <div class="fig"><div class="icon r5">◆</div><div class="diamonds r5">◆◆◆◆◆</div></div>
+        <div class="body"><div class="name">不熄的炎光</div><div class="meta">武器</div><span class="suit">无套装</span></div>
+      </div>
+      <div class="card" style="--rc:#8a6cff; --rt:#f0ecff;">
+        <div class="fig"><div class="icon r4">◆</div><div class="diamonds r4">◆◆◆◆</div></div>
+        <div class="body"><div class="name">先驱之旗</div><div class="meta">上装</div><span class="suit">陷阵志</span></div>
+      </div>
+      <div class="card" style="--rc:#3f8cff; --rt:#eaf4ff;">
+        <div class="fig"><div class="icon r3">◆</div><div class="diamonds r3">◆◆◆</div></div>
+        <div class="body"><div class="name">寒日照</div><div class="meta">戒指</div><span class="suit">藏锋破势</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scheme">
+    <div class="scheme-title"><span class="bar" style="background:#3f8cff"></span><b>方案B · 顶部通栏色带</b></div>
+    <div class="scheme-desc">白卡 + 四边统一灰线（与全站卡片一致）+ 卡顶 4px 稀有度色带；图标区 tint 浅底。最低调，卡片间差异靠顶部色带。</div>
+    <div class="grid3 B" style="--rc:#ffb02e; --rt:#fff7e0;">
+      <div class="card"><div class="topbar"></div><div class="fig"><div class="icon r5">◆</div><div class="diamonds r5">◆◆◆◆◆</div></div><div class="body"><div class="name">不熄的炎光</div><div class="meta">武器</div><span class="suit">无套装</span></div></div>
+      <div class="card"><div class="topbar"></div><div class="fig"><div class="icon r4">◆</div><div class="diamonds r4">◆◆◆◆</div></div><div class="body"><div class="name">先驱之旗</div><div class="meta">上装</div><span class="suit">陷阵志</span></div></div>
+      <div class="card"><div class="topbar"></div><div class="fig"><div class="icon r3">◆</div><div class="diamonds r3">◆◆◆</div></div><div class="body"><div class="name">寒日照</div><div class="meta">戒指</div><span class="suit">藏锋破势</span></div></div>
+    </div>
+  </div>
+
+  <div class="scheme">
+    <div class="scheme-title"><span class="bar" style="background:#28b37a"></span><b>方案C · 整卡 tint 底 + 底部通栏色条（当前问题修正版）</b></div>
+    <div class="scheme-desc">保留「底部色条」意图，但 tint 底铺满整卡（不再只有图标区），色条通栏贴住卡底——消除「三面彩色一面白」的断裂。</div>
+    <div class="grid3 C" style="--rc:#ffb02e; --rt:#fff7e0;">
+      <div class="card"><div class="fig"><div class="icon r5">◆</div><div class="diamonds r5">◆◆◆◆◆</div></div><div class="body"><div class="name">不熄的炎光</div><div class="meta">武器</div><span class="suit">无套装</span></div><div class="rbar"></div></div>
+      <div class="card"><div class="fig"><div class="icon r4">◆</div><div class="diamonds r4">◆◆◆◆</div></div><div class="body"><div class="name">先驱之旗</div><div class="meta">上装</div><span class="suit">陷阵志</span></div><div class="rbar"></div></div>
+      <div class="card"><div class="fig"><div class="icon r3">◆</div><div class="diamonds r3">◆◆◆</div></div><div class="body"><div class="name">寒日照</div><div class="meta">戒指</div><span class="suit">藏锋破势</span></div><div class="rbar"></div></div>
+    </div>
+  </div>
+
+  <div class="scheme">
+    <div class="scheme-title"><span class="bar" style="background:#6c5ce7"></span><b>方案A · 深色模式表现</b></div>
+    <div class="scheme-desc">深色下描边提亮一档（5星金→#ffc65e / 4星紫→#a98dff / 3星蓝→#6ba6ff），图标区改半透明白底。</div>
+    <div class="D">
+      <div class="grid3">
+        <div class="card" style="--rc:#ffc65e;"><div class="fig"><div class="icon r5d">◆</div><div class="diamonds r5d">◆◆◆◆◆</div></div><div class="body"><div class="name">不熄的炎光</div><div class="meta">武器</div><span class="suit">无套装</span></div></div>
+        <div class="card" style="--rc:#a98dff;"><div class="fig"><div class="icon r4d">◆</div><div class="diamonds r4d">◆◆◆◆</div></div><div class="body"><div class="name">先驱之旗</div><div class="meta">上装</div><span class="suit">陷阵志</span></div></div>
+        <div class="card" style="--rc:#6ba6ff;"><div class="fig"><div class="icon r3d">◆</div><div class="diamonds r3d">◆◆◆</div></div><div class="body"><div class="name">寒日照</div><div class="meta">戒指</div><span class="suit">藏锋破势</span></div></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
