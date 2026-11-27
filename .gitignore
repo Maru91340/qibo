@@ -16,3 +16,12 @@ cloudbase-credentials*
 参考小程序/
 .tmp/
 gen-images/
+
+# 可再生的构建产物 / 缓存 / 临时脚本（来源已在仓库内，重建见脚本头部说明）
+# 详见 docs/git仓库盘点与迁移准备_2026-11-27.md
+assets/gacha-web/          # build-gacha-web.mjs 由 design/gacha-assets 压缩产出，走云存储 images/gacha
+assets/art-preview/        # crop-*.py 裁剪预览图
+.backup/                   # 单次改造的临时备份
+scripts/__pycache__/       # Python 编译缓存
+.tmp-scan-notices.cjs      # 一次性扫描脚本
+Temp-patchwiki-list.json   # 一次性占位数据
