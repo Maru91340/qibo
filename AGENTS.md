@@ -29,6 +29,11 @@ node scripts/upload-cloud-assets.mjs --only 灵子   # 只传指定云目录分�
 | `assets/cloud-batch-detail/<分类>/` | `images/detail-assets/<分类>/` |
 | `assets/cloud-missing/<批次>/<分类>/` | `images/detail-assets/<分类>/` |
 | `assets/qibo-cbt3-patches/` | `images/qibo-cbt3/` |
+| `assets/wiki-missing/` | `images/wiki/`（wiki 原图补传，2026-11-20） |
+| `assets/qibo-variants/奇波/` | `images/wiki/奇波/`（奇波异色图 + 公共闪光光效，2026-11-24 确认） |
+| `assets/cloud-missing/region-icons/资料图/` | `images/detail-assets/资料图/`（地区阵营徽记/官图，脚本独立规则限定分类=资料图，2026-11-24 确认） |
+| `assets/home-banner/` | `images/home/`（首页顶部 banner，crop-home-banner.py 产出，2026-11-25 确认） |
+| `assets/gacha-web/` | `images/gacha/`（抽卡模拟素材，`scripts/build-gacha-web.mjs` 由 `design/gacha-assets/` 压缩产出，2026-11-26 确认） |
 
 ### 上传安全规则（硬性，任何会话不得绕过）
 
@@ -53,7 +58,18 @@ node scripts/upload-cloud-assets.mjs --only 灵子   # 只传指定云目录分�
 3. 依赖已就绪（`npm i -D @cloudbase/manager-node`）；换机器后重跑该命令即可。
 4. 注意：CAM 策略挂上后有约 1-2 分钟生效延迟，Access Denied 时先等一等再重试。
 
+### 云控云函数（无需发版的动态更新）
+
+| 云函数 | 数据源 | 客户端服务 | 更新方式 |
+|---|---|---|---|
+| `getHomeConfig` | 函数内 HOME_CONFIG 常量 | `src/services/home-config.js` | 改函数代码 → 开发者工具右键「上传并部署」 |
+| `getCatalog` | 数据库（manifests/snapshots 集合） | `src/services/catalog.js` 等 | seedCatalog 流程 |
+| `getCodes`（2026-11-26） | 数据库 `codes` 集合（空集合自动播种内置 15 条；`_meta.updatedAt` 控制页头「数据更新」标注） | `src/services/codes-config.js`（失败回退 `src/data/content.js` codeEntries） | 云开发控制台 → 数据库 → `codes` 改记录即生效，无需重新部署 |
+
+约定：新增云控数据一律按「云函数 + 客户端 service 解析 + 内置兜底」三件套走，客户端拉取失败/超时/未部署必须回退内置数据，不得开天窗。
+
 ## 本地核对命令
 
+- npm 在 PowerShell 可能被执行策略拦截（`npm.ps1` 禁止运行）；改用 Git Bash 或 `npm.cmd`。
 - 图片巡检（列表图 + 详情杂图覆盖情况）：`node scripts/audit-page-images.mjs`，报告在 `docs/图片巡检/`。
 - 详情杂图补采：`python scripts/collect-spirit-detail.py`（灵子详情页）/ `python scripts/download-missing-images.py`（全量），产物进 `assets/cloud-missing/` 待上传目录。
