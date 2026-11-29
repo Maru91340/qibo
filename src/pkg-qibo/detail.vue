@@ -829,12 +829,14 @@ const fallbackSections = computed(() => {
   return ((item.value && item.value.sections) || []).filter((sec) => sec && sec.title === '特性');
 });
 
-// 同元素推荐：同元素其他奇波，最多 8 只
+// 同元素推荐：同元素其他奇波，最多 8 只。
+// 只推荐编号索引内、有战斗/详情数据的条目（伊欧利安/托纳缇欧/赛可洛这类 BWIKI 独有
+// 无数据条目不进关联，点了是空壳页——2026-11-29 用户反馈）
 const related = computed(() => {
   const it = item.value;
   if (!it) return [];
   return (catalog.value.items || [])
-    .filter((entry) => entry.id !== it.id && entry.element === it.element)
+    .filter((entry) => entry.id !== it.id && entry.element === it.element && wikiIdOf(entry))
     .slice(0, 8);
 });
 function goRelated(rid) {
