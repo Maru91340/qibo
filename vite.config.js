@@ -153,6 +153,36 @@ function achievementDataPlugin() {
   };
 }
 
+// promilia 公测补齐 supplement（2026-11-29 P0-P3）：裸 JSON 直转曾使主包 2147.7 KiB 超
+// 微信 2048 KiB 硬限。MP 构建时 p1（装备/物品/料理 330 条）与 p3（阅读物/游戏教程 123 条）
+// 两个大段替换为空模块——增量走云端 getCatalog 下发（与 catalogs-bundled item 400 条子集
+// 同一「离线子集 + 云端全量」取舍）；qibo 段 12 条新宠小体积保留原文。
+// H5 无包体限制，保留全量数据。
+function promiliaSupplementSwapPlugin() {
+  const SOURCES = new Set([
+    './generated/promilia-p1-supplement.js',
+    './generated/promilia-p3-supplement.js'
+  ]);
+  const EMPTY = {
+    p1: `export const promiliaP1Supplement = { notice: 'MP 主包瘦身：promilia 增量走云端 getCatalog 下发，离线回退不含', equipment: { notice: '', items: [] }, item: { notice: '', items: [] }, food: { notice: '', items: [] } };\n`,
+    p3: `export const promiliaP3Supplement = { notice: 'MP 主包瘦身：promilia 增量走云端 getCatalog 下发，离线回退不含', book: { notice: '', items: [] }, guide: { notice: '', items: [] } };\n`
+  };
+  return {
+    name: 'qbxzs-promilia-supplement-swap',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (process.env.UNI_PLATFORM !== 'mp-weixin') return null;
+      if (!SOURCES.has(source) || !importer || !/[\\/]data[\\/](catalog|content)\.js$/.test(importer)) return null;
+      return source.includes('p1-supplement') ? '\0qbxzs-empty-p1' : '\0qbxzs-empty-p3';
+    },
+    load(id) {
+      if (id === '\0qbxzs-empty-p1') return EMPTY.p1;
+      if (id === '\0qbxzs-empty-p3') return EMPTY.p3;
+      return null;
+    }
+  };
+}
+
 function enemyDataPlugin() {
   return {
     name: 'qbxzs-enemy-data',
@@ -374,7 +404,7 @@ export default defineConfig({
       ignored: ['**/design/**']
     }
   },
-  plugins: [wikiStaticDevPlugin(), wikiStaticPreviewPlugin(), subpackageStaticPlugin(), slimCatalogPlugin(), contentGuideDataPlugin(), combatDataPlugin(), soulDataPlugin(), station2DataPlugin(), enemyDataPlugin(), dungeonDataPlugin(), buildingDataPlugin(), equipmentBwikiDataPlugin(), achievementDataPlugin(), wikiIndexPlugin(), {
+  plugins: [wikiStaticDevPlugin(), wikiStaticPreviewPlugin(), subpackageStaticPlugin(), slimCatalogPlugin(), contentGuideDataPlugin(), combatDataPlugin(), soulDataPlugin(), station2DataPlugin(), enemyDataPlugin(), dungeonDataPlugin(), buildingDataPlugin(), equipmentBwikiDataPlugin(), achievementDataPlugin(), promiliaSupplementSwapPlugin(), wikiIndexPlugin(), {
     name: 'qbxzs-character-details',
     enforce: 'pre',
     resolveId(source, importer) {

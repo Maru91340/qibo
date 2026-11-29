@@ -592,11 +592,19 @@ def merge_pet(yes, use_cache):
         print("dry-run 未写文件；确认无误后加 --yes 执行。")
 
 
+# 元素中文名 -> 本仓 element key（src/data/element.js 十元素 + 无属性 + unknown 兜底）
+QIBO_ELEMENT_KEYS = {
+    "火": "flame", "风": "wind", "地": "earth", "木": "grove", "冰": "frost",
+    "水": "flow", "雷": "bolt", "光": "astral", "暗": "dark", "无": "none",
+}
+
+
 def _build_supplement_entry(item, detail):
-    """列表兜底条目（mirrors BWIKI qiboWiki 形状），进 generated/promilia-qibo-supplement.js。"""
+    """列表兜底条目（normalizeQibo 兼容形状，seed 校验必填 element/kind/habitat/desc）。"""
     facets = item.get("facets") or {}
     attrs = {a.get("label"): a.get("value") for a in detail.get("attributes") or []}
-    element = (item.get("category") or "").split("、")[0]
+    element_parts = [part for part in (item.get("category") or "").replace(" ", "").split("、") if part]
+    element_keys = [QIBO_ELEMENT_KEYS.get(part, "unknown") for part in element_parts] or ["unknown"]
     stage = "、".join(facets.get("阶段") or [])
     race = "、".join(facets.get("种族") or [])
     battle = (detail.get("petSkills") or {}).get("battle") or []
@@ -613,14 +621,28 @@ def _build_supplement_entry(item, detail):
             fields.append({"label": label, "value": values})
     if attrs.get("身高") and not any(f["label"] == "身高" for f in fields):
         fields.append({"label": "身高", "value": attrs["身高"]})
+    habitat = "、".join(facets.get("捕捉地图") or []) or "资料整理中"
+    # normalizeQibo desc 上限 120 字符（LIMITS.text），summary+技能首级描述截断
+    desc_full = ((item.get("summary") or "").strip() + skill_desc).strip("；")
     return {
         "id": "qi-promilia-%s" % item.get("id"),
         "name": item.get("title", ""),
         "category": "公测图鉴",
-        "rarity": "",
-        "tags": [element] if element else [],
+        # normalizeQibo 必填：element 须为元素 key（check.mjs seed 校验），多元素全量入 elements
+        "element": element_keys[0],
+        "elements": element_keys,
+        "kind": "图鉴收录",  # filters.kinds 白名单值（公测图鉴标识保留在 category 字段）
+        "habitat": habitat,
+        "usage": ["战斗"],
+        "stages": facets.get("阶段") or ["幼年期", "成熟期"],
+        "role": "、".join(facets.get("战斗定位") or []) or "待补充",
+        "rarity": "%d星" % pc.stars_from_tags(item.get("tags")) if pc.stars_from_tags(item.get("tags")) else "未知",
+        "tags": element_parts,
         "summary": (item.get("summary") or "").strip(),
-        "desc": ((item.get("summary") or "").strip() + skill_desc).strip("；"),
+        "desc": desc_full[:120],
+        "altColor": False,
+        "shiny": False,
+        "starColor": False,
         "fields": fields,
         "sections": [],
         "icon": pc.thumb_url((item.get("image") or {}).get("url") or ""),
@@ -1032,6 +1054,9 @@ def merge_p2_enemy(yes, use_cache):
         tags = item.get("tags") or []
         element = tags[1] if len(tags) > 1 else "无"
         icon = pc.thumb_url((item.get("image") or {}).get("url") or "")
+        # normalizeEnemy summary 必填：部分公测怪目录 summary 为空，回退 body/占位
+        enemy_summary = (item.get("summary") or "").strip() \
+            or (item.get("body") or "").strip() or "公测新增敌人，资料整理中。"
         new_items.append({
             "id": "enemy-%s" % item.get("id"),
             "no": str(item.get("id")),
@@ -1045,8 +1070,8 @@ def merge_p2_enemy(yes, use_cache):
             "dropsFlag": False,
             "icon": icon,
             "tags": [element],
-            "summary": (item.get("summary") or "").strip(),
-            "desc": (item.get("body") or item.get("summary") or "").strip(),
+            "summary": enemy_summary[:120],
+            "desc": (item.get("body") or item.get("summary") or "").strip()[:120],
             "fields": [],
             "sections": [],
             "verified": True,
@@ -1200,15 +1225,16 @@ def merge_p2_building(yes, use_cache):
     local_names = {pc.normalize_name(i.get("name")) for i in local_items}
     new_items, downloaded = [], []
     fetcher = None
-    for item in items:
+    for index, item in enumerate(items):
         if item.get("category") not in ("采集建筑", "家园设施"):
             continue
         name = pc.normalize_name(item.get("title"))
         if name in local_names:
             continue
         icon = pc.thumb_url((item.get("image") or {}).get("url") or "")
+        # normalizeBuilding no 上限 12 字符：promilia home id 过长（facility-* 等），用短序号
         new_items.append({
-            "no": str(item.get("id")),
+            "no": "p%02d" % (len([x for x in new_items]) + 1),
             "name": item.get("title", ""),
             "type": item.get("category", ""),
             "icon": icon,
@@ -1337,8 +1363,9 @@ def merge_p3(board, yes, use_cache):
             "category": "游戏教程" if board == "guide" else (item.get("category") or "读物"),
             "rarity": "",
             "tags": [t for t in item.get("tags") or [] if t != (item.get("category") or "")][:4],
-            "summary": (item.get("summary") or "").strip(),
-            "desc": (item.get("body") or item.get("summary") or "").strip(),
+            # normalizeBook summary/desc 上限 120 字符
+            "summary": (item.get("summary") or "").strip()[:120],
+            "desc": (item.get("body") or item.get("summary") or "").strip()[:120],
             "fields": [],
             "sections": [],
             "verified": True,
