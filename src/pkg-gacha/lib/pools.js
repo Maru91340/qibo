@@ -46,14 +46,20 @@
       { id:'beginner', group:'beginner', name:'始源观测', type:'新手观测', symbol:'始', accent:'#648c81', soft:'#e6efeb', tint:'linear-gradient(112deg, #648c8166, #648c8121 40%, #fdfcf966)', cap:30, kind:'角色', up:null, upFour:[], desc:'自此启程，与星原的伙伴一同前行。', theme:'始源之约 · 循星而来，与你相遇', themeTitle:'始源之约', themeCaption:'循星而来 · 与你相遇', art:'gacha-assets/beginner-cover.png', artMode:'cover', thumb:'gacha-assets/beginner-cover.png', material:'/pkg-gacha/static/material-azure.png', limit:30, tenOnly:true, tenCost:8 },
 
       { id:'standard-role', group:'standard-role', name:'恒常观测', type:'角色常驻', symbol:'恒', accent:'#6585a3', soft:'#e8eef4', tint:'linear-gradient(112deg, #6585a366, #6585a321 40%, #fdfcf966)', cap:90, kind:'角色', up:null, upFour:[], desc:'在无垠星海，寻找属于你的回响。', theme:'恒常相伴 · 星原旅途的伙伴', themeTitle:'恒常相伴', themeCaption:'循星而来 · 与你相遇', artPos:'30% center', art:'gacha-assets/standard-cover.png', artMode:'cover', thumb:'gacha-assets/standard-cover.png', material:'/pkg-gacha/static/material-azure.png' },
-      { id:'standard-soul', group:'standard-soul', name:'恒序观测', type:'灵子常驻', symbol:'序', accent:'#6d7e99', soft:'#e9edf3', tint:'linear-gradient(112deg, #6d7e9966, #6d7e9921 40%, #fdfcf966)', cap:80, kind:'灵子', up:null, upFour:[], desc:'聆听无垠星海中的灵子之声。', theme:'灵子之约 · 与星光一同共鸣', themeTitle:'灵子之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huanling.png', material:'/pkg-gacha/static/material-azure.png', cover:{ bg:'gacha-assets/soul/bg-huanling.png', x:'44%', y:'48%', cards:[
-        { src:'gacha-assets/soul/card-xiuxing.png', w:11.5, x:-20, y:-5.4, r:-37, z:3, o:.86, far:true },
-        { src:'gacha-assets/soul/card-yuexia.png', w:13, x:-15.2, y:4.8, r:-26, z:4 },
-        { src:'gacha-assets/soul/card-yimeng.png', w:16, x:-9, y:-4, r:-13, z:5 },
-        { src:'gacha-assets/soul/card-huanling.png', w:23, x:0, y:.8, r:-3, z:7, main:true },
-        { src:'gacha-assets/soul/card-xinsheng.png', w:16, x:10, y:4.4, r:12, z:5 },
-        { src:'gacha-assets/soul/card-bikong.png', w:13, x:16.4, y:-4.6, r:25, z:4 },
-        { src:'gacha-assets/soul/card-chedi.png', w:11.5, x:22, y:4.8, r:35, z:3, o:.86, far:true }
+      // 2026-11-28 恒序观测改线上观测页样式：collage=true 时主画面走 cover.cards 拼贴
+      // （10 张常驻五星白框拍立得 soulp-*，唤灵居中，其余散落；far 外圈加虚化），
+      // 不再走 feature 单卡 + feat 名牌。card src 由金框 soul/ 换白框 card/soulp-*（素材已在云）。
+      { id:'standard-soul', group:'standard-soul', name:'恒序观测', type:'灵子常驻', symbol:'序', accent:'#6d7e99', soft:'#e9edf3', tint:'linear-gradient(112deg, #6d7e9966, #6d7e9921 40%, #fdfcf966)', cap:80, kind:'灵子', up:null, upFour:[], desc:'聆听无垠星海中的灵子之声。', theme:'灵子之约 · 与星光一同共鸣', themeTitle:'灵子之约', themeCaption:'循星而来 · 与你相遇', art:null, artMode:'cover', thumb:'gacha-assets/soul/icon-huanling.png', material:'/pkg-gacha/static/material-azure.png', collage:true, cover:{ bg:'gacha-assets/soul/bg-huanling.png', x:'44%', y:'48%', cards:[
+        { src:'gacha-assets/card/soulp-109001_037.webp', w:10.5, x:-24, y:-12, r:-42, z:2, o:.7, far:true },
+        { src:'gacha-assets/card/soulp-101008_021.webp', w:11.5, x:-20, y:-5.4, r:-37, z:3, o:.86, far:true },
+        { src:'gacha-assets/card/soulp-103002_154.webp', w:13, x:-15.2, y:4.8, r:-26, z:4 },
+        { src:'gacha-assets/card/soulp-101014_083.webp', w:16, x:-9, y:-4, r:-13, z:5 },
+        { src:'gacha-assets/card/soulp-108002_032.webp', w:23, x:0, y:.8, r:-3, z:7, main:true },
+        { src:'gacha-assets/card/soulp-107002_146.webp', w:16, x:10, y:4.4, r:12, z:5 },
+        { src:'gacha-assets/card/soulp-111001_076.webp', w:13, x:16.4, y:-4.6, r:25, z:4 },
+        { src:'gacha-assets/card/soulp-112001_255.webp', w:11.5, x:22, y:4.8, r:35, z:3, o:.86, far:true },
+        { src:'gacha-assets/card/soulp-107003_147.webp', w:10, x:23, y:-11, r:40, z:2, o:.7, far:true },
+        { src:'gacha-assets/card/soulp-109002_071.webp', w:10.5, x:-24, y:11.5, r:-40, z:2, o:.7, far:true }
       ] }, feature:{ name:'唤灵', role:'赋予', card:'gacha-assets/soul/card-huanling.png' } }
 
     ];
