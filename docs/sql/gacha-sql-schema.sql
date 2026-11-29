@@ -23,7 +23,9 @@ CREATE TABLE IF NOT EXISTS gacha_record (
   source_file VARCHAR(300) DEFAULT NULL COMMENT '来源截图云存储路径（客户端发版后回填，便于溯源）',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uk_dedup (dedup_key),
+  -- 唯一键必须含 uid：不同用户完全可能出现同分钟同名同页同行序的记录（三星常见），
+  -- 全局唯一会把后入库用户的那条静默吞掉（2026-11-30 修正）
+  UNIQUE KEY uk_uid_dedup (uid, dedup_key),
   KEY idx_uid_time (uid, draw_time),
   KEY idx_uid_pool (uid, pool_id),
   KEY idx_unconfirmed (name_confirmed)
