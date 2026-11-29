@@ -20,7 +20,7 @@
 
       <!-- 导入面板 -->
       <view class="panel">
-        <text class="panel__title">{{ mergedRecords.length ? '截图管理' : '导入截图' }}</text>
+        <text class="panel__title">{{ mergedRecords.length && !demoMode ? '截图管理' : '导入截图' }}</text>
         <text class="panel__hint">支持多张逐页截图；点缩略图右上角可删除，点图片可放大查看，点「＋添加」可继续上传。识别在云端完成。</text>
         <view class="thumbs">
           <view v-for="(img, i) in images" :key="i" class="thumb-cell">
@@ -37,6 +37,7 @@
             </view>
           </view>
         </view>
+        <text class="pick-note">微信单次至多选择 9 张，可分多次添加（总上限 {{ MAX_IMAGES }} 张）。</text>
         <view class="progress" v-if="busy">
           <view class="progress__bar"><view class="progress__fill" :style="{ width: progress + '%' }" /></view>
           <text class="progress__text">{{ progressText }}</text>
@@ -47,6 +48,7 @@
             <text v-if="adWatched">{{ busy ? '分析中…' : '开始分析' }}</text>
             <view v-else class="btn__ad-label"><text class="btn__play">▶</text><text>支持小奇</text></view>
           </view>
+          <view v-if="images.length" class="btn btn--ghost" hover-class="btn--hover" @tap="onClearImages"><text>清空截图</text></view>
           <view v-if="adWatched" class="btn btn--ghost" hover-class="btn--hover" @tap="useDemo"><text>示例</text></view>
         </view>
         <text v-if="!adWatched" class="ad-note">识别需调用商用 API，看一次广告即可支持小奇（当日有效）。</text>
@@ -54,9 +56,12 @@
         <text v-if="uidMissing" class="warn">未从截图识别到 UID，本次仅本地展示，未写入云端历史。</text>
       </view>
 
-      <!-- UID 黄色标识：页面中部显著位置 -->
-      <view v-if="mergedRecords.length" class="uid-bar">
-        <text class="uid-bar__value">UID:{{ uid || '未识别' }}</text>
+      <!-- UID 黄色标识：页面中部显著位置；示例模式下换成演示提示，不展示假 UID -->
+      <!-- 加载态：先查云端历史，不抢先亮示例，避免读作「必须看广告才能看记录」 -->
+      <view v-if="historyLoading" class="uid-bar"><text class="uid-bar__demo">正在加载历史记录…</text></view>
+      <view v-else-if="mergedRecords.length" class="uid-bar">
+        <text v-if="demoMode" class="uid-bar__demo">当前为示例数据 · 看一次广告上传截图，即可分析你自己的抽卡记录</text>
+        <text v-else class="uid-bar__value">UID:{{ uid || '未识别' }}</text>
       </view>
 
       <!-- 观测运势评价（娱乐参考，措辞原创） -->
@@ -64,7 +69,8 @@
         <view class="verdict__head">
           <view class="verdict__eyebrow-row">
             <text class="verdict__eyebrow">观测运势 · 综合评定</text>
-            <text class="beta-tag beta-tag--v">测试版</text>
+            <text v-if="demoMode" class="demo-tag">示例</text>
+            <text class="beta-tag beta-tag--v">奇波小助手 - 测试版</text>
           </view>
           <view class="verdict__score-wrap">
             <text class="verdict__score">{{ verdict.score }}</text>
@@ -84,6 +90,7 @@
         <text class="statline__item">五星 <text class="statline__num statline__num--gold">{{ fiveCount }}</text></text>
         <text class="statline__item">四星 <text class="statline__num statline__num--purple">{{ fourCount }}</text></text>
         <text class="statline__item">卡池 <text class="statline__num">{{ poolList.length }}</text></text>
+        <text class="statline__item statline__note">图片识别可能存在误差，以游戏内记录为准。</text>
       </view>
 
       <block v-if="mergedRecords.length">
@@ -93,10 +100,9 @@
           </view>
         </scroll-view>
 
-        <!-- 抽卡总结：全部卡池汇总，五星角色网格 + 命座角标 -->
+        <!-- 抽卡总结：全部卡池汇总，五星角色网格 + 重复角标 -->
         <view v-if="view === 'summary'" class="panel">
           <text class="panel__title">抽卡总结</text>
-          <text class="panel__hint">全部卡池五星合计 {{ summaryCounts.five }} 个；按角色聚合，角标为重复获得数（命座从 1 起算）。</text>
           <view v-if="summaryRoles.length" class="roles-grid">
             <view v-for="(role, i) in summaryRoles" :key="'s-' + i" class="role-cell">
               <image v-if="role.art" class="role-cell__img" :src="role.art" mode="aspectFill" lazy-load />
@@ -106,40 +112,38 @@
             </view>
           </view>
           <text v-else class="empty-hint">暂无五星记录</text>
-          <view class="dup-legend">
-            <text class="dup-legend__label">角标颜色</text>
-            <text class="dup-legend__chip dup-legend__chip--blue">3-5</text>
-            <text class="dup-legend__chip dup-legend__chip--gold">6</text>
-            <text class="dup-legend__chip dup-legend__chip--green">&gt;6</text>
-          </view>
         </view>
 
-        <!-- 卡池总结：每个卡池单独分析，本作无歪池，出金即限定 -->
+        <!-- 卡池总结：每个有记录的卡池一块，出金消耗一览 -->
         <view v-if="view === 'poolSummary'" class="panel">
           <text class="panel__title">卡池总结</text>
-          <text class="panel__hint">本作出金即限定、无「歪」机制；数字为距上一次出金消耗的抽数（首个金从该池首抽计）。</text>
           <view v-if="poolSummaries.length" class="ps-list">
             <view v-for="(ps, i) in poolSummaries" :key="'ps-' + i" class="ps-card">
               <view class="ps-card__head">
                 <view class="ps-card__title">
                   <text class="ps-card__pool">{{ ps.name }}</text>
-                  <text class="ps-card__sub">限定池 · 出金即 UP</text>
+                  <text class="ps-card__sub">{{ poolSubOf(ps.id) }}</text>
                 </view>
                 <view class="ps-card__stats">
-                  <text class="ps-stat"><text class="ps-stat__num">{{ ps.total }}</text> 总抽卡</text>
-                  <text class="ps-stat"><text class="ps-stat__num">{{ ps.five }}</text> 金</text>
-                  <text class="ps-stat"><text class="ps-stat__num">{{ ps.avgCost }}</text> 均抽/金</text>
+                  <view class="ps-stat"><text class="ps-stat__num">{{ ps.total }}</text><text class="ps-stat__label">总抽卡</text></view>
+                  <view class="ps-stat"><text class="ps-stat__num ps-stat__num--gold">{{ ps.five }}</text><text class="ps-stat__label">出金</text></view>
+                  <view class="ps-stat"><text class="ps-stat__num">{{ ps.avgCost }}</text><text class="ps-stat__label">均抽/金</text></view>
                 </view>
               </view>
-              <view v-if="ps.golds.length" class="roles-grid roles-grid--cost">
+              <view class="roles-grid roles-grid--cost">
+                <!-- 垫刀卡：绿框问号，已垫 = 最后一次出金后累计的抽数（可为 0），固定最前 -->
+                <view class="role-cell role-cell--pity">
+                  <view class="role-cell__pity-frame"><text>?</text></view>
+                  <text class="role-cell__cost-num">{{ ps.pity }}</text>
+                  <text class="role-cell__name">已垫</text>
+                </view>
                 <view v-for="(gold, gi) in ps.golds" :key="'g-' + i + '-' + gi" class="role-cell">
                   <image v-if="gold.art" class="role-cell__img" :src="gold.art" mode="aspectFill" lazy-load />
                   <view v-else class="role-cell__img role-cell__img--fallback"><text>{{ gold.name.slice(0, 1) }}</text></view>
-                  <text class="role-cell__cost">{{ gold.cost }}</text>
+                  <text class="role-cell__cost-num">{{ gold.cost }}</text>
                   <text class="role-cell__name">{{ gold.name }}</text>
                 </view>
               </view>
-              <text v-else class="empty-hint">该池暂无五星记录</text>
             </view>
           </view>
           <text v-else class="empty-hint">暂无卡池记录</text>
@@ -160,9 +164,9 @@
               <view class="log__main">
                 <view class="log__name-row">
                   <text class="log__name">{{ item.name }}</text>
-                  <text v-if="item.isUp" class="log__up">UP</text>
+                  <text v-if="isUpOf(item)" class="log__up">UP</text>
                 </view>
-                <text class="log__meta">{{ item.poolName }} · {{ item.time }} · {{ item.footPage ? item.footPage + '/' + item.pageTotal + ' 页' : '第' + item.imgIndex + '张' }}</text>
+                <text class="log__meta">{{ item.poolName }} · {{ item.time }}</text>
               </view>
               <view class="log__right">
                 <text class="log__rarity" :class="'log__rarity--r' + item.rarity">{{ item.rarity }}★</text>
@@ -179,7 +183,6 @@
         <!-- 按时间 -->
         <view v-if="view === 'time'" class="panel">
           <text class="panel__title">按时间排序</text>
-          <text class="panel__hint">时间统一到时分秒；越新越靠前，同时间按页脚页码（1/4 比 2/4 新）</text>
           <view class="log">
             <view v-for="(item, i) in timePageRows" :key="'t-' + i" class="log__row">
               <image v-if="recordArt(item.name)" class="log__thumb" :class="'log__thumb--r' + item.rarity" :src="recordArt(item.name)" mode="aspectFill" lazy-load />
@@ -187,13 +190,12 @@
               <view class="log__main">
                 <view class="log__name-row">
                   <text class="log__name">{{ item.name }}</text>
-                  <text v-if="item.isUp" class="log__up">UP</text>
+                  <text v-if="isUpOf(item)" class="log__up">UP</text>
                 </view>
                 <text class="log__meta">{{ item.poolName }} · {{ item.time }}</text>
               </view>
               <view class="log__right">
                 <text class="log__rarity" :class="'log__rarity--r' + item.rarity">{{ item.rarity }}★</text>
-                <text class="log__time">{{ item.footPage ? item.footPage + '/' + item.pageTotal : 'P' + item.imgIndex }}</text>
               </view>
             </view>
           </view>
@@ -238,57 +240,125 @@
         </view>
 
         <view class="actions">
-          <view class="btn btn--main" hover-class="btn--hover" @tap="resetAll"><text>重新导入</text></view>
+          <view class="btn btn--main" hover-class="btn--hover" @tap="onResetTap"><text>归档并重新导入</text></view>
         </view>
-        <text class="foot">始源观测为新手池：至多 30 抽、必出一个常驻五星角色、30 抽后关闭。角色名可能存在 OCR 识别误差，以游戏内记录为准。</text>
+        <text class="foot">图片识别可能存在误差，以游戏内记录为准。</text>
       </block>
+
+      <!-- 已归档数据（伪删除留档）：可展开查看明细，也可恢复为当前数据 -->
+      <view v-if="uid" class="archive">
+        <view class="archive__head">
+          <text class="archive__title">已归档数据</text>
+          <text class="archive__hint">伪删除留档 · 可恢复</text>
+        </view>
+        <text v-if="!archives.length" class="archive__empty">{{ archivesLoaded ? '暂无归档数据' : '加载中…' }}</text>
+        <view v-for="arc in archives" :key="arc.id" class="archive__item">
+          <view class="archive__row">
+            <view class="archive__info">
+              <text class="archive__time">{{ fmtArchiveTime(arc.archivedAt) }} 归档</text>
+              <text class="archive__count">{{ arc.total }} 条记录</text>
+            </view>
+            <view class="archive__ops">
+              <text class="archive__op" hover-class="tap-hover" @tap="toggleArchive(arc)">查看</text>
+              <text class="archive__op archive__op--main" hover-class="tap-hover" @tap="onRestoreArchive(arc)">恢复</text>
+            </view>
+          </view>
+          <scroll-view v-if="expandedArchive === arc.id" class="archive__detail" scroll-y>
+            <text v-for="(rec, ri) in arc.records" :key="ri" class="archive__rec">{{ rec.name }}（{{ rec.rarity }}星） · {{ rec.time }}</text>
+          </scroll-view>
+        </view>
+      </view>
     </scroll-view>
   </view>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue';
-import { onLoad, onShareAppMessage } from '@dcloudio/uni-app';
+import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app';
 import { callCloudFunction, uploadCloudFile } from '@/services/cloud.js';
 import { shareCard } from '@/utils/share.js';
 import { cardArt } from './lib/cards.js';
 import { ART_ROLE, ART_SOUL } from './lib/pools.js';
+import { CATALOG } from './lib/rate.js';
 import { showRewardedAd } from './lib/ad.js';
 
-const MAX_IMAGES = 9;
+const MAX_IMAGES = 30;
 const PAGE_SIZE = 20;
 // 前端等待上限略大于云函数控制台超时（建议 60s），否则前端计时器会先于云端超时触发
 const CLOUD_CALL_TIMEOUT = 65000;
 
 // 云函数超多半是冷启动/偶发抖动，自动重试一次；非超时错误（额度、未部署、业务失败）不重试。
-async function callOcrWithRetry(data) {
+/** 匿名安装 ID：本项目的云调用是跨应用模式（资源方环境拿不到使用方 openid），
+ *  每日识别限额的身份键用它（首次生成后写入本地存储，按安装维度稳定）。 */
+function getClientAnonId() {
   try {
-    return await callCloudFunction('ocrGacha', data, CLOUD_CALL_TIMEOUT);
+    let id = uni.getStorageSync('gachaAnonId');
+    if (!id) {
+      id = 'anon-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      uni.setStorageSync('gachaAnonId', id);
+    }
+    return id;
+  } catch (err) {
+    return '';
+  }
+}
+
+async function callOcrWithRetry(data) {
+  const payload = Object.assign({ clientAnonId: getClientAnonId() }, data);
+  try {
+    return await callCloudFunction('ocrGacha', payload, CLOUD_CALL_TIMEOUT);
   } catch (err) {
     const msg = String((err && err.message) || err || '');
+    // 旧版 ocrGacha 没有新 action，会落到识别分支报「缺少 fileID」——翻译成可执行的提示
+    if (/缺少 fileID/.test(msg)) throw new Error('云函数版本过旧：请在开发者工具重新部署 ocrGacha 后重试');
     if (!/超时|timeout|timed?\s*out|433/i.test(msg)) throw err;
     console.warn('[抽卡分析] 云函数 ' + (data && data.action) + ' 调用超时，自动重试一次…');
-    return await callCloudFunction('ocrGacha', data, CLOUD_CALL_TIMEOUT);
+    return await callCloudFunction('ocrGacha', payload, CLOUD_CALL_TIMEOUT);
   }
 }
 
 // OCR 错字多且可能整屏聚成一行：以「名称(N星) 卡池名 时间」为锚点全局提取。
-// 捕获组：1=名称 2=星级 3=卡池名 4=时间
-const OCR_ROW_RE = /([\u4e00-\u9fa5A-Za-z0-9]{1,10})\((\d)星\)\s*([\u4e00-\u9fa5A-Za-z0-9]{2,10})\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/g;
+// 捕获组：1=名称 2=星级 3=卡池名 4=时间；括号容忍全角（OCR 常把 () 识成 （））
+const OCR_ROW_RE = /([\u4e00-\u9fa5A-Za-z0-9]{1,10})\s*[（(]\s*(\d)\s*星\s*[）)]\s*([\u4e00-\u9fa5A-Za-z0-9]{2,10})\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/g;
 const POOL_IDS = {
   '桃笺为契': 'limited-taojian',
-  '缠影入怀': 'limited-chanying',
+  '绯影入怀': 'limited-chanying',
+  '缠影入怀': 'limited-chanying', // OCR 错字兼容
   '始源观测': 'beginner-shiyuan',
   '恒常观测': 'standard-character',
+  '恒序观测': 'standard-spirit',
   '灵子常驻': 'standard-spirit'
 };
+// 展示名以游戏内为准（与 pools.js 卡池名单一致）：灵子限定=绯影入怀，灵子常驻=恒序观测
 const POOL_NAMES = {
   'limited-taojian': '桃笺为契',
-  'limited-chanying': '缠影入怀',
+  'limited-chanying': '绯影入怀',
   'beginner-shiyuan': '始源观测',
   'standard-character': '恒常观测',
-  'standard-spirit': '灵子常驻'
+  'standard-spirit': '恒序观测'
 };
+
+// 卡池展示顺序：限定角色 → 限定灵子 → 常驻 → 新手（新手固定最后）；无记录的卡池不出现
+const POOL_ORDER = { 'limited-taojian': 0, 'limited-chanying': 1, 'standard-character': 2, 'standard-spirit': 3, 'beginner-shiyuan': 4 };
+
+// 各池副题（卡池总结卡）：不是所有池都是限定池，措辞按池型区分
+const POOL_SUBS = {
+  'limited-taojian': '限定池 · 出金即 UP',
+  'limited-chanying': '限定池 · 出金即 UP',
+  'standard-character': '角色常驻池',
+  'standard-spirit': '灵子常驻池',
+  'beginner-shiyuan': '新手池'
+};
+function poolSubOf(poolId) {
+  return POOL_SUBS[poolId] || '';
+}
+
+// UP 派生判定：只有限定池的当期 UP 名称才算 UP（替换旧「五星即 UP」口径——
+// 常驻五星（姬瑟贝露）与 OCR 误读的低星记录不再被误标；旧数据里的 isUp 字段忽略，展示时重算）
+const POOL_UP = { 'limited-taojian': '涂山小玉', 'limited-chanying': '花之舞' };
+function isUpOf(item) {
+  return Boolean(item && POOL_UP[item.poolId] && POOL_UP[item.poolId] === item.name);
+}
 
 function matchPoolId(name) {
   if (POOL_IDS[name]) return POOL_IDS[name];
@@ -300,8 +370,68 @@ function matchPoolId(name) {
   return 'pool-' + name;
 }
 
-// OCR 错字归并：常见把「淳朴」识成「净朴」，避免卡面匹配不到
-const NAME_ALIAS = { '净朴之音': '淳朴之音' };
+// OCR 错字归并：常见把「淳朴」识成「净朴」、日文「呪」与中文「咒」混用，避免卡面匹配不到
+const NAME_ALIAS = { '净朴之音': '淳朴之音', '禁呪': '禁咒', '屋娃娃': '屋嘟娃娃' };
+
+// 稀有度纠偏：OCR 常把小字号的「(N星)」识错（三星灵子被读成五星，好运值随之虚高）。
+// 卡池库 CATALOG（rate.js，源自 pools.js 官方名单）是权威：名字命中一律以库内稀有度为准，未命中才退回 OCR 数字。
+const CATALOG_RARITY = {};
+CATALOG.forEach((item) => { CATALOG_RARITY[item.name] = item.rarity; });
+
+// OCR 名字纠偏（丢字/误字，如「屋嘟娃娃」→「屋娃娃」）：未命中名单时，在同名稀有度的官方名单里
+// 做保守相似度匹配——最长公共子序列占比 ≥0.5 且显著优于第二名才纠，避免把无法确认的误读硬猜。
+function lcsRatio(a, b) {
+  const x = String(a || '');
+  const y = String(b || '');
+  if (!x || !y) return 0;
+  let prev = new Array(y.length + 1).fill(0);
+  for (let i = 1; i <= x.length; i += 1) {
+    const cur = [0];
+    for (let j = 1; j <= y.length; j += 1) {
+      cur[j] = x[i - 1] === y[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+    }
+    prev = cur;
+  }
+  return prev[y.length] / Math.max(x.length, y.length);
+}
+
+function canonName(name, rarity) {
+  const real = NAME_ALIAS[name] || name;
+  if (CATALOG_RARITY[real] !== undefined) return real;
+  const candidates = Object.keys(CATALOG_RARITY).filter((n) => CATALOG_RARITY[n] === Number(rarity));
+  let best = '';
+  let bestScore = 0;
+  let second = 0;
+  candidates.forEach((n) => {
+    const score = lcsRatio(real, n);
+    if (score > bestScore) {
+      second = bestScore;
+      best = n;
+      bestScore = score;
+    } else if (score > second) {
+      second = score;
+    }
+  });
+  return bestScore >= 0.5 && bestScore - second >= 0.1 ? best : real;
+}
+
+function canonRarity(name, ocrRarity) {
+  const real = NAME_ALIAS[name] || name;
+  return CATALOG_RARITY[real] || Number(ocrRarity) || 0;
+}
+
+// 云端历史统一纠偏 + 按纠偏后的去重键重建：旧版已把三星灵子按五星入库，读取时归一，避免展示重复与统计虚高
+function sanitizeRecords(list) {
+  const map = new Map();
+  (list || []).forEach((r) => {
+    if (!r || !r.name) return;
+    const name = canonName(r.name, r.rarity);
+    const rarity = canonRarity(name, r.rarity);
+    const rec = Object.assign({}, r, { name, rarity, key: normalizeTime(r.time) + '|' + name + '|' + rarity });
+    if (!map.has(rec.key)) map.set(rec.key, rec);
+  });
+  return Array.from(map.values()).sort(sortRecords);
+}
 
 // 记录名 → 抽卡卡面（角色走立绘缩略图、灵子走卡面图），缺图返回空串由首字色块兜底
 function recordArt(name) {
@@ -334,27 +464,28 @@ function extractFoot(lines) {
 }
 
 function makeRecord(raw, pageInfo, imgIndex) {
-  return {
+  const record = {
     key: normalizeTime(raw.time) + '|' + raw.name + '|' + raw.rarity,
     time: normalizeTime(raw.time),
     name: raw.name,
     rarity: raw.rarity,
     poolId: raw.poolId,
     poolName: raw.poolName,
-    isUp: raw.rarity === 5,
     footPage: pageInfo.footPage,
     pageTotal: pageInfo.pageTotal,
     imgIndex,
     row: raw.row
   };
+  record.isUp = isUpOf(record);
+  return record;
 }
 
 const viewTabs = [
-  { key: 'summary', label: '抽卡总结' },
   { key: 'poolSummary', label: '卡池总结' },
+  { key: 'summary', label: '抽卡总结' },
   { key: 'pool', label: '按卡池' },
-  { key: 'time', label: '按时间' },
-  { key: 'debug', label: '调试信息' }
+  { key: 'time', label: '按时间' }
+  // 调试信息暂时下线（开发用，正式版不展示；面板代码保留，需要时恢复此行）：{ key: 'debug', label: '调试信息' }
 ];
 
 // 重复角标样式：仅 1 个不显示；>1 显示「数量-1」，3/4/5 蓝、6 黄加粗、>6 绿
@@ -373,7 +504,30 @@ const busy = ref(false);
 const progress = ref(0);
 const progressText = ref('');
 const error = ref('');
-const view = ref('summary');
+const view = ref('poolSummary');
+const historyLoading = ref(false); // 进页拉取云端历史中：此时不落示例，也不展示「看广告」横幅
+// 伪删除归档（云端 gacha_analysis_archived）：列表 + 展开态
+const archives = ref([]);
+const archivesLoaded = ref(false);
+const expandedArchive = ref('');
+function fmtArchiveTime(ms) {
+  const d = new Date(Number(ms) || 0);
+  const pad = (v) => String(v).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+async function refreshArchives() {
+  if (!uid.value) return;
+  try {
+    const data = await callOcrWithRetry({ action: 'loadArchives', uid: uid.value });
+    archives.value = (data && data.archives) || [];
+    archivesLoaded.value = true;
+  } catch (err) {
+    console.warn('[抽卡分析] 归档列表读取失败', err);
+  }
+}
+function toggleArchive(arc) {
+  expandedArchive.value = expandedArchive.value === arc.id ? '' : arc.id;
+}
 const poolFilter = ref('all');
 const page = ref(1);
 const timePage = ref(1);
@@ -382,6 +536,8 @@ const currentRecords = ref([]);
 const historyRecords = ref([]);
 const mergedRecords = ref([]);
 const saveInfo = ref({ incomingCount: 0, previousCount: 0, added: 0, duplicates: 0, total: 0 });
+const demoMode = ref(false);   // 当前展示的是示例数据（不写云端、不展示假 UID）
+const hasRealData = ref(false); // 本次会话是否出现过真实数据（云端历史或真实分析），决定重置后是否回到示例
 
 const totalCount = computed(() => mergedRecords.value.length);
 const fiveCount = computed(() => mergedRecords.value.filter((r) => r.rarity === 5).length);
@@ -397,7 +553,15 @@ const poolList = computed(() => {
     if (r.rarity === 4) g.four += 1;
     if (!g.lastTime || r.time > g.lastTime) g.lastTime = r.time;
   });
-  return Object.keys(map).map((k) => map[k]).sort((a, b) => b.lastTime.localeCompare(a.lastTime));
+  // 排序：限定角色 → 限定灵子 → 常驻 → 新手（POOL_ORDER）；未识别卡池排最后，按最新记录时间倒序
+  return Object.keys(map).map((k) => map[k]).sort((a, b) => {
+    const oa = POOL_ORDER[a.id];
+    const ob = POOL_ORDER[b.id];
+    if (oa !== undefined && ob !== undefined) return oa - ob;
+    if (oa !== undefined) return -1;
+    if (ob !== undefined) return 1;
+    return b.lastTime.localeCompare(a.lastTime);
+  });
 });
 const poolTabs = computed(() => [{ id: 'all', name: '全部' }].concat(poolList.value.map((p) => ({ id: p.id, name: p.name }))));
 
@@ -431,11 +595,6 @@ const verdict = computed(() => {
 });
 
 // 抽卡总结：全部卡池汇总，按角色聚合五星；角标=重复数(出现次数-1)，仅 1 个不显示
-const summaryCounts = computed(() => {
-  const five = mergedRecords.value.filter((r) => r.rarity === 5);
-  const limited = five.filter((r) => /^limited/.test(r.poolId || '')).length;
-  return { five: five.length, limited, standard: five.length - limited };
-});
 const summaryRoles = computed(() => {
   const map = {};
   mergedRecords.value.forEach((r) => {
@@ -464,9 +623,11 @@ const poolSummaries = computed(() => {
         sinceLast = 0;
       }
     });
+    // 展示口径（对齐游戏内卡池总结）：最新的金在最前，最前再放「已垫 N 抽」（出最后一金之后的抽数，可为 0）
+    golds.reverse();
     const total = rows.length;
     const five = golds.length;
-    return { id: p.id, name: p.name, total, five, avgCost: five ? (total / five).toFixed(1) : '0.0', golds };
+    return { id: p.id, name: p.name, total, five, pity: sinceLast, avgCost: five ? (total / five).toFixed(1) : '0.0', golds };
   }).filter((p) => p.total > 0);
 });
 
@@ -535,7 +696,7 @@ function playAd() {
           uni.showModal({ title: '暂不支持', content: '当前环境没有激励视频，请在微信中打开后观看广告。', showCancel: false });
           return;
         }
-        uni.showToast({ title: res.reason || '广告播放失败', icon: 'none' });
+        uni.showToast({ title: res.code === 'incomplete' ? '看完广告才能解锁分析' : (res.reason || '广告播放失败'), icon: 'none' });
         return;
       }
       adWatched.value = true;
@@ -571,6 +732,21 @@ function pickImage() {
     fail: (err) => console.warn('[抽卡分析] 选图失败', err)
   });
 }
+/** 清空已选截图（二次确认；只清本地待上传列表，不影响云端已分析的数据） */
+function onClearImages() {
+  if (busy.value) return;
+  uni.showModal({
+    title: '清空截图',
+    content: '将清空已选择的 ' + images.value.length + ' 张截图（不影响云端已分析的数据），确定吗？',
+    confirmText: '清空',
+    success: (res) => {
+      if (!res.confirm) return;
+      images.value = [];
+      error.value = '';
+      progress.value = 0;
+    }
+  });
+}
 
 function removeImage(index) {
   if (busy.value) return;
@@ -595,9 +771,14 @@ function parseOcrLines(lines, imgIndex) {
     let lineMatched = 0;
     while ((match = OCR_ROW_RE.exec(line)) !== null) {
       lineMatched += 1;
+      const ocrRarity = Number(match[2]);
+      const rarity = canonRarity(match[1].trim(), ocrRarity);
+      if (rarity !== ocrRarity) {
+        console.log('[抽卡分析] 第 ' + imgIndex + ' 张稀有度纠偏：' + match[1].trim() + ' OCR=' + ocrRarity + '星 → 库内=' + rarity + '星');
+      }
       rows.push({
         name: match[1].trim(),
-        rarity: Number(match[2]),
+        rarity,
         poolHint: match[3].trim(),
         time: match[4],
         row: rows.length + 1
@@ -679,12 +860,13 @@ async function startAnalysis() {
       try { uni.setStorageSync(LAST_UID_KEY, detectedUid); } catch (err) { /* 缓存失败不影响分析 */ }
       setProgress(70, '读取历史…');
       const hist = await callOcrWithRetry({ action: 'load', uid: detectedUid });
-      historyRecords.value = (hist && hist.records) || [];
+      historyRecords.value = sanitizeRecords((hist && hist.records) || []);
       console.log('[抽卡分析] ===== ② 历史结果 ' + historyRecords.value.length + ' 条 =====', historyRecords.value);
 
       setProgress(85, '合并入库…');
       const saved = await callOcrWithRetry({ action: 'save', uid: detectedUid, records: current });
-      mergedRecords.value = (saved && saved.records) || current.slice().sort(sortRecords);
+      // 云端返回已合并的全量记录；若云端还是旧版函数（未按稀有度表纠偏），这里再做一次前端归一兜底
+      mergedRecords.value = (saved && saved.records) ? sanitizeRecords(saved.records) : current.slice().sort(sortRecords);
       saveInfo.value = {
         incomingCount: (saved && saved.incomingCount) || current.length,
         previousCount: (saved && saved.previousCount) || historyRecords.value.length,
@@ -702,7 +884,9 @@ async function startAnalysis() {
     console.log('[抽卡分析] ===== ⑧ 卡池总结（每个金消耗抽数，无歪机制） =====', poolSummaries.value.map((p) => ({ 卡池: p.name, 总抽: p.total, 金: p.five, 均抽每金: p.avgCost, 各金消耗: p.golds.map((g) => g.name + ':' + g.cost) })));
 
     setProgress(100, '分析完成');
-    view.value = 'summary';
+    demoMode.value = false; // 真实分析结果覆盖示例
+    hasRealData.value = true;
+    view.value = 'poolSummary';
     poolFilter.value = 'all';
     page.value = 1;
     timePage.value = 1;
@@ -713,6 +897,10 @@ async function startAnalysis() {
     const msg = (err && err.message) || String(err);
     error.value = msg;
     console.error('[抽卡分析] ===== 分析失败：' + msg, err);
+    if (/次数已用完|明天再来/.test(msg)) {
+      uni.showModal({ title: '今日识别已达上限', content: msg, confirmText: '知道了', showCancel: false });
+      return;
+    }
     uni.showToast({ title: '分析失败', icon: 'none' });
   }
 }
@@ -721,8 +909,10 @@ function sortRecords(a, b) {
   const ta = String(a.time || '');
   const tb = String(b.time || '');
   if (ta !== tb) return tb.localeCompare(ta);
-  const pa = Number(a.footPage || 0);
-  const pb = Number(b.footPage || 0);
+  // 页脚排序：官方页码 1 最新、N 最旧，同分钟内 1 在前；页脚没读出来的（0）视为更深的旧页
+  // 排到同组最后——否则旧页会被当成最新页，时间线重建（卡池总结的出金消耗）会整体错位
+  const pa = Number(a.footPage || 0) || Infinity;
+  const pb = Number(b.footPage || 0) || Infinity;
   if (pa !== pb) return pa - pb;
   const ia = Number(a.imgIndex || 0);
   const ib = Number(b.imgIndex || 0);
@@ -730,7 +920,9 @@ function sortRecords(a, b) {
   return Number(a.row || 0) - Number(b.row || 0);
 }
 
-function useDemo() {
+// 示例数据（口径与官方名单一致）：进页面先亮出来，玩家不看广告也能看到分析效果；
+// 云端历史 / 真实分析结果会整体覆盖示例。silent=true 用于页面自动载入，不弹 toast。
+function showDemo(silent) {
   const raw = [
     ['涂山小玉', 5, '桃笺为契', '2026-11-26 20:29:00', 1],
     ['枫糖', 4, '桃笺为契', '2026-11-26 20:32:00', 1],
@@ -744,15 +936,21 @@ function useDemo() {
   ));
   historyRecords.value = [];
   mergedRecords.value = currentRecords.value.slice().sort(sortRecords);
-  uid.value = '1413145678911';
+  uid.value = '';
   uidMissing.value = false;
+  demoMode.value = true;
   saveInfo.value = { incomingCount: currentRecords.value.length, previousCount: 0, added: 0, duplicates: 0, total: mergedRecords.value.length };
-  view.value = 'summary';
+  view.value = 'poolSummary';
   poolFilter.value = 'all';
   page.value = 1;
+  timePage.value = 1;
   error.value = '';
-  console.log('[抽卡分析] 已载入示例数据（仅本地展示，未写入云端）', mergedRecords.value);
-  uni.showToast({ title: '已载入示例数据', icon: 'none' });
+  console.log('[抽卡分析] 已载入示例数据（' + (silent ? '页面自动演示' : '手动点击') + '，仅本地展示，未写入云端）', mergedRecords.value);
+  if (!silent) uni.showToast({ title: '已载入示例数据', icon: 'none' });
+}
+
+function useDemo() {
+  showDemo();
 }
 
 function setView(key) {
@@ -769,18 +967,72 @@ function nextTimePage() { if (timePage.value < timePages.value) timePage.value +
 
 function resetAll() {
   images.value = [];
-  uid.value = '';
+  // uid 保留：伪删除归档的查看/恢复仍需要它
   uidMissing.value = false;
   currentRecords.value = [];
   historyRecords.value = [];
   mergedRecords.value = [];
   saveInfo.value = { incomingCount: 0, previousCount: 0, added: 0, duplicates: 0, total: 0 };
-  view.value = 'summary';
+  view.value = 'poolSummary';
   poolFilter.value = 'all';
   page.value = 1;
   timePage.value = 1;
   error.value = '';
   progress.value = 0;
+  // 本次没出现过真实数据（新用户未分析过）就回到示例，避免页面开天窗；有过真实数据则保持干净的导入面板
+  if (!hasRealData.value) showDemo(true);
+  else demoMode.value = false;
+}
+
+/** 底部按钮：示例/无数据仅清本地；有真实数据则走云端伪删除（整档归档 + 清空活动数据） */
+function onResetTap() {
+  if (demoMode.value || !uid.value || !mergedRecords.value.length) { resetAll(); return; }
+  const total = mergedRecords.value.length;
+  uni.showModal({
+    title: '归档并重新开始',
+    content: '将把当前 ' + total + ' 条记录标记为已删除并归档（之后可在下方「已归档数据」中查看或恢复），然后重新导入新的截图。确定继续吗？',
+    confirmText: '归档并重新导入',
+    success: async (res) => {
+      if (!res.confirm) return;
+      try {
+        await callOcrWithRetry({ action: 'softDelete', uid: uid.value });
+        uni.showToast({ title: '已归档，可重新导入', icon: 'none' });
+      } catch (err) {
+        uni.showToast({ title: '归档失败：' + ((err && err.message) || '请稍后再试'), icon: 'none' });
+        return;
+      }
+      resetAll();
+      await refreshArchives();
+    }
+  });
+}
+
+async function onRestoreArchive(arc) {
+  uni.showModal({
+    title: '恢复归档数据',
+    content: '将把归档的 ' + arc.total + ' 条记录恢复为当前数据；当前若有数据会先自动归档，不会丢失。确定恢复吗？',
+    confirmText: '恢复',
+    success: async (res) => {
+      if (!res.confirm) return;
+      try {
+        const data = await callOcrWithRetry({ action: 'restoreArchive', archiveId: arc.id });
+        const records = sanitizeRecords((data && data.records) || []);
+        uid.value = (data && data.uid) || uid.value;
+        historyRecords.value = records;
+        currentRecords.value = [];
+        mergedRecords.value = records.slice();
+        demoMode.value = false;
+        hasRealData.value = true;
+        saveInfo.value = { incomingCount: 0, previousCount: records.length, added: 0, duplicates: 0, total: records.length };
+        view.value = 'poolSummary';
+        uni.showToast({ title: '已恢复 ' + records.length + ' 条', icon: 'none' });
+      } catch (err) {
+        uni.showToast({ title: '恢复失败：' + ((err && err.message) || '请稍后再试'), icon: 'none' });
+        return;
+      }
+      await refreshArchives();
+    }
+  });
 }
 
 // 进入页面即拉取历史，无需重新上传截图：
@@ -817,33 +1069,48 @@ async function loadMyHistory() {
     }
   }
 
-  if (!records.length) return;
+  if (!records.length) {
+    // 此前从未上传（或云端查无记录）：落示例数据让页面有内容，横幅会说明如何分析自己的记录；
+    // uid 保留（绑定仍在），归档列表照常可查
+    uid.value = foundUid;
+    showDemo(true);
+    await refreshArchives();
+    return;
+  }
 
   uid.value = foundUid;
   uidMissing.value = false;
-  historyRecords.value = records;
+  demoMode.value = false; // 真实历史覆盖进页时先亮出的示例
+  hasRealData.value = true;
+  historyRecords.value = sanitizeRecords(records);
   currentRecords.value = [];
-  mergedRecords.value = records.slice().sort(sortRecords);
+  mergedRecords.value = historyRecords.value.slice();
   saveInfo.value = { incomingCount: 0, previousCount: records.length, added: 0, duplicates: 0, total: records.length };
-  view.value = 'summary';
+  view.value = 'poolSummary';
   console.log('[抽卡分析] ===== 免上传载入历史 ' + records.length + ' 条 =====', mergedRecords.value);
   uni.showToast({ title: '已载入你上次的分析', icon: 'none' });
+  await refreshArchives();
 }
 
 onLoad(() => {
   initAdGate();
-  loadMyHistory();
+  // 先拉云端历史（此前上传过就直接看自己的数据），拉取失败/无记录才落示例数据；
+  // 示例不再抢先展示——避免读作「必须看广告才能看到记录」
+  historyLoading.value = true;
+  loadMyHistory().finally(() => { historyLoading.value = false; });
 });
 
 function goBack() {
   uni.navigateBack();
 }
 
-onShareAppMessage(shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analysis'));
+onShareAppMessage(() => shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analysis'));
+// 朋友圈分享：仅支持标题与默认封面，打开时进入单页模式
+onShareTimeline(() => ({ title: '抽卡分析 · 奇波小助手' }));
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: linear-gradient(180deg, #121936 0%, #0b1024 56%, #090d1c 100%); color: #e9eaf2; --gold: #d6b870; --purple: #b99ae6; --ink-2: #b7bad2; --ink-3: #8b8da7; --line: rgba(255, 255, 255, .08); }
+.page { height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(180deg, #121936 0%, #0b1024 56%, #090d1c 100%); color: #e9eaf2; --gold: #d6b870; --purple: #b99ae6; --ink-2: #b7bad2; --ink-3: #8b8da7; --line: rgba(255, 255, 255, .08); }
 .bar { position: relative; display: flex; align-items: center; gap: 10rpx; padding: calc(20rpx + env(safe-area-inset-top)) 28rpx 12rpx; }
 .bar__back { width: 56rpx; height: 56rpx; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255, 255, 255, .05); border: 1rpx solid var(--line); }
 .bar__back--hover { transform: scale(.96); }
@@ -855,9 +1122,11 @@ onShareAppMessage(shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analy
 .beta-tag { flex: none; padding: 2rpx 8rpx; border-radius: 6rpx; font-size: 16rpx; line-height: 1.3; color: #e7b15e; background: rgba(231, 177, 94, .12); border: 1rpx solid rgba(231, 177, 94, .5); }
 .beta-tag--v { font-size: 15rpx; }
 .bar__mark { flex: none; padding: 6rpx 12rpx; border-radius: 999rpx; font-size: 16rpx; color: #c9b68a; background: rgba(214, 184, 112, .08); box-shadow: inset 0 0 0 1rpx rgba(214, 184, 112, .28); }
-.body { height: calc(100vh - 100rpx); }
+/* flex 撑满剩余空间（与观测记录页同构）：页面自身不再产生滚动，顶栏不会在下滑时被顶出视口压扁 */
+.body { flex: 1; min-height: 0; }
 .intro { padding: 8rpx 28rpx 4rpx; }
 .intro__desc { display: block; font-size: 22rpx; line-height: 1.6; color: #9298b4; }
+.pick-note { display: block; margin: 0 28rpx; font-size: 19rpx; color: var(--ink-3); }
 .panel { margin: 16rpx 28rpx; padding: 24rpx 22rpx; border-radius: 18rpx; background: #171c35; border: 1rpx solid #2a2f49; }
 .panel__title { display: block; font-size: 28rpx; font-weight: 600; color: #f4f2fb; }
 .panel__hint { display: block; margin-top: 8rpx; font-size: 21rpx; line-height: 1.6; color: #9298b4; }
@@ -891,6 +1160,8 @@ onShareAppMessage(shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analy
 .uid-bar { margin: 16rpx 28rpx 0; padding: 18rpx 24rpx; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; gap: 16rpx; background: linear-gradient(135deg, rgba(214, 184, 112, .14), rgba(255, 255, 255, .02)); border: 1rpx solid rgba(214, 184, 112, .3); }
 .uid-bar__label { font-size: 22rpx; color: #c9b68a; }
 .uid-bar__value { font-size: 32rpx; font-weight: 700; letter-spacing: 1rpx; color: #ffd97a; }
+.uid-bar__demo { font-size: 22rpx; line-height: 1.5; color: #ffd97a; }
+.demo-tag { flex: none; padding: 2rpx 8rpx; border-radius: 6rpx; font-size: 16rpx; line-height: 1.3; color: #9ecbff; background: rgba(110, 168, 254, .12); border: 1rpx solid rgba(110, 168, 254, .5); }
 .verdict { position: relative; margin: 16rpx 28rpx 0; padding: 24rpx 24rpx 22rpx; border-radius: 18rpx; overflow: hidden; background: linear-gradient(150deg, rgba(214, 184, 112, .16) 0%, rgba(138, 99, 255, .10) 52%, rgba(20, 24, 48, .2) 100%); border: 1rpx solid rgba(214, 184, 112, .32); }
 .verdict__head { display: flex; align-items: flex-start; justify-content: space-between; }
 .verdict__eyebrow-row { display: flex; align-items: center; gap: 8rpx; }
@@ -907,6 +1178,7 @@ onShareAppMessage(shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analy
 .statline__num { font-size: 26rpx; font-weight: 600; color: #f2f0f8; }
 .statline__num--gold { color: var(--gold); }
 .statline__num--purple { color: var(--purple); }
+.statline__note { font-size: 18rpx; color: var(--ink-3); }
 .tabs { margin: 14rpx 28rpx 0; }
 .tabs__row { display: flex; gap: 12rpx; padding: 4rpx 0; }
 .tab { flex: none; padding: 12rpx 22rpx; border-radius: 999rpx; background: #1c213b; color: #a7acc6; font-size: 23rpx; }
@@ -925,14 +1197,12 @@ onShareAppMessage(shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analy
 .role-cell__dup.dup--blue { background: #2f6fd0; color: #eaf3ff; }
 .role-cell__dup.dup--gold { background: #d6a23c; color: #fff8e6; font-weight: 800; font-size: 19rpx; }
 .role-cell__dup.dup--green { background: #2f9e6e; color: #eafff5; }
-.role-cell__cost { position: absolute; left: 4rpx; right: 4rpx; bottom: 4rpx; text-align: center; padding: 2rpx 0; font-size: 16rpx; font-weight: 700; color: #fff; background: rgba(10, 14, 32, .78); border-radius: 0 0 6rpx 6rpx; }
 .role-cell__name { display: block; margin-top: 3rpx; font-size: 14rpx; line-height: 1.25; color: var(--ink-2); text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.dup-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; margin-top: 20rpx; }
-.dup-legend__label { font-size: 19rpx; color: var(--ink-3); }
-.dup-legend__chip { padding: 2rpx 12rpx; border-radius: 999rpx; font-size: 18rpx; font-weight: 700; color: #fff; }
-.dup-legend__chip--blue { background: #2f6fd0; }
-.dup-legend__chip--gold { background: #d6a23c; }
-.dup-legend__chip--green { background: #2f9e6e; }
+/* 卡池总结网格：卡更大（5 列），每个金下方是获取它消耗的抽数；最前的垫刀卡为绿框问号 */
+.roles-grid--cost { margin-top: 10rpx; }
+.roles-grid--cost .role-cell { width: 20%; }
+.role-cell__cost-num { display: block; margin-top: 3rpx; font-size: 26rpx; line-height: 1.1; font-weight: 800; color: #f2f0f8; text-align: center; }
+.role-cell__pity-frame { display: flex; align-items: center; justify-content: center; width: 100%; height: 88rpx; border-radius: 6rpx; border: 2rpx solid #2f9e6e; background: rgba(47, 158, 110, .12); color: #7fd6a2; font-size: 30rpx; font-weight: 700; box-sizing: border-box; }
 /* 卡池总结：每卡池一张卡 */
 .ps-list { display: flex; flex-direction: column; gap: 18rpx; margin-top: 18rpx; }
 .ps-card { padding: 18rpx 16rpx; border-radius: 14rpx; background: rgba(255, 255, 255, .025); border: 1rpx solid var(--line); }
@@ -941,8 +1211,10 @@ onShareAppMessage(shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analy
 .ps-card__pool { font-size: 26rpx; font-weight: 700; color: var(--gold); }
 .ps-card__sub { font-size: 18rpx; color: var(--ink-3); }
 .ps-card__stats { flex: none; display: flex; gap: 14rpx; }
-.ps-stat { font-size: 18rpx; color: var(--ink-3); white-space: nowrap; }
-.ps-stat__num { font-size: 24rpx; font-weight: 700; color: #f2f0f8; }
+.ps-stat { display: flex; flex-direction: column; align-items: center; gap: 2rpx; white-space: nowrap; }
+.ps-stat__num { font-size: 30rpx; line-height: 1.1; font-weight: 800; color: #f2f0f8; }
+.ps-stat__num--gold { color: var(--gold); }
+.ps-stat__label { font-size: 17rpx; color: var(--ink-3); }
 .log { margin-top: 16rpx; border-radius: 12rpx; overflow: hidden; background: rgba(255, 255, 255, .025); border: 1rpx solid var(--line); }
 .log__row { display: flex; align-items: center; gap: 14rpx; padding: 14rpx 16rpx; border-bottom: 1rpx solid var(--line); }
 .log__row:last-child { border-bottom: 0; }
@@ -960,7 +1232,6 @@ onShareAppMessage(shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analy
 .log__rarity { font-size: 22rpx; font-weight: 600; color: var(--ink-3); }
 .log__rarity--r5 { color: var(--gold); }
 .log__rarity--r4 { color: var(--purple); }
-.log__time { font-size: 19rpx; color: var(--ink-3); }
 .pager { display: flex; align-items: center; justify-content: center; gap: 20rpx; margin-top: 18rpx; }
 .pager__btn { padding: 10rpx 24rpx; border-radius: 999rpx; font-size: 21rpx; color: var(--ink-2); background: rgba(255, 255, 255, .05); border: 1rpx solid var(--line); }
 .pager__btn--off { opacity: .4; }
@@ -968,4 +1239,22 @@ onShareAppMessage(shareCard('抽卡分析 · 奇波小助手', '/pkg-gacha/analy
 .debug__h { display: block; margin: 18rpx 0 8rpx; font-size: 23rpx; font-weight: 600; color: var(--gold); }
 .debug__code { display: block; padding: 14rpx 16rpx; border-radius: 8rpx; font-size: 19rpx; line-height: 1.7; color: #c8ccdf; background: rgba(10, 14, 32, .6); white-space: pre-wrap; word-break: break-all; }
 .foot { display: block; margin: 20rpx 28rpx 40rpx; font-size: 19rpx; line-height: 1.7; color: #7b82a2; }
+
+/* 已归档数据（伪删除留档） */
+.archive { margin: 20rpx 28rpx 30rpx; padding: 20rpx; border-radius: 18rpx; background: #171c35; border: 1rpx solid #2a2f49; }
+.archive__head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14rpx; }
+.archive__title { font-size: 26rpx; font-weight: 600; color: #f2f0f8; }
+.archive__hint { font-size: 18rpx; color: var(--ink-3); }
+.archive__empty { display: block; font-size: 20rpx; color: var(--ink-3); }
+.archive__item { padding: 14rpx 0; border-bottom: 1rpx solid var(--line); }
+.archive__item:last-child { border-bottom: 0; }
+.archive__row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
+.archive__info { display: flex; flex-direction: column; gap: 4rpx; min-width: 0; }
+.archive__time { font-size: 22rpx; color: #f2f0f8; }
+.archive__count { font-size: 19rpx; color: var(--ink-3); }
+.archive__ops { display: flex; gap: 12rpx; flex: none; }
+.archive__op { padding: 8rpx 20rpx; border-radius: 999rpx; font-size: 20rpx; color: var(--gold); background: rgba(214, 184, 112, .08); box-shadow: inset 0 0 0 1rpx rgba(214, 184, 112, .45); }
+.archive__op--main { color: #2b2617; background: linear-gradient(135deg, #e0c789, #b99b5b); box-shadow: none; font-weight: 600; }
+.archive__detail { max-height: 320rpx; margin-top: 12rpx; padding: 10rpx 14rpx; border-radius: 10rpx; background: rgba(255, 255, 255, .03); }
+.archive__rec { display: block; font-size: 19rpx; line-height: 1.7; color: var(--ink-2); }
 </style>

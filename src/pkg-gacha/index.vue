@@ -2,14 +2,15 @@
   <view class="gacha" :style="{ '--accent': activePool.accent, '--soft': activePool.soft }">
     <view class="gacha__bg" />
 
-    <view class="scene" :class="{ 'scene--poster': activePool.scene, 'scene--feature': soulFeature }" :style="activePool.tint ? { background: activePool.tint } : null">
+    <view class="scene" :class="{ 'scene--poster': activePool.scene, 'scene--feature': soulFeature && !activePool.collage }" :style="activePool.tint ? { background: activePool.tint } : null">
       <image v-if="activePool.scene" class="scene__poster" :src="gachaAsset(activePool.scene)" mode="aspectFill" />
       <image v-if="!activePool.scene && activePool.cover && gachaAsset(activePool.cover.bg)" class="scene__backdrop" :src="gachaAsset(activePool.cover.bg)" mode="aspectFill" />
-      <image v-if="heroArt" class="scene__hero scene__hero--soul" :src="gachaAsset(heroArt)" mode="aspectFit" />
+      <image v-if="heroArt && !activePool.collage" class="scene__hero scene__hero--soul" :src="gachaAsset(heroArt)" mode="aspectFit" />
       <image v-if="!activePool.scene && !soulFeature && gachaAsset(activePool.art)" class="scene__art" :class="{ 'scene__art--cover': activePool.artMode === 'cover' }" :src="gachaAsset(activePool.art)" :mode="activePool.artMode === 'cover' ? 'aspectFill' : 'aspectFit'" />
       <image v-if="!activePool.scene && gachaAsset(activePool.face)" class="scene__portrait" :src="gachaAsset(activePool.face)" mode="aspectFill" />
-      <view v-if="activePool.cover && activePool.cover.cards && !soulFeature" class="scene__cover">
-        <image v-for="(card, index) in activePool.cover.cards" :key="index" class="scene__card" :src="gachaAsset(card.src)" mode="widthFix" :style="{ width: card.w * .72 + 'vw', left: parseFloat(activePool.cover.x || '44') + card.x * .72 + 'vw', top: parseFloat(activePool.cover.y || '49') + card.y * 1.4 + 'vh', transform: 'translate(-50%, -50%) rotate(' + card.r + 'deg)', zIndex: card.z || 1, opacity: card.o || 1 }" />
+      <!-- 灵子常驻池（collage）：多张常驻五星白框拍立得拼贴，唤灵居中，外圈 far 虚化（对齐线上观测页） -->
+      <view v-if="activePool.cover && activePool.cover.cards && (!soulFeature || activePool.collage)" class="scene__cover">
+        <image v-for="(card, index) in activePool.cover.cards" :key="index" class="scene__card" :class="{ 'scene__card--far': card.far }" :src="gachaAsset(card.src)" mode="widthFix" :style="{ width: card.w * .72 + 'vw', left: parseFloat(activePool.cover.x || '44') + card.x * .72 + 'vw', top: parseFloat(activePool.cover.y || '49') + card.y * 1.4 + 'vh', transform: 'translate(-50%, -50%) rotate(' + card.r + 'deg)', zIndex: card.z || 1, opacity: card.o || 1 }" />
       </view>
       <view class="scene__veil" />
       <view v-if="!soulFeature" class="scene__theme">
@@ -18,7 +19,8 @@
         <text class="scene__theme-caption">✦ {{ activePool.scene ? activePool.theme : activePool.themeCaption }}</text>
       </view>
       <!-- 灵子池：左下角只留灵子名 + 定位徽记 + 五星，其余说明文字一律不显示 -->
-      <view v-if="soulFeature" class="feat">
+      <!-- 灵子限定池：主卡放大铺屏，左下名牌保留（对齐线上 UP 池） -->
+      <view v-if="soulFeature && !activePool.collage" class="feat">
         <text class="feat__name">{{ soulFeature.name }}</text>
         <view class="feat__row">
           <view class="feat__pill">
@@ -31,14 +33,32 @@
         </view>
       </view>
     </view>
-    <view v-if="!soulFeature" class="scene-info">
+    <!-- 右侧信息栏：灵子池 / UP 角色池走线上观测页样式（池名 + 徽记 + 保底文案 + UP 池四星缩略），无 UP 角色池维持原样 -->
+    <view v-if="hasPoolPanel" class="scene-info">
+      <text class="scene-info__title">{{ activePool.name }}</text>
+      <text class="scene-info__tag">{{ poolBadge }}</text>
+      <!-- 硬保底行：全池统一「N 次观测必定获得」句式（N=池保底总抽数） -->
+      <view class="pool-guarantee">
+        <text class="pool-guarantee__num">{{ activePool.cap }}</text>
+        <text class="pool-guarantee__text"> 次观测必定获得</text>
+      </view>
+      <view class="pool-guarantee">
+        <text class="pool-guarantee__num">10</text>
+        <text class="pool-guarantee__text"> 次观测必定获得四星及以上内容</text>
+      </view>
+      <text v-if="poolBoostText" class="pool-guarantee__extra">{{ poolBoostText }}</text>
+      <view v-if="poolThumbs.length" class="pool-thumbs">
+        <image v-for="thumb in poolThumbs" :key="thumb.name" class="pool-thumbs__item" :class="{ 'pool-thumbs__item--round': thumb.round }" :src="thumb.src" mode="aspectFill" />
+      </view>
+    </view>
+    <view v-else-if="!soulFeature" class="scene-info">
       <text class="scene-info__overline">AZUR PROMILIA / OBSERVATION</text>
       <text class="scene-info__title">{{ activePool.name }}</text>
       <text class="scene-info__tag">✦ {{ activePool.type }} ✦</text>
-      <text class="scene-info__desc">{{ activePool.desc }}</text>
-      <text v-if="activePool.up" class="scene-info__up">UP · {{ activePool.up }}</text>
-      <text v-if="activePool.upFour.length" class="scene-info__four">四星 UP · {{ activePool.upFour.join(' · ') }}</text>
-      <text class="scene-info__guarantee">至多 {{ activePool.cap }} 抽必得{{ activePool.up ? ' UP 五星' : '五星' }}</text>
+      <view class="pool-guarantee">
+        <text class="pool-guarantee__num">{{ activePool.cap }}</text>
+        <text class="pool-guarantee__text"> 次观测必定获得</text>
+      </view>
     </view>
 
 
@@ -46,7 +66,7 @@
     <view class="top">
       <view class="top__back" @tap="goHome"><view class="top__back-icon" /></view>
       <view class="top__brand">
-        <text class="top__title">星原观测</text>
+        <text class="top__title">观测</text>
         <text class="top__sub">公测概率口径 · 本地模拟</text>
       </view>
       <view class="top__audio" :class="{ 'top__audio--on': audioPlaying, 'top__audio--muted': !audioOn }" hover-class="top__audio--hover" @tap="onAudioToggle">
@@ -77,15 +97,15 @@
               <text class="pool__symbol">{{ pool.symbol }}</text>
             </view>
             <view class="pool__body">
-              <view class="pool__row">
-                <text class="pool__name">{{ pool.name }}</text>
-                <text v-if="pool.limit" class="pool__tag pool__tag--limit">限{{ pool.limit }}抽</text>
-                <text v-else-if="pool.up" class="pool__tag pool__tag--up">UP</text>
-              </view>
-              <text class="pool__type">{{ pool.type }}</text>
+            <view class="pool__row">
+              <text class="pool__name">{{ pool.name }}</text>
+              <text v-if="pool.limit" class="pool__tag pool__tag--limit">限{{ pool.limit }}抽</text>
+              <text v-else-if="pool.up" class="pool__tag pool__tag--up">UP</text>
+            </view>
+            <text class="pool__type">{{ typeTail(pool.type) }}</text>
               <view class="pool__meta">
                 <text>{{ pool.kind }} · 保底 {{ pool.cap }} 抽</text>
-                <text class="pool__pity">距保底 {{ pityGap(pool) }} 抽</text>
+                <text class="pool__pity"><text class="pool__pity-num">{{ pityGap(pool) }}</text> 次观测必定获得</text>
               </view>
             </view>
           </view>
@@ -134,7 +154,7 @@
         <text class="link__dot">·</text>
         <text class="link" @tap="onReport">生成分享图</text>
       </view>
-      <text class="bar__mark" :class="{ 'bar__mark--light': soulFeature }">奇波小助手 · 抽卡模拟</text>
+      <text class="bar__mark" :class="{ 'bar__mark--light': soulFeature && !activePool.collage }">奇波小助手 · 抽卡模拟</text>
     </view>
 
     <!-- 抽卡结果：载入 → 翻牌 → 五星过场/召唤 → 再抽一次 -->
@@ -270,7 +290,11 @@
     <view v-if="reportOpen" class="report">
       <view class="report__mask" @tap="closeReport" />
       <view class="report__body">
-        <image class="report__img" :src="reportPath" mode="widthFix" show-menu-by-longpress />
+        <view class="report__modes">
+          <view class="report__mode" :class="{ 'report__mode--on': reportMode === 'compact' }" hover-class="sbtn--hover" @tap="switchReportMode('compact')"><text>简洁视图</text></view>
+          <view class="report__mode" :class="{ 'report__mode--on': reportMode === 'flow' }" hover-class="sbtn--hover" @tap="switchReportMode('flow')"><text>流水视图</text></view>
+        </view>
+        <image class="report__img" :src="reportPath" mode="aspectFit" show-menu-by-longpress />
         <text class="report__tip">长按图片可保存 · 本地模拟记录，不代表游戏真实概率</text>
         <view class="report__btns">
           <view class="report__btn" hover-class="sbtn--hover" @tap="closeReport"><text>关闭</text></view>
@@ -282,18 +306,18 @@
     </view>
 
     <!-- 离屏画布：750×1000，分享图专用 -->
-    <canvas canvas-id="gachaReport" id="gachaReport" class="report-canvas" />
+    <canvas type="2d" canvas-id="gachaReport" id="gachaReport" class="report-canvas" :style="{ height: reportH + 'px' }" />
   </view>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, getCurrentInstance } from 'vue';
 import { onHide, onLoad, onReady, onResize, onShareAppMessage, onShow, onUnload } from '@dcloudio/uni-app';
 import { POOLS } from './lib/pools.js';
 import { gachaAsset } from './lib/assets.js';
 import { findPool, pityOf, rollOne } from './lib/rate.js';
-import { slabArt, soulPolaroidArt, summonArt, traitOf } from './lib/cards.js';
-import { buildReport, canvasToFile, flushCanvas, loadReportImages, paintReport } from './lib/report.js';
+import { cardArt, slabArt, soulPolaroidArt, summonArt, traitOf } from './lib/cards.js';
+import { buildPoolSections, canvasToFile, computeReportHeight, flushCanvas, loadSectionImages, paintPoolReport, REPORT_W } from './lib/report.js';
 import { AD_BONUS, AD_MAX, DAILY_FREE, addAdBonus, consumeQuota, loadQuota, loadStore, quotaRemaining, saveStore } from './lib/store.js';
 import { showRewardedAd } from './lib/ad.js';
 import { armAutoplayRetry, disposeAudio, isAudioOn, isBgmPlaying, onAudioState, playBgm, playSfx, toggleAudio } from './lib/audio.js';
@@ -315,6 +339,9 @@ const reportOpen = ref(false);
 const reportPath = ref('');
 const reportBusy = ref(false);
 const reportSaved = ref(false);
+const reportSections = ref([]);
+const reportMode = ref('compact');
+const reportH = ref(1334);
 /** 页面是否在前台：记录页 emit 时本页仍在后台，画布不可用，须等 onShow 回前台再出图 */
 const pageVisible = ref(true);
 /** 是否有待出图意图：记录页点「观测报告」先记下，等页面回前台再画 */
@@ -482,6 +509,29 @@ const activePool = computed(() => findPool(activeId.value));
 /** 灵子池（绯影入怀 / 恒序观测）的大图展示信息：名字 + 定位 + 主卡图，来自 pools.js 的 feature。 */
 const soulFeature = computed(() => activePool.value.feature || null);
 const heroArt = computed(() => (soulFeature.value ? soulFeature.value.card : ''));
+/** 灵子池与 UP 角色池右栏走线上观测页样式（池名 + 徽记 + 保底文案 + UP 池四星缩略），无 UP 角色池维持原 scene-info。 */
+/** 类型尾段：'角色限定 · 弦定观测' → 弦定观测（卡池列表类型行与右栏徽记共用口径）。 */
+function typeTail(type) {
+  const text = String(type || '');
+  return text.includes(' · ') ? text.split(' · ').pop() : text;
+}
+const isSoulPool = computed(() => activePool.value.kind === '灵子');
+const hasPoolPanel = computed(() => isSoulPool.value || !!activePool.value.up);
+/** 徽记取 type 尾段：'灵子限定 · 羁点观测' → 羁点观测，'角色限定 · 弦定观测' → 弦定观测，'灵子常驻' → 灵子常驻。 */
+const poolBadge = computed(() => typeTail(activePool.value.type));
+/** 「指定 XX 出现概率提升」按卡种措辞：角色池 / 灵子池。 */
+const poolBoostText = computed(() => {
+  if (!activePool.value.up) return '';
+  return activePool.value.kind === '角色' ? '指定角色出现概率提升' : '指定灵子出现概率提升';
+});
+/** UP 池四星缩略（线上观测页样式）：角色走卡面图圆徽（cards.js 的 cardArt），灵子走白框拍立得；顺序即 upFour 名单，缺图自动剔除。 */
+const poolThumbs = computed(() => (activePool.value.upFour || []).map((name) => ({
+  name,
+  round: activePool.value.kind === '角色',
+  src: activePool.value.kind === '角色'
+    ? cardArt({ kind: '角色', name })
+    : soulPolaroidArt({ kind: '灵子', name })
+})).filter((thumb) => thumb.src));
 const remaining = computed(() => quotaRemaining(quota.value));
 /** 十连消耗：默认 10；始源观测 tenCost=8（八折），按钮上同步显示 ×8 与 -20%。 */
 const tenCost = computed(() => activePool.value.tenCost || 10);
@@ -701,8 +751,8 @@ function onWatchAd() {
           confirmTestAdBonus();
           return;
         }
-        // 中途关闭 / 无填充等：不发奖，只提示
-        uni.showToast({ title: res.reason, icon: 'none' });
+        // 中途关闭 / 无填充等：不发奖，只提示（本页广告的奖励是抽卡次数，「加次」措辞只在这里成立）
+        uni.showToast({ title: res.code === 'incomplete' ? '看完广告才能获得加次' : res.reason, icon: 'none' });
         return;
       }
       // 完整观看：立即 +150
@@ -771,38 +821,189 @@ function scheduleReport() {
 }
 
 function generateReport() {
-  const { scope, stat } = buildReport(store.value, activeId.value);
-  if (!stat.total) {
+  // 卡池总结全量口径：全部有记录的卡池各一节（限定→常驻→新手），没有记录的卡池不出现
+  const sections = buildPoolSections(store.value);
+  if (!sections.length) {
     uni.showToast({ title: '还没有观测记录，先抽一次再生成', icon: 'none' });
     return;
   }
+  reportSections.value = sections;
+  reportMode.value = 'compact';
   reportBusy.value = true;
   uni.showLoading({ title: '生成中', mask: true });
-  renderReport(scope, stat, true)
-    .catch(() => {
-      // 卡面读不到时退回首字色块，保证任何环境都能出图
-      return renderReport(scope, stat, false);
-    })
-    .then(() => {
-      uni.hideLoading();
-      reportBusy.value = false;
-    })
-    .catch(() => {
-      uni.hideLoading();
-      reportBusy.value = false;
-      uni.showToast({ title: '当前环境无法出图，截屏记录页也可以', icon: 'none' });
-    });
+  renderReport().catch(() => {
+    uni.hideLoading();
+    reportBusy.value = false;
+    uni.showToast({ title: '当前环境无法出图，截屏记录页也可以', icon: 'none' });
+  });
 }
 
-async function renderReport(scope, stat, withImages) {
-  const images = withImages ? await loadReportImages(stat) : [];
-  const ctx = uni.createCanvasContext('gachaReport');
-  paintReport(ctx, scope, stat, images);
-  await flushCanvas(ctx);
-  const path = await canvasToFile('gachaReport');
+/** 按当前视图重绘分享图：切换视图/生成共用；画布高度随视图与内容动态计算。 */
+async function renderReport() {
+  console.log('[分享图] 渲染开始 · canvas 2d · 素材 v20261128c');
+  const height = computeReportHeight(reportSections.value, reportMode.value);
+  reportH.value = height;
+  // 画布尺寸样式变化后等一拍再绘制，保证绘制表面与样式同步
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const images = await loadSectionImages(reportSections.value, reportMode.value);
+  // #ifdef MP-WEIXIN
+  await renderOnMp(height, images);
+  // #endif
+  // #ifndef MP-WEIXIN
+  await renderOnLegacy(height, images);
+  // #endif
+}
+
+/** MP：canvas 2d 节点渲染。2d 接口原生支持包内路径 drawImage 与渐变，
+ *  解决旧版 canvas（canvas-id）包内图片加载失败与 createRadialGradient 缺失两处硬伤。 */
+function renderOnMp(height, images) {
+  return new Promise((resolve, reject) => {
+    const query = uni.createSelectorQuery();
+    query.select('#gachaReport').fields({ node: true, size: true }).exec((res) => {
+      try {
+        const info = (res && res[0]) || {};
+        if (!info.node) { reject(new Error('canvas 节点获取失败')); return; }
+        const node = info.node;
+        const winInfo = (uni.getWindowInfo && uni.getWindowInfo()) || {};
+        // 动态长图要控制像素边长：优先 2x 清晰度，最长边不超过 4096px，避免部分设备导出失败
+        const dpr = Math.max(1, Math.min(winInfo.pixelRatio || 2, 2, 4096 / REPORT_W, 4096 / height));
+        node.width = Math.round(REPORT_W * dpr);
+        node.height = Math.round(height * dpr);
+        const raw = node.getContext('2d');
+        raw.scale(dpr, dpr);
+        loadCanvas2dImages(node, images).then((canvasImages) => {
+          paintPoolReport(adaptCtx2d(raw), REPORT_W, height, reportSections.value, reportMode.value, canvasImages, { dateText: dateTextToday() });
+          // 2d drawImage 同步入栈，延迟一帧再导出，规避开发者工具渲染层尚未提交
+          setTimeout(() => uni.canvasToTempFilePath({
+          canvas: node,
+          x: 0,
+          y: 0,
+          width: REPORT_W,
+          height,
+          destWidth: REPORT_W * dpr,
+          destHeight: height * dpr,
+          success: (res2) => {
+            reportPath.value = res2.tempFilePath;
+            reportSaved.value = false;
+            reportOpen.value = true;
+            uni.hideLoading();
+            reportBusy.value = false;
+            resolve();
+          },
+          fail: (err) => {
+            uni.hideLoading();
+            reportBusy.value = false;
+            reject(err);
+          }
+        }), 32);
+        }).catch((err) => {
+          uni.hideLoading();
+          reportBusy.value = false;
+          reject(err);
+        });
+      } catch (err) {
+        uni.hideLoading();
+        reportBusy.value = false;
+        reject(err);
+      }
+    });
+  });
+}
+
+/** 路径图片 → canvas.createImage 对象。2d drawImage 不接受包内路径字符串，必须先创建 Image。 */
+function loadCanvas2dImages(node, images) {
+  const entries = Object.entries(images || {});
+  return Promise.all(entries.map(([key, info]) => new Promise((resolve) => {
+    if (!info || !info.path) { resolve([key, null]); return; }
+    const image = node.createImage();
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve([key, value]);
+    };
+    const timer = setTimeout(() => finish(null), 5000);
+    image.onload = () => finish({ path: image, width: image.naturalWidth || image.width || info.width || 1, height: image.naturalHeight || image.height || info.height || 1 });
+    image.onerror = () => { console.warn('[分享图] createImage 失败:', info.path); finish(null); };
+    image.src = info.path;
+  }))).then((pairs) => Object.fromEntries(pairs));
+}
+
+/** 小程序 2d 原生上下文 → painter 所需的旧版风格接口适配层。 */
+function adaptCtx2d(ctx) {
+  const api = {
+    setFillStyle: (v) => { ctx.fillStyle = v; },
+    setStrokeStyle: (v) => { ctx.strokeStyle = v; },
+    setLineWidth: (v) => { ctx.lineWidth = v; },
+    setLineDash: (v) => { ctx.setLineDash(v); },
+    fillRect: (x, y, w, h) => ctx.fillRect(x, y, w, h),
+    fillText: (t, x, y) => ctx.fillText(t, x, y),
+    measureText: (t) => ctx.measureText(t),
+    drawImage: (p, x, y, w, h) => ctx.drawImage(p, x, y, w, h),
+    beginPath: () => ctx.beginPath(),
+    closePath: () => ctx.closePath(),
+    moveTo: (x, y) => ctx.moveTo(x, y),
+    lineTo: (x, y) => ctx.lineTo(x, y),
+    arcTo: (a, b, c, d, r) => ctx.arcTo(a, b, c, d, r),
+    fill: () => ctx.fill(),
+    stroke: () => ctx.stroke(),
+    clip: () => ctx.clip(),
+    save: () => ctx.save(),
+    restore: () => ctx.restore(),
+    createLinearGradient: (x0, y0, x1, y1) => ctx.createLinearGradient(x0, y0, x1, y1),
+    createRadialGradient: (x0, y0, r0, x1, y1, r1) => ctx.createRadialGradient(x0, y0, r0, x1, y1, r1),
+    draw: () => {},
+    setFontSize: () => {}
+  };
+  Object.defineProperty(api, 'textAlign', { set: (v) => { ctx.textAlign = v; }, get: () => ctx.textAlign });
+  Object.defineProperty(api, 'font', { set: (v) => { ctx.font = v; }, get: () => ctx.font });
+  return api;
+}
+
+/** H5 / 其他端：旧版 uni.createCanvasContext 链路。
+ *  跨域立绘（tcb https）画入 H5 canvas 会污染画布 → 导出抛 SecurityError：
+ *  先带全素材绘制，失败则剔除跨域图仅用本地素材重绘（金卡退首字色块），保证总能出图。 */
+async function renderOnLegacy(height, images) {
+  const run = async (imgMap) => {
+    const ctx = uni.createCanvasContext('gachaReport');
+    paintPoolReport(ctx, REPORT_W, height, reportSections.value, reportMode.value, imgMap, { dateText: dateTextToday() });
+    await flushCanvas(ctx);
+    return canvasToFile('gachaReport', 4000, height);
+  };
+  let path;
+  try {
+    path = await run(images);
+  } catch (err) {
+    const localOnly = {};
+    Object.entries(images || {}).forEach(([key, val]) => {
+      if (val && key.indexOf('https://') !== 0) localOnly[key] = val;
+    });
+    path = await run(localOnly);
+  }
   reportPath.value = path;
   reportSaved.value = false;
   reportOpen.value = true;
+  uni.hideLoading();
+  reportBusy.value = false;
+}
+
+function dateTextToday() {
+  const now = new Date();
+  const pad = (v) => String(v).padStart(2, '0');
+  return now.getFullYear() + '.' + pad(now.getMonth() + 1) + '.' + pad(now.getDate());
+}
+
+function switchReportMode(mode) {
+  if (reportBusy.value || reportMode.value === mode || !reportSections.value.length) return;
+  reportMode.value = mode;
+  reportBusy.value = true;
+  uni.showLoading({ title: '生成中', mask: true });
+  renderReport().catch(() => {
+    uni.hideLoading();
+    reportBusy.value = false;
+    uni.showToast({ title: '当前环境无法出图，截屏记录页也可以', icon: 'none' });
+  });
 }
 
 function closeReport() {
@@ -835,6 +1036,8 @@ function saveReport() {
         });
         return;
       }
+      // PC 端「另存为」对话框被用户取消不算失败，静默返回（电脑端保存本来就要选目录填文件名）
+      if (message.indexOf('cancel') >= 0) return;
       uni.showToast({ title: '保存失败，可长按图片保存', icon: 'none' });
     }
   });
@@ -1830,7 +2033,6 @@ onShareAppMessage(() => ({
   top: -10000px;
   z-index: -1;
   width: 750px;
-  height: 1000px;
   pointer-events: none;
 }
 /* 横屏恢复兜底按钮：广告关闭把页面打回竖屏时（onResize 检测到 h>w）居中显示 */
@@ -1874,9 +2076,13 @@ onShareAppMessage(() => ({
 }
 .report__img {
   width: 620rpx;
+  height: 900rpx;
   border-radius: 20rpx;
   box-shadow: 0 20rpx 60rpx rgba(0, 0, 0, 0.4);
 }
+.report__modes { display: flex; gap: 14rpx; margin-bottom: 18rpx; justify-content: center; }
+.report__mode { padding: 10rpx 30rpx; border-radius: 999rpx; font-size: 22rpx; color: #8b8da7; background: rgba(255,255,255,.06); border: 1rpx solid rgba(255,255,255,.14); }
+.report__mode--on { color: #3b2a12; font-weight: 700; background: linear-gradient(135deg, #ffd8f0, #f8c278); border-color: transparent; }
 .report__tip {
   font-size: 20rpx;
   letter-spacing: 1rpx;
@@ -1918,6 +2124,8 @@ onShareAppMessage(() => ({
   .scene__portrait { position: absolute; right: -4%; top: -6%; width: 45%; height: 112%; opacity: .12; }
   .scene__cover { position: absolute; inset: 0; }
   .scene__card { position: absolute; filter: drop-shadow(0 10px 14px #2c224642); }
+  /* 拼贴外圈（far）：轻微虚焦 + 压透明度（o 在行内样式），对齐线上观测页的景深 */
+  .scene__card--far { filter: blur(1.4px) drop-shadow(0 10px 14px #2c224642); }
   .scene__veil { position: absolute; inset: 0; background: linear-gradient(94deg, transparent 40%, #faf6ee70 60%, #faf6eef0 78%); }
   /* 海报底是浅色人物画，白字需要重描影才立得住（叠在围裙/裙摆上时尤其明显） */
   .scene__theme { position: absolute; left: 30%; bottom: 15%; display: flex; flex-direction: column; gap: 3px; color: #fff; text-shadow: 0 2px 12px rgba(18, 14, 30, 0.9), 0 0 3px rgba(18, 14, 30, 0.75), 0 1px 2px rgba(18, 14, 30, 0.6); }
@@ -1929,11 +2137,13 @@ onShareAppMessage(() => ({
   .scene--feature .scene__veil {
     background:
       linear-gradient(0deg, rgba(32, 26, 48, 0.62) 0%, rgba(32, 26, 48, 0.16) 26%, rgba(32, 26, 48, 0) 44%),
-      linear-gradient(94deg, rgba(32, 26, 48, 0.45) 0%, rgba(32, 26, 48, 0) 30%);
+      linear-gradient(94deg, rgba(32, 26, 48, 0.45) 0%, rgba(32, 26, 48, 0) 30%),
+      /* 右侧白洗：灵子池右栏是深色文字（线上观测页样式），UP 池深底上要垫一层浅色 */
+      linear-gradient(270deg, #faf6eecc 0%, #faf6ee8f 16%, rgba(250, 246, 238, 0) 42%);
   }
-  /* 主卡是 1:1 方图：原来铺到 96% 高会一直压到底栏，左下角的灵子名/定位/五星没地方落脚。
-     收到 70% 让出卡面下方一条空白，卡本身仍然居中，观感不变。 */
-  .scene__hero { position: absolute; left: 15%; top: 1%; width: 68%; height: 70%; filter: drop-shadow(0 18px 28px rgba(44, 34, 70, 0.28)); }
+  /* 主卡是 1:1 方图（2026-11-28 对齐线上 UP 池）：放大到全高、向左压，右缘交给白色渐隐过渡到信息栏。
+     纵向溢出屏幕上下各 ~3%，横屏按钮带在 12% 以下不受影响；左下名牌（feat）叠在白框上，阴影保可读。 */
+  .scene__hero { position: absolute; left: 2%; top: -3%; width: 74%; height: 106%; filter: drop-shadow(0 18px 28px rgba(44, 34, 70, 0.28)); }
   /* 位置 = 卡池列表右缘 + 12px（原来 22% 会压到列表上），纵向落在卡面下方、
      「观测记录·分享」胶囊上方的空白带里，两者都不再遮住名字和五星 */
   .feat { position: absolute; z-index: 2; left: calc(var(--safe-left) + 19% + 12px); bottom: calc(46px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
@@ -2012,15 +2222,21 @@ onShareAppMessage(() => ({
   .pool__meta { gap: 3px; font-size: 10px; color: #f5f3ed; }
   .pool__meta > text:first-child { display: none; }
   .pool__pity { color: #fff; }
+  /* 距保底数字走强调橙（与右栏「N 次观测必定获得」同口径） */
+  .pool__pity-num { color: #e8973c; font-weight: 700; }
   .pools__pad { height: 2px; }
   .scene-info { position: absolute; z-index: 2; right: var(--safe-right); top: 58px; bottom: 100px; width: 29%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   .scene-info__overline { font-size: 10px; color: #6f675c; letter-spacing: 1px; }
   .scene-info__title { font-family: SimSun, serif; font-size: clamp(24px, 8vh, 40px); font-weight: 600; letter-spacing: 4px; color: var(--accent); margin: 6px 0 8px; }
   .scene-info__tag { padding: 4px 10px; background: linear-gradient(0deg, #16121e40, #16121e40), var(--accent); color: #fff; font-size: 10px; border-radius: 999px; }
-  .scene-info__desc { font-size: 10px; margin-top: 10px; line-height: 1.5; color: #6d6a72; }
-  .scene-info__up { margin-top: 8px; color: #8a6420; font-size: 13px; }
-  .scene-info__four { margin-top: 3px; color: #75568f; font-size: 10px; }
-  .scene-info__guarantee { margin-top: 8px; font-size: 11px; color: #8a6420; }
+  /* 灵子池/UP 角色池右栏（线上观测页样式）：徽记沿用 __tag，保底文案「10」走强调橙，
+     UP 池附四星缩略——角色圆徽（参考线上桃笺为契）/灵子白框拍立得圆角方（参考绯影入怀） */
+  .pool-guarantee { margin-top: 10px; display: flex; align-items: baseline; justify-content: center; font-size: 11px; color: #6d6a72; }
+  .pool-guarantee__num { font-size: 14px; font-weight: 700; color: #e8973c; }
+  .pool-guarantee__extra { margin-top: 4px; font-size: 11px; color: #6d6a72; }
+  .pool-thumbs { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .pool-thumbs__item { width: 60px; height: 60px; border-radius: 10px; background: #fff; box-shadow: 0 4px 12px rgba(44, 34, 70, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.8); }
+  .pool-thumbs__item--round { border-radius: 50%; box-shadow: 0 4px 12px rgba(44, 34, 70, 0.18), inset 0 0 0 2px #fff, 0 0 0 1px rgba(44, 34, 70, 0.1); }
   .bar { position: absolute; z-index: 3; left: var(--safe-left); right: var(--safe-right); bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; height: 76px; box-sizing: border-box; padding: 0; background: transparent; box-shadow: none; pointer-events: none; }
   .bar__quota, .bar__actions { position: absolute; left: auto; right: 0; width: 36%; box-sizing: border-box; pointer-events: auto; }
   .bar__quota { top: 0; padding: 0; font-size: 10px; gap: 6px; justify-content: flex-end; }
@@ -2128,8 +2344,11 @@ onShareAppMessage(() => ({
   .summon ~ .mark--dark { color: #fffaf1; background: rgba(38, 30, 24, 0.44); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
   /* 召唤页右下角被「确认」按钮占住：水印临时挪到左下角，别压在 CTA 上 */
   .summon ~ .mark { left: calc(12px + env(safe-area-inset-left)); right: auto; }
-  .report__body { width: auto; max-width: 88vw; max-height: 92vh; gap: 7px; }
-  .report__img { width: 44vh; border-radius: 10px; flex: none; }
+  .report__body { width: auto; max-width: 88vw; max-height: 94vh; gap: 6px; }
+  .report__modes { margin-bottom: 2px; }
+  .report__mode { padding: 4px 16px; font-size: 12px; }
+  /* 手机横屏（本页锁定 landscape）：按屏高约束图框，长图 aspectFit 完整可见，按钮不再被挤出屏幕 */
+  .report__img { width: 34vh; height: 52vh; border-radius: 10px; flex: none; }
   .report__tip { max-width: 70vw; font-size: 10px; letter-spacing: 0; }
   .report__btns { gap: 10px; }
   .report__btn { min-width: 90px; padding: 8px 12px; font-size: 12px; }

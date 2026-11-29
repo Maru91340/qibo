@@ -1,67 +1,67 @@
 // 抽卡模拟 · 分享图数据口径（纯函数，无 DOM / 无 uni API，可被 node 直接单测）
-// 渲染在 lib/report.js，口径与 design/gacha-flow.html 的 reportData() 一致。
-import { LUCK, POOLS } from './pools.js';
+// 渲染在 lib/report.js；分享图为「卡池总结」全量口径：全部有记录的卡池各一节。
+import { POOLS } from './pools.js';
+import { cardArt } from './cards.js';
 
 /** 千分位，避免四位数挤在一起。 */
 export function format(value) {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** 报告标签：只描述运气好的情况；抽得少或暂未出货用中性说法。 */
-export function reportTags(scope, stat) {
-  const tags = [];
-  if (!stat.total) return tags;
-  if (!stat.five) return [{ label: stat.total >= scope.cap ? '保底在望' : '星光初现', calm: true }];
-  if (stat.bestGap <= Math.round(scope.cap * 0.22)) tags.push({ label: '天选之人' });
-  else if (stat.bestGap <= Math.round(scope.cap * 0.44)) tags.push({ label: '欧气满溢' });
-  if (stat.avg <= scope.cap * 0.5) tags.push({ label: '星光眷顾' });
-  if (stat.up) tags.push({ label: '如愿以偿' });
-  if (stat.total <= 30 && stat.five >= 2) tags.push({ label: '一发入魂' });
-  if (stat.five >= 3) tags.push({ label: '满载而归' });
-  if (!tags.length) tags.push({ label: '稳步前行', calm: true });
-  return tags.slice(0, 3);
+// 卡池分节顺序：限定角色 → 限定灵子 → 角色常驻 → 灵子常驻 → 新手（与抽卡分析页口径一致）
+const POOL_SECTION_ORDER = { 'limited-role': 0, 'limited-soul': 1, 'standard-role': 2, 'standard-soul': 3, 'beginner': 4 };
+const POOL_SECTION_SUB = {
+  'limited-role': '限定池 · 出金即 UP',
+  'limited-soul': '限定池 · 出金即 UP',
+  'standard-role': '角色常驻池',
+  'standard-soul': '灵子常驻池',
+  'beginner': '新手池'
+};
+
+export function poolSectionSub(pool) {
+  return POOL_SECTION_SUB[pool.group] || '';
 }
 
-/** 汇总分享图数据：scope 为卡池口径，stat 为数字与最近四张五星。 */
-export function buildReport(store, poolId) {
-  const pool = POOLS.find((item) => item.id === poolId) || null;
-  const records = pool ? store.history.filter((item) => item.poolId === pool.id) : store.history.slice();
-  const five = records.filter((item) => item.rarity === 5);
-  const cap = pool ? pool.cap : 90;
-  const scope = {
-    pool,
-    cap,
-    title: pool ? pool.name : '全部观测',
-    sub: pool ? pool.type : '五个卡池合计 · 本地模拟',
-    accent: pool ? pool.accent : '#88739c',
-    soft: pool ? pool.soft : '#eee9f2'
-  };
-  let bestGap = 0;
-  for (const item of five) {
-    const gap = item.fiveGap || cap;
-    if (!bestGap || gap < bestGap) bestGap = gap;
-  }
-  const stat = {
-    total: records.length,
-    five: five.length,
-    up: records.filter((item) => item.isUp).length,
-    bestGap,
-    avg: five.length ? Math.round(records.length / five.length) : 0
-  };
-  stat.tags = reportTags(scope, stat);
-  stat.latest = five.slice(-4).reverse();
-  const now = new Date();
-  const pad = (value) => String(value).padStart(2, '0');
-  stat.stamp = now.getFullYear() + '.' + pad(now.getMonth() + 1) + '.' + pad(now.getDate());
-  return { scope, stat };
-}
-
-/** 五星角标文案（设计稿口径：角标为同池间隔）。 */
-export function gapLabel(item) {
-  return (item.fiveGap || 0) + ' 抽';
-}
-
-/** 好运标识文案；未标注返回空串。 */
-export function luckLabel(key) {
-  return (LUCK[key] && LUCK[key].label) || '';
+/**
+ * 全部有记录的卡池各生成一节（没有记录的卡池不出现）：
+ * - golds：该池每一金一条（旧→新），pullIndex = 池内第几抽出金（含当抽）
+ * - pity：出最后一金后累计的垫抽数（可为 0）
+ * - 立绘 via cardArt（角色=立绘缩略、灵子=卡面图），缺图由绘制层首字色块兜底
+ */
+export function buildPoolSections(store) {
+  const ordered = POOLS.slice().sort((a, b) =>
+    (POOL_SECTION_ORDER[a.group] !== undefined ? POOL_SECTION_ORDER[a.group] : 9) -
+    (POOL_SECTION_ORDER[b.group] !== undefined ? POOL_SECTION_ORDER[b.group] : 9)
+  );
+  const sections = [];
+  ordered.forEach((pool) => {
+    const records = store.history.filter((item) => item.poolId === pool.id);
+    if (!records.length) return; // 没有记录的卡池直接不出现
+    let sinceLast = 0;
+    const golds = [];
+    records.forEach((r) => {
+      sinceLast += 1;
+      if (r.rarity === 5) {
+        golds.push({
+          pullIndex: sinceLast,
+          charName: r.name,
+          charImg: cardArt({ name: r.name, kind: r.kind || pool.kind }),
+          isUp: Boolean(pool.up) && r.name === pool.up
+        });
+        sinceLast = 0;
+      }
+    });
+    sections.push({
+      id: pool.id,
+      name: pool.name,
+      sub: POOL_SECTION_SUB[pool.group] || '',
+      totalPull: records.length,
+      goldCount: golds.length,
+      uniqueCount: new Set(golds.map((g) => g.charName)).size,
+      avgCost: golds.length ? (records.length / golds.length).toFixed(1) : '0.0',
+      pity: sinceLast,
+      golds   // 旧→新；绘制层倒序展示（新→旧）
+    });
+  });
+  return sections;
 }

@@ -451,15 +451,17 @@ onReady(() => {
 .bar__title { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
 .bar__en { font-size: 15rpx; letter-spacing: 2rpx; color: var(--gold); white-space: nowrap; overflow: hidden; }
 .bar__zh { font-size: 30rpx; letter-spacing: 2rpx; color: #f2f0f8; font-weight: 600; white-space: nowrap; }
+/* 顶栏三元素共用度量（竖屏基础口径）：字号 20rpx、内边距 8rpx 16rpx、同高同弧度；
+   层级靠配色区分（报告=金实底 / 重置=描边 / 水印=淡金），不再各写各的字号内边距 */
 .bar__report {
-  flex: none; padding: 9rpx 16rpx; border-radius: 999rpx;
-  font-size: 20rpx; font-weight: 600; letter-spacing: 0; white-space: nowrap;
+  flex: none; padding: 8rpx 16rpx; border-radius: 999rpx;
+  font-size: 20rpx; font-weight: 600; letter-spacing: 0; line-height: 1.2; white-space: nowrap;
   color: #2b2617;
   background: linear-gradient(135deg, #e0c789, #b99b5b);
 }
 .bar__reset {
-  flex: none; padding: 9rpx 14rpx; border-radius: 999rpx;
-  font-size: 20rpx; color: var(--gold); white-space: nowrap;
+  flex: none; padding: 8rpx 16rpx; border-radius: 999rpx;
+  font-size: 20rpx; line-height: 1.2; color: var(--gold); white-space: nowrap;
   background: rgba(214, 184, 112, .06);
   border: 1rpx solid rgba(214, 184, 112, .45);
 }
@@ -467,8 +469,8 @@ onReady(() => {
 /* 水印徽记：与卡池选择界面 bar__mark 同款胶囊，深底上用浅棕描边 */
 .bar__mark {
   flex: none; display: flex; align-items: center; width: fit-content;
-  padding: 6rpx 12rpx; border-radius: 999rpx;
-  font-size: 16rpx; line-height: 1; letter-spacing: 0; color: #c9b68a;
+  padding: 8rpx 16rpx; border-radius: 999rpx;
+  font-size: 20rpx; line-height: 1.2; letter-spacing: 0; color: #c9b68a;
   white-space: nowrap;
   background: rgba(214, 184, 112, .08);
   box-shadow: inset 0 0 0 1rpx rgba(214, 184, 112, .28);
@@ -705,58 +707,60 @@ onReady(() => {
   }
   .bar__back { width: 36px; height: 36px; }
   .bar__back-icon { width: 10px; height: 10px; border-width: 2.5px; margin-left: 4px; }
-  .bar__zh { font-size: 24rpx; }
+  /* 顶栏三元素（水印 / 报告 / 重置）共用同一套度量：字号 12px、内边距 5px 12px、同高同弧度，
+     与卡池页横屏口径一致（该页横屏样式一律 px，避免 rpx 随屏宽放大导致两页字号割裂） */
+  .bar__zh { font-size: 16px; }
   .bar__en { display: none; }
-  .bar__report, .bar__reset { padding: 4rpx 10rpx; font-size: 14rpx; }
-  .bar__mark { padding: 3rpx 10rpx; font-size: 13rpx; letter-spacing: 0; }
-  .topline { gap: 10rpx; }
-  .filters__row { padding: 0 0 2rpx; gap: 6rpx; }
-  .filter { padding: 3rpx 10rpx; }
-  .filter__text { font-size: 15rpx; }
-  .filters-box__fade { top: 0; bottom: 2rpx; width: 40rpx; }
-  .statline { max-width: 300rpx; gap: 1rpx 8rpx; padding: 0; font-size: 13rpx; }
-  .statline__num { font-size: 16rpx; }
+  .bar__report, .bar__reset, .bar__mark { padding: 5px 12px; font-size: 12px; line-height: 1.2; }
+  .bar__report { font-weight: 600; }
+  .topline { gap: 8px; }
+  .filters__row { padding: 0 0 2px; gap: 5px; }
+  .filter { padding: 3px 12px; }
+  .filter__text { font-size: 12px; }
+  .filters-box__fade { top: 0; bottom: 2px; width: 20px; }
+  .statline { max-width: 380px; gap: 1px 10px; padding: 0; font-size: 11px; }
+  .statline__num { font-size: 14px; }
   .statline__mats { display: none; }
-  .note { margin: 2rpx 0 0; font-size: 13rpx; }
-  .note__ask { padding: 2rpx 10rpx 2rpx 3rpx; gap: 5rpx; }
-  .note__q { width: 18rpx; height: 18rpx; font-size: 14rpx; }
-  .note__ask-label, .note__text, .note__close { font-size: 13rpx; }
-  .note__close { margin-left: 8rpx; }
-  .section { margin: 5rpx 0 0; padding: 8rpx; border-radius: 8rpx; }
-  .section__head { margin-bottom: 4rpx; }
-  .section__title { font-size: 17rpx; }
-  .section__sub { font-size: 12rpx; }
-  .toggle { gap: 4rpx; }
-  .toggle__box { width: 20rpx; height: 20rpx; border-radius: 4rpx; border-width: 1rpx; }
-  .toggle__tick { font-size: 15rpx; }
-  .toggle__text { font-size: 13rpx; }
-  .grid { gap: 6rpx; }
-  .grid--five .gcard { width: calc((100% - 56rpx) / 8); }
-  .grid--four .gcard { width: calc((100% - 56rpx) / 8); }
-  .gcard { gap: 2rpx; }
-  .gcard__frame { padding: 2rpx; border-radius: 5rpx; }
+  .note { margin: 2px 0 0; font-size: 11px; }
+  .note__ask { padding: 2px 10px 2px 3px; gap: 5px; }
+  .note__q { width: 14px; height: 14px; font-size: 10px; }
+  .note__ask-label, .note__text, .note__close { font-size: 11px; }
+  .note__close { margin-left: 8px; }
+  .section { margin: 4px 0 0; padding: 8px; border-radius: 8px; }
+  .section__head { margin-bottom: 4px; }
+  .section__title { font-size: 13px; }
+  .section__sub { font-size: 10px; }
+  .toggle { gap: 4px; }
+  .toggle__box { width: 14px; height: 14px; border-radius: 4px; border-width: 1px; }
+  .toggle__tick { font-size: 11px; }
+  .toggle__text { font-size: 11px; }
+  .grid { gap: 4px; }
+  .grid--five .gcard { width: calc((100% - 28px) / 8); }
+  .grid--four .gcard { width: calc((100% - 28px) / 8); }
+  .gcard { gap: 2px; }
+  .gcard__frame { padding: 2px; border-radius: 4px; }
   .gcard__media { padding-bottom: 80%; }
-  .gcard__name { font-size: 13rpx; }
-  .gcard__fallback { font-size: 20rpx; }
-  .gcard__gap, .gcard__count, .gcard__luck, .gcard__up { font-size: 11rpx; padding: 1rpx 5rpx; }
-  .gcard__kind { font-size: 10rpx; padding: 0 4rpx; left: 3rpx; top: 3rpx; }
-  .gcard__up { top: 26rpx; }
-  .gcard__gap { padding: 2rpx 0; }
-  .toolbar { margin-bottom: 6rpx; }
-  .toolbar__count { font-size: 14rpx; }
-  .rarity { gap: 5rpx; }
-  .rarity__item { padding: 3rpx 8rpx; }
-  .rarity__text { font-size: 14rpx; }
+  .gcard__name { font-size: 11px; }
+  .gcard__fallback { font-size: 14px; }
+  .gcard__gap, .gcard__count, .gcard__luck, .gcard__up { font-size: 9px; padding: 1px 4px; }
+  .gcard__kind { font-size: 9px; padding: 0 4px; left: 3px; top: 3px; }
+  .gcard__up { top: 20px; }
+  .gcard__gap { padding: 2px 0; }
+  .toolbar { margin-bottom: 6px; }
+  .toolbar__count { font-size: 11px; }
+  .rarity { gap: 5px; }
+  .rarity__item { padding: 3px 8px; }
+  .rarity__text { font-size: 11px; }
   .log { display: flex; flex-wrap: wrap; }
-  .log__row { box-sizing: border-box; width: 50%; padding: 6rpx 12rpx; gap: 10rpx; }
-  .log__thumb { width: 38rpx; height: 48rpx; }
-  .log__name { font-size: 16rpx; }
-  .log__meta, .log__time { font-size: 13rpx; }
-  .log__rarity { font-size: 16rpx; }
-  .pager { margin-top: 8rpx; }
-  .pager__btn, .pager__label { font-size: 14rpx; }
-  .foot { flex-direction: row; justify-content: space-between; gap: 12rpx; margin: 8rpx 0 0; font-size: 12rpx; }
-  .mark { font-size: 12rpx; }
-  .modal__box--compact { width: 420rpx; }
+  .log__row { box-sizing: border-box; width: 50%; padding: 5px 8px; gap: 10px; }
+  .log__thumb { width: 30px; height: 38px; }
+  .log__name { font-size: 12px; }
+  .log__meta, .log__time { font-size: 10px; }
+  .log__rarity { font-size: 12px; }
+  .pager { margin-top: 6px; }
+  .pager__btn, .pager__label { font-size: 11px; }
+  .foot { flex-direction: row; justify-content: space-between; gap: 12px; margin: 6px 0 0; font-size: 10px; }
+  .mark { font-size: 10px; }
+  .modal__box--compact { width: 300px; }
 }
 </style>

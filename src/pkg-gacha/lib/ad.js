@@ -40,11 +40,11 @@ function ensureBound(ad) {
   ad.onClose((res) => {
     finish(res && res.isEnded === true
       ? { ok: true }
-      : { ok: false, reason: '需完整观看广告才能获得加次' });
+      : { ok: false, code: 'incomplete', reason: '需看完整个广告' });
   });
   ad.onError(() => {
     // load→show 重试期间 onError 会被触发（无填充等），此时交给重试路径收尾
-    if (!retrying) finish({ ok: false, reason: '广告暂时不可用，请稍后再试' });
+    if (!retrying) finish({ ok: false, reason: '广告暂时不可用' });
   });
 }
 
@@ -57,12 +57,12 @@ function ensureBound(ad) {
 export function showRewardedAd({ onResult }) {
   // #ifdef MP-WEIXIN
   if (session) {
-    onResult({ ok: false, reason: '广告正在展示中，请稍候' });
+    onResult({ ok: false, reason: '广告展示中，请稍候' });
     return;
   }
   const ad = getRewardedAd();
   if (!ad) {
-    onResult({ ok: false, reason: '广告暂时不可用，请稍后再试' });
+    onResult({ ok: false, reason: '广告暂时不可用' });
     return;
   }
   ensureBound(ad);
@@ -79,7 +79,7 @@ export function showRewardedAd({ onResult }) {
       })
       .catch(() => {
         retrying = false;
-        finish({ ok: false, reason: '广告暂时不可用，请稍后再试' });
+        finish({ ok: false, reason: '广告暂时不可用' });
       });
   });
   // #endif
