@@ -43,13 +43,26 @@ function errBrief(err) {
   return String((err && (err.message || err.errMsg)) || err).slice(0, 160);
 }
 
+// 硬超时：mysql2 的 connectTimeout 覆盖不了 DNS 解析挂住等场景（实测云函数会吊死到 60s 上限），
+// 所有 SQL 操作统一 race 一个 10s 定时器，超时必有错误结论。
+const Q_TIMEOUT = 10 * 1000;
+function withTimeout(promise, label) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('SQL_TIMEOUT（' + label + ' 超过 ' + Q_TIMEOUT + 'ms，多为网络/内网地址不通）')), Q_TIMEOUT);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
 // ── 官方名单（云控）：出新卡 INSERT gacha_roster 一行，5 分钟内生效，无需发版 ────────
 // 返回 { byName: {名称: {rarity, kind}}, alias: {别名: 官方名} }；未启用/出错返回 null（调用方回退静态表）
 async function loadRoster(force) {
   if (!sqlEnabled()) return null;
   if (!force && rosterCache.data && Date.now() - rosterCache.at < ROSTER_TTL) return rosterCache.data;
   try {
-    const [rows] = await getPool().query('SELECT name, rarity, kind, alias FROM gacha_roster');
+    const [rows] = await withTimeout(getPool().query('SELECT name, rarity, kind, alias FROM gacha_roster'), 'SELECT roster');
     const data = { byName: {}, alias: {} };
     for (const row of rows) {
       data.byName[row.name] = { rarity: Number(row.rarity) || 0, kind: String(row.kind || '') };
@@ -92,7 +105,7 @@ async function insertRecords(records) {
   try {
     const sql = 'INSERT IGNORE INTO gacha_record (uid, pool_id, pool_name, name, name_confirmed, rarity, draw_time, foot_page, page_total, img_index, row_idx, dedup_key) VALUES ?';
     for (let i = 0; i < rows.length; i += CHUNK) {
-      const [res] = await getPool().query(sql, [rows.slice(i, i + CHUNK)]);
+      const [res] = await withTimeout(getPool().query(sql, [rows.slice(i, i + CHUNK)]), 'INSERT');
       inserted += Number(res.affectedRows) || 0;
     }
     return { inserted };
@@ -105,9 +118,9 @@ async function insertRecords(records) {
 async function insertBatch(uid, fileIds, recordCount) {
   if (!sqlEnabled() || !uid) return;
   try {
-    await getPool().query('INSERT INTO gacha_batch (uid, file_ids, record_count) VALUES (?, ?, ?)', [
+    await withTimeout(getPool().query('INSERT INTO gacha_batch (uid, file_ids, record_count) VALUES (?, ?, ?)', [
       String(uid), JSON.stringify(fileIds || []), recordCount == null ? null : Number(recordCount)
-    ]);
+    ]), 'INSERT batch');
   } catch (err) {
     console.error('[ocrGacha][sql] 批次写入失败：', errBrief(err));
   }
@@ -118,10 +131,10 @@ async function insertBatch(uid, fileIds, recordCount) {
 async function selectByUid(uid) {
   if (!sqlEnabled() || !uid) return null;
   try {
-    const [rows] = await getPool().query(
+    const [rows] = await withTimeout(getPool().query(
       'SELECT uid, pool_id, pool_name, name, name_confirmed, rarity, DATE_FORMAT(draw_time, "%Y-%m-%d %H:%i:%s") AS t, foot_page, page_total, img_index, row_idx FROM gacha_record WHERE uid = ? ORDER BY draw_time DESC',
       [String(uid)]
-    );
+    ), 'SELECT by uid');
     return rows.map((row) => ({
       uid: row.uid,
       time: row.t,
@@ -145,10 +158,25 @@ async function selectByUid(uid) {
 async function deleteByUid(uid) {
   if (!sqlEnabled() || !uid) return;
   try {
-    await getPool().query('DELETE FROM gacha_record WHERE uid = ?', [String(uid)]);
+    await withTimeout(getPool().query('DELETE FROM gacha_record WHERE uid = ?', [String(uid)]), 'DELETE');
   } catch (err) {
     console.error('[ocrGacha][sql] 记录删除失败：', errBrief(err));
   }
 }
 
-module.exports = { sqlEnabled, loadRoster, insertRecords, insertBatch, selectByUid, deleteByUid, dedupKeyOf, errBrief };
+// ── 连通性诊断：pingSql action 专用。10s 内必有结论，直接回答"云函数到 SQL 通不通" ──
+async function pingSql() {
+  if (!sqlEnabled()) return { enabled: false, note: 'SQL 环境变量未配置' };
+  const t0 = Date.now();
+  try {
+    await withTimeout(getPool().query('SELECT 1'), 'ping SELECT 1');
+    const [rows] = await withTimeout(getPool().query(
+      'SELECT (SELECT COUNT(*) FROM gacha_record) AS recordCount, (SELECT COUNT(*) FROM gacha_roster) AS rosterCount, (SELECT COUNT(*) FROM gacha_batch) AS batchCount'
+    ), 'ping counts');
+    return { enabled: true, ok: true, ms: Date.now() - t0, counts: rows[0] };
+  } catch (err) {
+    return { enabled: true, ok: false, ms: Date.now() - t0, error: errBrief(err) };
+  }
+}
+
+module.exports = { sqlEnabled, loadRoster, insertRecords, insertBatch, selectByUid, deleteByUid, pingSql, dedupKeyOf, errBrief };

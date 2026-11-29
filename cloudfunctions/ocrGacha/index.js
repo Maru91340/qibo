@@ -8,7 +8,10 @@
 //   load       : 传 uid，返回该 UID 已持久化的记录（文档型 ∪ SQL 合并去重，SQL 优先）
 //   loadByOpenid: 不传参，用调用者 openid 找到其最近绑定的 uid 并返回记录（免上传看历史）
 //   clear      : 传 uid，清空该 UID 的记录（开发调试用）
-//   migrateToSql: 传 token（须等于环境变量 SQL_MIGRATE_TOKEN），把 gacha_analysis 全部存量批量灌入 SQL
+//   migrateToSql: 传 token（须等于环境变量 SQL_MIGRATE_TOKEN），分批把 gacha_analysis 存量灌入 SQL（skip/pageSize 游标续跑）
+//   pingSql     : 传 token，诊断云函数 → SQL 连通性（10s 内必有结论，回答"内网通不通"）
+//   exportAll   : 传 token，分批导出 gacha_analysis 原始记录 JSON（云函数→SQL 不通时的兜底：
+//                 控制台逐页复制响应存 .json → 本地 node scripts/gacha-export-to-sql.mjs 生成 .sql → DBX 执行）
 // openid 绑定：集合 gacha_openid_binding，doc id = openid，存 { uid, updatedAt }。
 // 去重键：time|name|rarity|footPage|row（文档型与 SQL gacha_record.dedup_key 同口径）。排序：时间降序 → 页脚页码升序 → 图片序号 → 行序。
 // 名单云控：纠偏优先读 SQL gacha_roster（5 分钟缓存），失败回退静态 rarity-map.js——出新卡 INSERT 一行即生效，无需发版。
@@ -411,6 +414,45 @@ async function actionMigrateToSql(token, opts) {
   });
 }
 
+// ── SQL 连通性诊断：10s 内必有结论。控制台测试传 { "action": "pingSql", "token": "<SQL_MIGRATE_TOKEN>" } ──
+async function actionPingSql(token) {
+  const expect = String(process.env.SQL_MIGRATE_TOKEN || '');
+  if (!expect) return response(40040, '未配置环境变量 SQL_MIGRATE_TOKEN，诊断已拒绝', null);
+  if (String(token || '') !== expect) return response(40040, '令牌不匹配', null);
+  const result = await sqlLayer.pingSql();
+  console.log('[ocrGacha][pingSql]', JSON.stringify(result));
+  return response(result.enabled && result.ok ? 0 : 40042, result.ok ? 'SQL 连通正常' : (result.note || 'SQL 连通失败，见 data.error'), result);
+}
+
+// ── 存量导出（云函数→SQL 不通时的兜底链路）：分批返回原始记录 JSON ──
+// 控制台逐页复制响应存 .json（export-0.json、export-N.json…），本地跑
+// node scripts/gacha-export-to-sql.mjs export-*.json --out import.sql，再到 DBX 执行该 .sql。
+async function actionExportAll(token, opts) {
+  const expect = String(process.env.SQL_MIGRATE_TOKEN || '');
+  if (!expect) return response(40040, '未配置环境变量 SQL_MIGRATE_TOKEN，导出已拒绝', null);
+  if (String(token || '') !== expect) return response(40040, '导出令牌不匹配', null);
+  await ensureCollection();
+  const skip = Math.max(0, Number(opts && opts.skip) || 0);
+  const pageSize = Math.max(1, Math.min(Number(opts && opts.pageSize) || 50, 200));
+  const res = await db.collection(COLLECTION).skip(skip).limit(pageSize).get().catch(() => ({ data: null }));
+  const list = (res && res.data) || [];
+  const rarityByName = await resolveRarityMap();
+  const aliasMap = (await sqlLayer.loadRoster());
+  const alias = aliasMap ? aliasMap.alias : null;
+  const docs = list.map((doc) => ({
+    uid: doc.uid,
+    records: (Array.isArray(doc.records) ? doc.records : []).map((r) => correctRecord(r, rarityByName, alias)).filter((r) => r && r.name)
+  }));
+  const done = list.length < pageSize;
+  console.log('[ocrGacha][export] skip=' + skip + ' 导出 ' + list.length + ' 文档，done=' + done);
+  return response(0, done ? '导出完成' : '本页完成，请带 nextSkip 继续调用', {
+    done,
+    nextSkip: done ? null : skip + pageSize,
+    docs,
+    hint: done ? null : { action: 'exportAll', token: '***', skip: skip + pageSize, pageSize }
+  });
+}
+
 async function actionClear(uid) {
   await ensureCollection();
   await db.collection(COLLECTION).doc(uid).remove().catch(() => null);
@@ -508,6 +550,24 @@ exports.main = async (event) => {
     } catch (err) {
       console.error('[ocrGacha] [失败] migrateToSql 异常：', (err && (err.errMsg || err.message)) || err);
       return response(50010, (err && (err.errMsg || err.message)) || '迁移失败', null);
+    }
+  }
+
+  if (action === 'pingSql') {
+    try {
+      return await actionPingSql(event && event.token);
+    } catch (err) {
+      console.error('[ocrGacha] [失败] pingSql 异常：', (err && (err.errMsg || err.message)) || err);
+      return response(50010, (err && (err.errMsg || err.message)) || '诊断失败', null);
+    }
+  }
+
+  if (action === 'exportAll') {
+    try {
+      return await actionExportAll(event && event.token, event);
+    } catch (err) {
+      console.error('[ocrGacha] [失败] exportAll 异常：', (err && (err.errMsg || err.message)) || err);
+      return response(50010, (err && (err.errMsg || err.message)) || '导出失败', null);
     }
   }
 
