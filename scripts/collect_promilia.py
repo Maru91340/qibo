@@ -1046,7 +1046,21 @@ def merge_p2_enemy(yes, use_cache):
     local_items = target.get("items") or []
     local_names = {pc.normalize_name(i.get("name")) for i in local_items}
     new_items, downloaded = [], []
+    calibrated_rows = []
     fetcher = None
+    # 既有条目摘要/描述校准（公测措辞）：2026-11-29 补充核对 294/321 条与公测不同
+    by_name = {}
+    for item in items:
+        by_name.setdefault(pc.normalize_name(item.get("title")), item)
+    for entry in local_items:
+        item = by_name.get(pc.normalize_name(entry.get("name")))
+        if not item:
+            continue
+        remote_summary = (item.get("summary") or item.get("body") or "").strip()
+        if remote_summary and entry.get("summary") != remote_summary:
+            entry["summary"] = remote_summary[:120]
+            entry["desc"] = (item.get("body") or remote_summary).strip()[:120]
+            calibrated_rows.append((entry.get("name", "?"), "摘要/描述跟进公测"))
     for item in items:
         name = pc.normalize_name(item.get("title"))
         if name in local_names:
@@ -1082,7 +1096,7 @@ def merge_p2_enemy(yes, use_cache):
             out = os.path.join(pc.PROJECT_ROOT, P2_IMG_ENEMY, icon.split("/")[-1])
             if not os.path.isfile(out) and pc.download_image(fetcher, icon, out):
                 downloaded.append(out)
-    if yes and new_items:
+    if yes and (new_items or calibrated_rows):
         target["items"] = local_items + new_items
         target["count"] = len(target["items"])
         target["generatedAt"] = datetime.date.today().isoformat()
@@ -1095,17 +1109,22 @@ def merge_p2_enemy(yes, use_cache):
     for item in new_items:
         by_cat[item["category"]] = by_cat.get(item["category"], 0) + 1
     lines = ["# promilia.wiki 敌人公测合并（%s）" % today, "",
-             "- promilia %d 条；本仓 %d 条；新增 %d 只（%s）；CBT3 独有测试怪保留（副本阵容仍引用）"
+             "- promilia %d 条；本仓 %d 条；新增 %d 只（%s）；既有摘要/描述校准 %d 条；CBT3 测试怪保留（副本阵容仍引用）"
              % (len(items), len(local_items), len(new_items),
-                "、".join("%s%d" % (k, v) for k, v in sorted(by_cat.items()))), ""]
+                "、".join("%s%d" % (k, v) for k, v in sorted(by_cat.items())), len(calibrated_rows)), ""]
     for item in new_items:
         lines.append("- %s %s（%s · %s）" % (item["no"], item["name"], item["category"], item["element"]))
+    if calibrated_rows:
+        lines.append("")
+        lines.append("## 既有条目校准")
+        for name, note in calibrated_rows:
+            lines.append("- %s：%s" % (name, note))
     if downloaded:
         lines.append("")
         lines.append("## 图标落盘待传（%d 个）：%s" % (len(downloaded), P2_IMG_ENEMY))
     lines.append("")
     report_path = pc.write_report("promilia-enemy-merge-%s.md" % today, "\n".join(lines) + "\n")
-    print("敌人新增 %d（%s）；图标 %d 个" % (len(new_items), by_cat, len(downloaded)))
+    print("敌人新增 %d（%s）；既有校准 %d；图标 %d 个" % (len(new_items), by_cat, len(calibrated_rows), len(downloaded)))
     print("报告：%s" % report_path)
     if yes:
         print("已写入：%s（共 %d 只）" % (P2_TARGETS["enemy"], target["count"]))
@@ -1190,15 +1209,60 @@ def merge_p2_dungeon(yes, use_cache):
                 rename_rows.append((kind_local, local.get("level"), local.get("name"), title))
                 if yes:
                     local["name"] = title
-    if yes and rename_rows:
+    # 奖励校准（公测为准）：改名完成后按 名称+类型 配对，listRewards/rewards 以
+    # promilia rewardPreview 重排——同名保留本地 count/icon/itemId，新增补空，多余移除
+    reward_rows = []
+    for item in items:
+        kind_local = DUNGEON_KIND_MAP.get(item.get("category"), item.get("category"))
+        if kind_local not in ("委托", "危机战役", "材料本"):
+            continue
+        preview = []
+        for row in item.get("rewardPreview") or []:
+            name = (row.get("name") or "").strip()
+            if name and name not in preview:
+                preview.append(name)
+        if not preview:
+            continue
+        local = next((i for i in local_items if i.get("kind") == kind_local
+                      and pc.normalize_name(i.get("name")) == pc.normalize_name(item.get("title"))), None)
+        if not local:
+            continue
+        changed = []
+        for key in ("listRewards", "rewards"):
+            rows = local.get(key)
+            if not isinstance(rows, list) or not rows:
+                continue
+            by_name = {}
+            for row in rows:
+                by_name.setdefault(pc.normalize_name(row.get("name")), row)
+            old_names = {n for n in by_name if n}
+            new_names = {pc.normalize_name(n) for n in preview}
+            added = sorted(new_names - old_names)
+            removed = sorted(old_names - new_names)
+            if not added and not removed:
+                continue
+            out = []
+            for name in preview:
+                hit = by_name.get(pc.normalize_name(name))
+                out.append(hit if hit is not None else {"name": name, "count": "", "icon": "", "itemId": ""})
+            local[key] = out
+            changed.append("%s +%s -%s" % (key, ",".join(added) or "—", ",".join(removed) or "—"))
+        if changed:
+            reward_rows.append((kind_local, local.get("level"), local.get("name"), "；".join(changed)))
+    if yes and (rename_rows or reward_rows):
         target["generatedAt"] = datetime.date.today().isoformat()
         pc.save_json(P2_TARGETS["dungeon"], target)
     today = datetime.date.today().isoformat()
     lines = ["# promilia.wiki 副本公测对齐（%s）" % today, "",
-             "- promilia %d 条；本仓 %d 条；改名 %d（签名匹配）；顺序推断未应用 %d"
-             % (len(items), len(local_items), len(rename_rows), len(uncertain_rows)), ""]
+             "- promilia %d 条；本仓 %d 条；改名 %d（签名匹配）；奖励校准 %d（公测为准，同名保留本地明细）；顺序推断未应用 %d"
+             % (len(items), len(local_items), len(rename_rows), len(reward_rows), len(uncertain_rows)), ""]
     for kind, level, old, new in rename_rows:
         lines.append("- %s Lv%s：%s → %s" % (kind, level, old, new))
+    if reward_rows:
+        lines.append("")
+        lines.append("## 奖励校准（公测为准）")
+        for kind, level, name, note in reward_rows:
+            lines.append("- %s Lv%s %s：%s" % (kind, level, name, note))
     if uncertain_rows:
         lines.append("")
         lines.append("## 未应用（需人工核对）")
