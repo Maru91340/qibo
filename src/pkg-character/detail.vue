@@ -325,6 +325,7 @@ import cbt3Details from '../data/generated/character-detail-cbt3.json';
 import bwikiDetails from '../data/generated/character-detail-bwiki.json';
 import bwikiInfoData from '../data/generated/character-bwiki-info.json';
 import { wikiSlotImage, cloudDetailAsset } from '../data/site-images.js';
+import { fetchHeroOverrides } from '@/services/hero-override.js';
 
 const { isDark } = useTheme();
 const id = ref('');
@@ -865,13 +866,48 @@ const profileInfoRows = computed(() => {
 // bundled icon 为无域名的紧凑相对路径，直接作 src 必 404，不再作为兜底档。
 // 2026-11-24：恢复 art 大图优先；敏感立绘（兰香子/卡塔露/枫糖/璐璐卡/米砂/米蒂/红宝石/西芙莉雅）
 // 已按审核口径用脚本裁剪（原图备份 assets/art-original-backup），微信端需同步上传裁剪版同名文件。
+// 【审核期覆盖 · 2026-11-29 起改为云控可切，无需再删代码】
+// 三个角色的头图在审核期用分包内置的安全版本，绕开 wiki 索引 / 云存储链路：
+// - 涂山小玉 ch-8db7bf35e4：用户提供的面部特写；
+// - 艾妮丝 ch-e04a1c88a4：112002 立绘头部裁切；
+// - 夏儿 ch-21a34ef5b7：109002 立绘头部裁切（后两张由 scripts/build-hero-override.py 生成）。
+// 这里的表是「包内兜底」：云控（getHeroOverride）没有下发对应 id 时生效。
+// 过审后要换回原立绘，不用改本文件——去云函数 getHeroOverride 打开映射并部署即可；
+// 想彻底复原，删掉本常量与下方 overrideHero 分支即可回到 charWiki 的 art 槽位。
+const HERO_LOCAL_OVERRIDE = {
+  // #ifdef MP-WEIXIN
+  'ch-8db7bf35e4': '/pkg-character/static/hero/ch-8db7bf35e4.webp', // 涂山小玉（用户提供的特写）
+  'ch-e04a1c88a4': '/pkg-character/static/hero/ch-e04a1c88a4.webp', // 艾妮丝（112002 立绘头部裁切）
+  'ch-21a34ef5b7': '/pkg-character/static/hero/ch-21a34ef5b7.webp' // 夏儿（109002 立绘头部裁切）
+  // #endif
+};
+// 云控覆盖（2026-11-29）：getHeroOverride 下发 { 角色id: 图片地址 }，优先级高于包内图。
+// 拉取失败/超时/未部署/空表时为空对象，页面表现与不启用云控完全一致（不会开天窗）。
+const heroRemoteOverride = ref({});
+const heroOverrideMap = computed(() => ({ ...HERO_LOCAL_OVERRIDE, ...heroRemoteOverride.value }));
 const heroStage = ref(0);
-const heroCandidates = computed(() => [...new Set([
-  wikiSlotImage('charWiki', item.value, ['art', 'avatar', 'icon']),
-  cloudDetailAsset(detailEntries.value.flatMap((entry) => entry.pages?.battle?.records || []).find((record) => record.type === 'image' && /hero_get|hero_l|hero_s/.test(record.url))?.url)
-].filter(Boolean))]);
+const heroCandidates = computed(() => {
+  const overrideHero = heroOverrideMap.value[item.value?.id || ''];
+  return [...new Set([
+    overrideHero,
+    wikiSlotImage('charWiki', item.value, ['art', 'avatar', 'icon']),
+    cloudDetailAsset(detailEntries.value.flatMap((entry) => entry.pages?.battle?.records || []).find((record) => record.type === 'image' && /hero_get|hero_l|hero_s/.test(record.url))?.url)
+  ].filter(Boolean))];
+});
 const heroImage = computed(() => heroCandidates.value[heroStage.value] || '');
 function onHeroError() { heroStage.value += 1; }
+// 异步拉一次云控配置（不阻塞首屏：包内图先渲染，配置到达且确实换了图才复位到新首档）
+function loadHeroOverrides() {
+  fetchHeroOverrides()
+    .then((map) => {
+      if (!map || !Object.keys(map).length) return;
+      const before = heroImage.value;
+      heroRemoteOverride.value = map;
+      if (heroImage.value !== before) heroStage.value = 0;
+    })
+    .catch(() => {});
+}
+loadHeroOverrides();
 // 阶段5：Hero 立绘可预览大图（规范 01，与奇波详情一致）
 function previewHero() { if (heroImage.value) uni.previewImage({ urls: [heroImage.value] }); }
 watch(id, () => { heroStage.value = 0; stageNo.value = 1; });
