@@ -41,6 +41,15 @@ CREATE TABLE IF NOT EXISTS gacha_roster (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='抽卡纠偏官方名单';
 
+-- ── 观运评价分档（云控）：好运值 → 称号/评语，DBX 改字即生效（5 分钟缓存），无需发版 ──
+-- 播种见 docs/sql/gacha-verdict-seed.sql（星临者措辞初版）。客户端拉不到时回退内置兜底。
+CREATE TABLE IF NOT EXISTS gacha_verdict (
+  min_score INT UNSIGNED PRIMARY KEY COMMENT '好运值下限（含），0 必须存在作为兜底档',
+  title VARCHAR(100) NOT NULL COMMENT '称号抬头，如 稳中带欧 · 幸运星临者',
+  comment VARCHAR(200) NOT NULL DEFAULT '' COMMENT '评语一句话',
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='抽卡观运评价分档';
+
 -- ── 分析批次（溯源）：一次上传的截图清单；客户端发版带上 fileIds 后自动写入 ─────────
 -- 若你已按旧稿建过只有 id/uid 两列的 gacha_batch（空表），先 DROP 再执行本段。
 CREATE TABLE IF NOT EXISTS gacha_batch (

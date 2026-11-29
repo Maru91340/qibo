@@ -14,6 +14,7 @@ let pool = null;
 let mysqlLib = null;
 const ROSTER_TTL = 5 * 60 * 1000; // 名单缓存 5 分钟（getHeroOverride 同款口径）
 let rosterCache = { data: null, at: 0 };
+let verdictCache = { data: null, at: 0 }; // 观运评价分档缓存（gacha_verdict 表）
 
 function sqlEnabled() {
   return Boolean(process.env.SQL_HOST && process.env.SQL_USER && process.env.SQL_PASSWORD && process.env.SQL_DB);
@@ -179,4 +180,21 @@ async function pingSql() {
   }
 }
 
-module.exports = { sqlEnabled, loadRoster, insertRecords, insertBatch, selectByUid, deleteByUid, pingSql, dedupKeyOf, errBrief };
+// ── 观运评价分档（云控）：DBX 改 gacha_verdict 即生效（5 分钟缓存），拉不到返回 null 由客户端内置兜底 ──
+async function loadVerdict(force) {
+  if (!sqlEnabled()) return null;
+  if (!force && verdictCache.data && Date.now() - verdictCache.at < ROSTER_TTL) return verdictCache.data;
+  try {
+    const [rows] = await withTimeout(getPool().query('SELECT min_score, title, comment FROM gacha_verdict ORDER BY min_score DESC'), 'SELECT verdict');
+    const data = rows
+      .map((row) => ({ min: Number(row.min_score) || 0, title: String(row.title || ''), comment: String(row.comment || '') }))
+      .filter((t) => t.title);
+    verdictCache = { data, at: Date.now() };
+    return data.length ? data : null;
+  } catch (err) {
+    console.error('[ocrGacha][sql] 评价分档读取失败（回退内置）：', errBrief(err));
+    return null;
+  }
+}
+
+module.exports = { sqlEnabled, loadRoster, loadVerdict, insertRecords, insertBatch, selectByUid, deleteByUid, pingSql, dedupKeyOf, errBrief };

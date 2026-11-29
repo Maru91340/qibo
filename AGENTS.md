@@ -76,7 +76,7 @@ node scripts/upload-cloud-assets.mjs --only 灵子   # 只传指定云目录分�
 抽卡分析等高频核对/人工修数的功能走 SQL 型数据库（MySQL 协议），图鉴数据继续文档型不动。分工原则：**需要用户在 DBX/Navicat/控制台「SQL 编辑器」直接看表改数据的，用 SQL**。
 
 - 连接：云开发控制台 → SQL 型数据库 → 连接管理 取连接串；本地 DBX/Navicat 直连。**连接密码只存 DBX 与云函数环境变量，不入仓库不入对话**（与腾讯云密钥同一条红线）
-- 表结构 `docs/sql/gacha-sql-schema.sql`（gacha_record 一抽一行 + gacha_roster 官方名单 + gacha_batch 批次溯源）；名单播种 `docs/sql/gacha-roster-seed.sql` 由 `node scripts/gen-gacha-roster-sql.mjs` 从 pools.js 生成（INSERT IGNORE 可重复跑）
+- 表结构 `docs/sql/gacha-sql-schema.sql`（gacha_record 一抽一行 + gacha_roster 官方名单 + gacha_verdict 观运评价分档 + gacha_batch 批次溯源）；名单播种 `docs/sql/gacha-roster-seed.sql` 由 `node scripts/gen-gacha-roster-sql.mjs` 从 pools.js 生成（INSERT IGNORE 可重复跑）；评价种子 `docs/sql/gacha-verdict-seed.sql`（星临者措辞初版，改字直接 UPDATE，5 分钟生效无需发版；唯一键注意 gacha_record 用 (uid, dedup_key) 复合唯一，跨用户同键不互吞）
 - 云函数接入：ocrGacha 的 `sql.js`（mysql2 连接池单例）。环境变量在云开发控制台 → 云函数 → ocrGacha → 函数配置配置：`SQL_HOST` / `SQL_PORT` / `SQL_USER` / `SQL_PASSWORD` / `SQL_DB`（可选 `SQL_SSL=1`、`SQL_MIGRATE_TOKEN`）。**未配置时全链路自动回退文档型老路，部署零风险**
 - 行为：save 双写（文档型照旧 + SQL INSERT IGNORE 幂等回写，旧存量随保存自愈迁移）；load 合并读（文档型 ∪ SQL，同键 SQL 优先）；纠偏优先读 `gacha_roster`（5 分钟缓存）失败回退静态 rarity-map.js——**官方出新卡在 DBX 里 INSERT/UPDATE gacha_roster 一行即生效，无需发版**；名单外记录存 `name_confirmed=0` 不吞不猜，补名单后读时自动归一
 - 修数姿势（用户自助）：`UPDATE gacha_record SET rarity=5 WHERE id=…` 单条改；`UPDATE gacha_record r JOIN gacha_roster t ON r.name=t.name SET r.rarity=t.rarity WHERE r.rarity<>t.rarity` 批量纠偏

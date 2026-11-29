@@ -15,6 +15,7 @@
 // openid 绑定：集合 gacha_openid_binding，doc id = openid，存 { uid, updatedAt }。
 // 去重键：time|name|rarity|footPage|row（文档型与 SQL gacha_record.dedup_key 同口径）。排序：时间降序 → 页脚页码升序 → 图片序号 → 行序。
 // 名单云控：纠偏优先读 SQL gacha_roster（5 分钟缓存），失败回退静态 rarity-map.js——出新卡 INSERT 一行即生效，无需发版。
+// 观运评价云控：好运值称号/评语读 SQL gacha_verdict（5 分钟缓存），load/save/loadByOpenid 响应附带 verdictTiers，DBX 改字即生效。
 // SQL 接入环境变量与建表见 cloudfunctions/ocrGacha/sql.js 头注与 docs/sql/；未配置时全链路回退文档型，行为同旧版。
 // 额度：微信服务市场 OCR 免费 100 次/天（挂资源方小程序）。
 
@@ -288,7 +289,7 @@ async function loadRecords(uid) {
 async function actionLoad(uid) {
   const records = await loadRecords(uid);
   console.log('[ocrGacha] load uid = ' + uid + '，历史记录数 = ' + records.length);
-  return response(0, 'success', { uid, records, count: records.length });
+  return response(0, 'success', { uid, records, count: records.length, verdictTiers: (await sqlLayer.loadVerdict()) || null });
 }
 
 // 按调用者 openid 找到其最近绑定的 UID，再取记录（免上传查看历史）
@@ -313,7 +314,7 @@ async function actionLoadByOpenid(openid) {
   }
   const records = await loadRecords(uid);
   console.log('[ocrGacha] loadByOpenid openid = ' + openid + ' → uid = ' + uid + '，历史记录数 = ' + records.length);
-  return response(0, 'success', { uid, records, count: records.length });
+  return response(0, 'success', { uid, records, count: records.length, verdictTiers: (await sqlLayer.loadVerdict()) || null });
 }
 
 // 把 uid 绑定到调用者 openid：同一微信用户换 UID 时以最近一次为准
@@ -366,7 +367,8 @@ async function actionSave(uid, incoming, openid, fileIds) {
     incomingCount: incoming.length,
     added,
     duplicates,
-    total: merged.length
+    total: merged.length,
+    verdictTiers: (await sqlLayer.loadVerdict()) || null
   });
 }
 

@@ -68,7 +68,7 @@
       <view v-if="verdict" class="verdict">
         <view class="verdict__head">
           <view class="verdict__eyebrow-row">
-            <text class="verdict__eyebrow">观测运势 · 综合评定</text>
+            <text class="verdict__eyebrow">星临者运势评定</text>
             <text v-if="demoMode" class="demo-tag">示例</text>
             <text class="beta-tag beta-tag--v">奇波小助手 - 测试版</text>
           </view>
@@ -573,17 +573,24 @@ const poolList = computed(() => {
 });
 const poolTabs = computed(() => [{ id: 'all', name: '全部' }].concat(poolList.value.map((p) => ({ id: p.id, name: p.name }))));
 
-// 观测运势评价：基于已识别记录做相对评价，措辞为本项目原创（保留欧皇/非酋，形容词换成观测世界观）。
-// 仅作娱乐参考——样本可能只是一部分截图，不代表账号整体出货率。
+// 观运评价：基于已识别记录做相对评价，仅作娱乐参考——样本可能只是一部分截图，不代表账号整体出货率。
+// 措辞云控（SQL gacha_verdict 表，DBX 改字 5 分钟生效）：load/save/loadByOpenid 响应带 verdictTiers，
+// 下面的内置表只是拉不到云控时的兜底；玩家称呼用游戏内口径「星临者」，不用 AI 味的「观测者」。
 const VERDICT_TIERS = [
-  { min: 80, title: '星轨尽头 · 欧皇', comment: '星光几乎都为你停留，这份记录值得供起来。' },
-  { min: 65, title: '天选观测者 · 欧皇', comment: '好运得像被奇波悄悄偏袒，羡慕不来。' },
+  { min: 80, title: '天选星临者 · 欧皇', comment: '星光几乎都为你停留，这份记录值得供起来。' },
+  { min: 65, title: '星运眷顾 · 欧皇', comment: '好运像被奇波悄悄偏袒，羡慕不来。' },
   { min: 50, title: '锦鲤附体 · 小欧皇', comment: '时不时会一发入魂，值得纪念一阵。' },
-  { min: 35, title: '稳中带欧 · 幸运观测者', comment: '不惊不喜，偶尔也会冒出一点小惊喜。' },
-  { min: 20, title: '波澜不惊 · 寻常观测者', comment: '命运的指针走得四平八稳。' },
-  { min: 10, title: '运气欠佳 · 小非酋', comment: '保底路上多绕了几圈，稳住别急。' },
-  { min: 0, title: '深陷黑洞 · 非酋', comment: '星光总是绕道而行，但坚持终会有回响。' }
+  { min: 35, title: '稳中带欧 · 幸运星临者', comment: '不惊不喜，偶尔也会冒出一点小惊喜。' },
+  { min: 20, title: '波澜不惊 · 寻常星临者', comment: '命运的指针走得四平八稳。' },
+  { min: 10, title: '星运欠佳 · 小非酋', comment: '星光暂时绕道而行，坚持终会有回响。' },
+  { min: 0, title: '深陷黑洞 · 非酋', comment: '星光暂时绕道而行，坚持终会有回响。' }
 ];
+// 云控评价分档（null = 尚未拿到/云端未启用，用内置兜底）；applyVerdictTiers 在三处云响应到达时更新
+const verdictTiers = ref(null);
+function applyVerdictTiers(data) {
+  const tiers = data && Array.isArray(data.verdictTiers) ? data.verdictTiers.filter((t) => t && t.title) : null;
+  if (tiers && tiers.length) verdictTiers.value = tiers;
+}
 const verdict = computed(() => {
   const total = mergedRecords.value.length;
   if (!total) return null;
@@ -596,7 +603,8 @@ const verdict = computed(() => {
     (Math.min(fiveRate, 0.25) / 0.25) * 40 +
     Math.min(limitedFive, 5) * 5
   )));
-  const tier = VERDICT_TIERS.find((t) => score >= t.min) || VERDICT_TIERS[VERDICT_TIERS.length - 1];
+  const tiers = verdictTiers.value || VERDICT_TIERS;
+  const tier = tiers.find((t) => score >= t.min) || tiers[tiers.length - 1];
   const tags = ['五星 ' + five, '五星占比 ' + (fiveRate * 100).toFixed(1) + '%', '限定五星 ' + limitedFive];
   if (total < 20) tags.push('样本偏少 · 仅供参考');
   return { score, title: tier.title, comment: tier.comment, tags, total };
@@ -869,10 +877,12 @@ async function startAnalysis() {
       setProgress(70, '读取历史…');
       const hist = await callOcrWithRetry({ action: 'load', uid: detectedUid });
       historyRecords.value = sanitizeRecords((hist && hist.records) || []);
+      applyVerdictTiers(hist);
       console.log('[抽卡分析] ===== ② 历史结果 ' + historyRecords.value.length + ' 条 =====', historyRecords.value);
 
       setProgress(85, '合并入库…');
       const saved = await callOcrWithRetry({ action: 'save', uid: detectedUid, records: current });
+      applyVerdictTiers(saved);
       // 云端返回已合并的全量记录；若云端还是旧版函数（未按稀有度表纠偏），这里再做一次前端归一兜底
       mergedRecords.value = (saved && saved.records) ? sanitizeRecords(saved.records) : current.slice().sort(sortRecords);
       saveInfo.value = {
@@ -1053,6 +1063,7 @@ async function loadMyHistory() {
     const data = await callOcrWithRetry({ action: 'loadByOpenid' });
     records = (data && data.records) || [];
     foundUid = (data && data.uid) || '';
+    applyVerdictTiers(data);
     if (records.length) {
       console.log('[抽卡分析] 按 openid 载入历史 ' + records.length + ' 条，uid = ' + foundUid);
     } else {
