@@ -501,6 +501,49 @@ function makeSnapshot(type, normalized, meta = {}) {
   };
 }
 
+// 大快照分片：TCB 文档型数据库单文档上限 512KB，2026-11-29 item 649KB / character 669KB
+// 超限导致 seed 发布 SEED_FAILED。按 items 数组切分为 <380KB 的 chunk 文档
+// （_id = 快照 id#序号），主文档 payload.items 置空并记 chunked 标记；
+// getCatalog 读取时组装，hashPayload 仍按完整 payload 计算（sha256 不变）。
+const SNAPSHOT_CHUNK_BYTES = 380 * 1024;
+
+function splitSnapshotDocs(snapshot) {
+  const payload = snapshot.payload || {};
+  const items = Array.isArray(payload.items) ? payload.items : null;
+  if (!items || JSON.stringify(payload).length <= SNAPSHOT_CHUNK_BYTES) {
+    return { docs: [snapshot], chunked: null };
+  }
+  const chunks = [];
+  let current = [];
+  let currentBytes = 2;
+  for (const item of items) {
+    const bytes = JSON.stringify(item).length + 1;
+    if (currentBytes + bytes > SNAPSHOT_CHUNK_BYTES && current.length) {
+      chunks.push(current);
+      current = [];
+      currentBytes = 2;
+    }
+    current.push(item);
+    currentBytes += bytes;
+  }
+  if (current.length) chunks.push(current);
+  const payloadWithoutItems = Object.assign({}, payload, { items: [] });
+  const main = Object.assign({}, snapshot, {
+    payload: payloadWithoutItems,
+    chunked: { count: chunks.length, itemTotal: items.length }
+  });
+  const chunkDocs = chunks.map((chunkItems, index) => ({
+    _id: `${snapshot._id}#${index}`,
+    schema: snapshot.schema,
+    type: snapshot.type,
+    status: 'chunk',
+    chunkIndex: index,
+    chunkOf: snapshot._id,
+    items: chunkItems
+  }));
+  return { docs: chunkDocs.concat([main]), chunked: main.chunked };
+}
+
 function versionOf(content) {
   const joined = CATALOG_TYPES.map((type) => `${type}:${content[type].sha256}`).join('|');
   return hashPayload({ joined }).slice(0, 16);
@@ -543,6 +586,7 @@ module.exports = {
   clientManifest,
   elementKeySet,
   hashPayload,
+  splitSnapshotDocs,
   invalid,
   makeManifest,
   makeSnapshot,

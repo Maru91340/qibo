@@ -10,6 +10,7 @@ const {
   hashPayload,
   makeManifest,
   makeSnapshot,
+  splitSnapshotDocs,
   normalizeContent,
   versionOf
 } = require('../shared/catalog-core');
@@ -142,10 +143,13 @@ function validateSnapshot(snapshot, type, pointer, code = 'ROLLBACK_INVALID') {
     || snapshot.type !== type
     || snapshot.status !== 'published'
     || snapshot.sha256 !== pointer.sha256
-    || hashPayload(snapshot.payload) !== pointer.sha256
   ) {
     failure(code, 'snapshot is invalid');
   }
+  // 分片快照：payload 不含 items（items 存 #N 分片文档，写入时幂等校验），仅验壳；
+  // sha256 是完整 payload 的哈希，getCatalog 组装后与 pointer 比对
+  if (snapshot.chunked && snapshot.chunked.count) return;
+  if (hashPayload(snapshot.payload) !== pointer.sha256) failure(code, 'snapshot is invalid');
 }
 
 function sameHistory(existing, manifest) {
@@ -177,11 +181,26 @@ async function putSnapshotIdempotent(db, snapshot) {
   const collection = db.collection(COLLECTIONS.snapshots);
   const existing = await getDocument(collection, snapshot._id);
   if (existing) {
+    // 分片文档（status=chunk）：id 内容寻址（快照 sha+序号），仅校验条数一致
+    if (existing.status === 'chunk') {
+      const incoming = Array.isArray(snapshot.items) ? snapshot.items.length : -1;
+      if (!Array.isArray(existing.items) || existing.items.length !== incoming) {
+        failure('SNAPSHOT_CONFLICT', 'snapshot chunk conflict');
+      }
+      return 'exists';
+    }
     validateSnapshot(existing, snapshot.type, snapshot, 'SNAPSHOT_CONFLICT');
     return 'exists';
   }
   await putDocument(collection, snapshot._id, snapshot);
   const stored = await getDocument(collection, snapshot._id);
+  if (stored && stored.status === 'chunk') {
+    const incoming = Array.isArray(snapshot.items) ? snapshot.items.length : -1;
+    if (!Array.isArray(stored.items) || stored.items.length !== incoming) {
+      failure('SNAPSHOT_CONFLICT', 'snapshot chunk write verified failed');
+    }
+    return 'created';
+  }
   validateSnapshot(stored, snapshot.type, snapshot, 'SNAPSHOT_CONFLICT');
   return 'created';
 }
@@ -334,6 +353,9 @@ async function execute(db, event, dependencies = {}) {
     const snapshots = {};
     for (const type of types) {
       snapshots[type] = makeSnapshot(type, normalized[type], { runId, source, updatedAt: createdAt });
+      // 大快照分片写入（TCB 单文档 512KB 限制）：chunk 文档先行幂等落库，主文档最后写
+      const { docs: snapshotDocs } = splitSnapshotDocs(snapshots[type]);
+      for (const doc of snapshotDocs) await putSnapshotIdempotent(db, doc);
       await putSnapshotIdempotent(db, snapshots[type]);
     }
 

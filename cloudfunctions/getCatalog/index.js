@@ -1,8 +1,8 @@
 'use strict';
 
-const { CATALOG_TYPES } = require('../shared/constants');
+const { CATALOG_TYPES, COLLECTIONS } = require('../shared/constants');
 const { clientManifest } = require('../shared/catalog-core');
-const { getPublishedManifest, getSnapshot, initCloud, serializeError } = require('../shared/cloud');
+const { getDocument, getPublishedManifest, getSnapshot, initCloud, serializeError } = require('../shared/cloud');
 
 function response(data) {
   return { code: 0, message: 'success', data };
@@ -47,9 +47,24 @@ exports.main = async (event = {}) => {
         error.code = 'SNAPSHOT_MISSING';
         throw error;
       }
+      // 分片快照组装：items 存 #N 分片文档（seedCatalog 分片写入），按序拼接还原完整 payload
+      let payload = snapshot.payload;
+      if (snapshot.chunked && snapshot.chunked.count) {
+        const items = [];
+        for (let index = 0; index < snapshot.chunked.count; index += 1) {
+          const chunk = await getDocument(db.collection(COLLECTIONS.snapshots), `${snapshot._id}#${index}`);
+          if (!chunk || !Array.isArray(chunk.items)) {
+            const error = new Error(`snapshot chunk ${index} is missing for ${type}`);
+            error.code = 'SNAPSHOT_MISSING';
+            throw error;
+          }
+          items.push(...chunk.items);
+        }
+        payload = Object.assign({}, payload, { items });
+      }
       return response({
         type,
-        content: snapshot.payload,
+        content: payload,
         revision: snapshot.sha256,
         count: snapshot.count,
         publishedAt: manifest.publishedAt
