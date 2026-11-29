@@ -12,7 +12,7 @@
 ## 云开发（腾讯云 TCB）接入
 
 - 环境 ID / 桶名 / 目录前缀的唯一事实源：`src/config/cloud.js`。不要把桶名抄进文档或脚本。
-- 凭证：机器级环境变量 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`（Windows 用户级 `setx` 配置，CAM 子账号最小权限，只授云开发存储写权限）。凭证**只存在于机器环境变量**，仓库内不得出现任何密钥文件。
+- 凭证：机器级环境变量 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`（Windows 用户级 `setx` 配置，CAM 子账号最小权限，只授云开发存储写+只读权限：写传素材、读拉 `ocr/` 用户截图核对）。凭证**只存在于机器环境变量**，仓库内不得出现任何密钥文件。
 
 ### 上传通道（唯一合法方式）
 
@@ -50,7 +50,8 @@ node scripts/upload-cloud-assets.mjs --only 灵子   # 只传指定云目录分�
    - `QcloudTCBFullAccess`（云开发全读写：管理面 + 数据面接口，storage.getUploadMetadata 等）；
    - **COS 桶写权限**——文件实际是直传环境共享桶（`putObject`），TCB 预设策略不含 COS，缺了会报
      `Access Denied.`（典型误诊：以为 TCB 策略没生效）。推荐自定义策略 `qbxzs-tcb-storage-upload`，
-     只授本环境桶的写入，JSON 见 docs/云开发接入.md 或向用户索取。
+     只授本环境桶的写入+只读（GetObject/GetBucket，2026-11-29 增补读取用于 OCR 截图核对下载），
+     JSON 见 docs/云开发接入.md 或向用户索取。
 2. 为该子用户生成 SecretId/SecretKey，然后写入**用户级**环境变量（新开终端生效，不在项目里留痕）：
    ```powershell
    setx TENCENT_SECRET_ID "<SecretId>"
@@ -76,6 +77,7 @@ node scripts/upload-cloud-assets.mjs --only 灵子   # 只传指定云目录分�
 
 - npm 在 PowerShell 可能被执行策略拦截（`npm.ps1` 禁止运行）；改用 Git Bash 或 `npm.cmd`。
 - 图片巡检（列表图 + 详情杂图覆盖情况）：`node scripts/audit-page-images.mjs`，报告在 `docs/图片巡检/`。
+- OCR 截图核对下载（用户反馈排查）：`node scripts/download-ocr-samples.mjs [--match <批次>] --out "ocr-samples/<目录>"`，只读拉取云存储 `ocr/` 下用户上传的抽卡截图，产物 gitignore 不入库（2026-11-29）。
 - 详情杂图补采：`python scripts/collect-spirit-detail.py`（灵子详情页）/ `python scripts/download-missing-images.py`（全量），产物进 `assets/cloud-missing/` 待上传目录。
 - 公测新灵子补采（2026-11-28）：`node scripts/collect-promilia-soulessence.mjs`，从 promilia.wiki 国服公测目录增量合并 `soul-essence.json`（CBT3/BWIKI 未收录条目，如 10098 此身为枪、10123 桃芳春笺；目录条目同步手工兜底在 `manual-catalogs.js` spiritSupplement），图标 WebP 落 `assets/cloud-missing/promilia-spirit/灵子/` 待传 `images/detail-assets/灵子/`；H5 热链 promilia 直链，微信端经 site-images.js 的 promilia catalog-thumbs → 灵子 规则映射云存储。CBT3 全量重建会丢这些增量条目，重跑本脚本即可找回。
 - 抽卡分析稀有度纠偏表（2026-11-28）：改 `src/pkg-gacha/lib/pools.js` 名单后跑 `node scripts/gen-rarity-map.mjs` 重新生成 `cloudfunctions/ocrGacha/rarity-map.js`，并重新部署 ocrGacha。云函数 save/load 按该表把记录稀有度归一到官方名单（修复 OCR 把三星灵子误存成五星）；前端展示纠偏用同口径的 `rate.js` CATALOG。

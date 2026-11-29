@@ -34,3 +34,14 @@ Temp-patchwiki-list.json
 # 一次性预览产物（slab 切片图与 preview-report 页面，本地查看用，不入库）
 preview-assets/
 preview-report*.html
+
+# 云存储 OCR 截图核对样本（用户上传原图的本地下载副本，含他人数据，永不入库）
+ocr-samples/
+
+# ── promilia.wiki 公测补齐任务图片产物（2026-11-29 起）──
+# 图片为可再采集的静态资源（采集脚本可重跑重建），且经 upload-cloud-assets.mjs 上传后
+# 在云存储 images/detail-assets/<分类>/ 有云端副本，本地不入库。
+# 目录命名 assets/cloud-missing/promilia-<批次>/<分类>/，沿用既有上传白名单映射（见 AGENTS.md）。
+# 注意：assets/cloud-missing/ 下 2026-11-28 前的文件已被 git 跟踪，本规则只拦「新增」文件；
+# 历史图片是否批量 untrack 移出仓库（git rm -r --cached，会产生大变更提交），需用户单独确认。
+assets/cloud-missing/promilia-*/
