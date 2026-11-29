@@ -126,7 +126,9 @@ function rate(name, total, missing, label, itemsSample) {
   }
 }
 
-// A4 建筑可制品 itemId → 目标图鉴目录（点击跳转落空检查）
+// A4 建筑可制品跳转目标检查（与 catalog-detail.vue goProduct 修复后逻辑同口径：
+// 建筑类 itemId 为旧 BWIKI hash id，运行时按产物名称回查新目录，未命中回列表页；
+// 其余类型按 itemId 直查目标目录）
 {
   const routes = { item: 'item', material: 'material', food: 'food', equipment: 'equipment', spirit: 'spirit', building: 'building' };
   const catalogById = {};
@@ -134,14 +136,23 @@ function rate(name, total, missing, label, itemsSample) {
     (section.items || []).forEach((item) => { catalogById[`${type}:${item.id}`] = item; });
   }
   const missing = [];
+  let fallback = 0;
   for (const building of catalog.building.items || []) {
     for (const product of building.products || []) {
       if (!product.itemId) continue;
       const prefix = String(product.itemId).split('-')[0];
       const type = routes[prefix];
       if (!type) { missing.push(`${building.name} → ${product.name}（未知前缀 ${prefix}）`); continue; }
+      if (type === 'building') {
+        const byName = (catalog.building.items || []).find((entry) => entry.name === product.name);
+        if (!byName) { fallback += 1; continue; } // 名称回查未命中 → 运行时回列表页（有兜底）
+        continue;
+      }
       if (!catalogById[`${type}:${product.itemId}`]) missing.push(`${building.name} → ${product.name}（${product.itemId} 目录无条目）`);
     }
+  }
+  if (fallback) {
+    finding('P2', '引用完整性', `建筑可制品 ${fallback} 条名称回查未命中（运行时回退列表页，有兜底）`, '建议对齐产物命名');
   }
   if (missing.length) {
     finding('P1', '引用完整性', '建筑可制品跳转目标缺失', `${missing.length} 条`, missing.slice(0, 20));
