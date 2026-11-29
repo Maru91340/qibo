@@ -283,6 +283,14 @@ const productList = computed(() => {
 function goProduct(product) {
   if (!product.itemId) return;
   const route = PRODUCT_ROUTES[product.itemType] || PRODUCT_ROUTES.item;
+  // 建筑类 itemId 是 P2 切 CBT3 前的旧 BWIKI hash id（如 building-8fe87f7a9c），新目录 id
+  // 已是 building-<数字编号>：按产物名称回查新目录，命中跳新 id，未命中回建筑列表页
+  if (product.itemType === 'building') {
+    const payload = getCatalog('building').data || { items: [] };
+    const byName = (payload.items || []).find((entry) => entry.name === product.name);
+    if (byName && byName.id) return goDetail(`/pages/building/detail?id=${byName.id}`);
+    return goDetail('/pages/building/list');
+  }
   goDetail(`/${route}?id=${product.itemId}`);
 }
 
