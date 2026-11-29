@@ -13,6 +13,7 @@ const FUNCTIONS = [
   { name: 'getCatalog', needsSeed: false },
   { name: 'seedCatalog', needsSeed: true },
   { name: 'getHomeConfig', needsSeed: false },
+  { name: 'getHeroOverride', needsSeed: false },
   { name: 'ocrGacha', needsSeed: false }
 ];
 
@@ -60,9 +61,16 @@ writeFileSync(
   )}\n`
 );
 
+// 双保险（2026-11-29）：static/wiki（15.6 MiB）、static/gen、static/map（2.1 MiB）本应由
+// prune-package-assets.mjs 剥离；若某次构建漏跑裁剪，开发者工具仍会把「被数据引用到的图」
+// 打进主包（实测主包 1933 KiB → 2562 KiB，超 2048 KiB 上限导致上传失败）。
+// 这里同时写进 packOptions.ignore，让上传阶段无条件排除这三个目录。
 weixinConfig.packOptions = Object.assign({}, weixinConfig.packOptions, {
   ignore: [
     { type: 'folder', value: 'cloudfunctions' },
+    { type: 'folder', value: 'static/wiki' },
+    { type: 'folder', value: 'static/gen' },
+    { type: 'folder', value: 'static/map' },
     { type: 'suffix', value: '.map' }
   ]
 });

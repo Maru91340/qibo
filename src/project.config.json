@@ -1,0 +1,42 @@
+{
+  "description": "项目配置文件。",
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "static/wiki"
+      },
+      {
+        "type": "folder",
+        "value": "static/gen"
+      },
+      {
+        "type": "folder",
+        "value": "static/map"
+      },
+      {
+        "type": "folder",
+        "value": "cloudfunctions"
+      },
+      {
+        "type": "suffix",
+        "value": ".map"
+      }
+    ]
+  },
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "postcss": false,
+    "minified": true,
+    "newFeature": true,
+    "bigPackageSizeSupport": true,
+    "minifyJS": true,
+    "minifyWXML": true,
+    "minifyWXSS": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "",
+  "appid": "wx76c07a501ca942a0",
+  "projectname": "奇波小助手"
+}

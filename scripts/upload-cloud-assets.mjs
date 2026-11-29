@@ -54,6 +54,9 @@ const WHITELIST = [
   // scripts/build-gacha-web.mjs 把 design/gacha-assets 的 70MB PNG 压成 WebP 落到此目录，
   // 小程序端经 src/data/gacha/assets.js 的 cloud:// 映射读取
   { local: 'assets/gacha-web', cloud: 'images/gacha/' },
+  // 兑换码页图文指引截图（2026-11-29 微信审核要求提供官网链接 + 详细路径）：
+  // scripts/build-codes-guide.py 压缩用户实机截图落到此目录，走 images/codes-guide/。
+  { local: 'assets/codes-guide', cloud: 'images/codes-guide/' },
 ];
 const IMG_RE = /\.(png|jpe?g|webp|gif)$/i;
 const argv = process.argv.slice(2);

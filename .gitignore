@@ -30,3 +30,7 @@ scripts/__pycache__/
 # 一次性临时脚本与占位数据
 .tmp-scan-notices.cjs
 Temp-patchwiki-list.json
+
+# 一次性预览产物（slab 切片图与 preview-report 页面，本地查看用，不入库）
+preview-assets/
+preview-report*.html

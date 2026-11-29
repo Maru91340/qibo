@@ -13,7 +13,7 @@ const HOME_CONFIG = {
     fileID: 'cloud://cloud1-d7gx1tocd9762a9ba.636c-cloud1-d7gx1tocd9762a9ba-1485155108/images/home/home-hero-tushan-xiaoyu.webp'
   },
   qqGroup: {
-    enabled: false, // ← 过审后改为 true，重新部署本云函数
+    enabled: true, // 2026-11-29 审核通过后开启（首页「玩家交流群」卡片）
     title: '玩家交流群',
     desc: '开荒组队、攻略讨论、抽卡战报，欢迎来群里一起聊',
     number: '243471845'
