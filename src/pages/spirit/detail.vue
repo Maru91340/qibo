@@ -34,9 +34,12 @@
           <view class="hero-se__meta">
             <view class="se-name">
               <text class="se-name__text">{{ item.name }}</text>
-              <text v-if="rarity" class="rarity-badge" :class="'rarity-badge--' + tier">{{ rarity }}</text>
+              <!-- 稀有度星标（与列表页同语言：rarity-star.png 按 stars 数量串排，替代 SSR/SR/R 文本徽章） -->
+              <view v-if="stars" class="se-name__stars">
+                <image v-for="n in stars" :key="n" class="se-name__star" src="/static/icons/rarity-star.png" mode="aspectFit" />
+              </view>
             </view>
-            <view v-if="!rarity" class="se-stars">
+            <view v-if="!stars" class="se-stars">
               <text class="se-stars__text">{{ item.rarity || '灵子' }}</text>
             </view>
             <view class="se-chips">
@@ -450,13 +453,27 @@ onShareAppMessage(() => shareCard(
   font-weight: 800;
   overflow-wrap: anywhere;
 }
-/* 名字行带稀有度徽章（与角色详情同语言；徽章样式来自 theme.css .rarity-badge--ssr/sr/r） */
+/* 名字行带稀有度星标（与列表页 entry-card__stars 同语言：rarity-star.png 串排） */
 .se-name {
   display: flex;
   align-items: center;
   gap: 10rpx;
   min-width: 0;
   flex-wrap: wrap;
+}
+.se-name__stars {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.se-name__star {
+  width: 26rpx;
+  height: 28rpx;
+  flex: none;
+  margin-left: -6rpx;
+}
+.se-name__star:first-child {
+  margin-left: 0;
 }
 .se-stars {
   display: flex;
