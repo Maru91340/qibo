@@ -287,7 +287,7 @@ export function imageSources(type, item, role = 'icon', fallbackIcon = '', optio
   // promilia 公测补齐条目（2026-11-29）：icon 为 promilia 直链，H5 热链可用；微信端
   // promilia 域名未入下载白名单，按目录类型映射云存储 detail-assets/<分类>/ 作首选候选档
   if (typeof item === 'object' && /^https?:\/\/promilia\.wiki\//.test(String(item.icon || ''))) {
-    const promiliaCategory = { equipment: '装备', item: '物品', food: '美食', material: '物品', enemy: '敌人', book: '阅读物', guideWiki: '游戏教程' }[type];
+    const promiliaCategory = { equipment: '装备', item: '物品', food: '美食', material: '物品', enemy: '敌人', book: '阅读物', guideWiki: '游戏教程', charWiki: '角色' }[type];
     if (promiliaCategory && DETAIL_ASSETS_PREFIX) {
       list.unshift(cloudDetailAsset(item.icon, promiliaCategory));
     }

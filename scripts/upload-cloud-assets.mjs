@@ -32,7 +32,7 @@ const BUCKET = (cloudConfig.match(/=\s*'cloud:\/\/[^'.]+\.([^'/]+)\//) || [])[1]
 
 // detail-assets 合法分类目录（与 site-images.js DETAIL_CATEGORY_RULES 同源）：
 // 首段必须是分类目录才允许映射，防止历史批次（如 cloud-missing/<时间戳>/<域名>/ 结构）误传错目录。
-const CATEGORY_DIRS = new Set(['资质图标', '技能图标', '灵子', '奇波图标', '物品', '敌人', '装备', '美食', 'BWIKI采集图', '成就分类', '其他图标', '家园建筑', '阅读物', '游戏教程']);
+const CATEGORY_DIRS = new Set(['资质图标', '技能图标', '灵子', '奇波图标', '物品', '敌人', '装备', '美食', 'BWIKI采集图', '成就分类', '其他图标', '家园建筑', '阅读物', '游戏教程', '角色']);
 // 白名单映射：本地目录（含子目录按原相对路径）→ 云目录前缀。扩充必须同步 AGENTS.md 并经用户确认。
 const WHITELIST = [
   { local: 'assets/cloud-batch-detail', cloud: 'images/detail-assets/', requireCategory: true },
