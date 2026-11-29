@@ -129,12 +129,18 @@
             <text>{{ item.name }}</text>
             <text v-if="rarityVisual && item.suit && item.suit !== '无套装'" class="entry-card__suit-tag">{{ item.suit }}</text>
             <text v-if="!item.verified" class="mini-tag mini-tag--warn">待补充</text>
-            <text v-if="item.rarity && columns !== 3" class="mini-tag" :style="{ color: rarityColor(item), background: hexTint(rarityColor(item)) }">{{ item.rarity }}</text>
+            <view v-if="item.rarity && columns !== 3 && starCount(item.rarity)" class="entry-card__stars">
+              <image v-for="n in starCount(item.rarity)" :key="n" class="entry-card__star-img" src="/static/icons/rarity-star.png" mode="aspectFit" />
+            </view>
+            <text v-else-if="item.rarity && columns !== 3" class="mini-tag" :style="{ color: rarityColor(item), background: hexTint(rarityColor(item)) }">{{ item.rarity }}</text>
           </view>
           <!-- 三列紧凑卡：左类别右星级的元信息行（替代原稀有度角标，星级只保留文字） -->
           <view v-if="columns === 3" class="entry-card__meta">
             <text class="entry-card__meta-kind">{{ badgeText(item) }}</text>
-            <text v-if="item.rarity" class="entry-card__meta-stars">{{ starGlyph(item.rarity) }}</text>
+            <view v-if="item.rarity && starCount(item.rarity)" class="entry-card__stars entry-card__stars--meta">
+              <image v-for="n in starCount(item.rarity)" :key="n" class="entry-card__star-img" src="/static/icons/rarity-star.png" mode="aspectFit" />
+            </view>
+            <text v-else-if="item.rarity" class="entry-card__meta-stars">{{ item.rarity }}</text>
           </view>
           <view class="entry-card__desc">{{ cleanSummary(item) }}</view>
           <view v-if="item.tags && item.tags.length" class="chip-row">
@@ -222,7 +228,7 @@
                 hover-class="tap-hover"
                 @tap="setFacet(row.key, option)"
               >
-                <text class="cl-sheet-rar__dias" :style="{ color: rarityRowDiasColor(option) }">{{ starGlyph(option) }}</text>
+                <text class="cl-sheet-rar__dias" :style="{ color: rarityRowDiasColor(option) }">{{ diasGlyph(option) }}</text>
                 <text class="cl-sheet-rar__name">{{ option }}</text>
                 <text v-if="option === row.active" class="cl-sheet-rar__check">✓</text>
               </view>
@@ -299,6 +305,8 @@ const props = defineProps({
 // 9.1 / S01：Hero 头使用星晶双色图标（与首页宫格同一套 PNG，文件名 = 板块 key）
 const heroIcon = `/static/icons/${props.type}.png`;
 
+import { rarityColor as rarityColorOf, starsOf } from '@/utils/rarity.js';
+
 const FACET_LABELS = { kind: '种类', category: '类别', suit: '套装', slot: '部位', profession: '职业', rarity: '稀有度', tags: '标签', usage: '用途', area: '地区' };
 // 页面级标签覆盖（副本的 rarity 实为推荐等级，不叫稀有度）
 const FACET_LABELS_BY_TYPE = { dungeon: { rarity: '推荐等级' } };
@@ -357,7 +365,7 @@ function hexFade(hex, alpha) {
   return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
 }
 // 稀有度配色：徽章色条 + 标签
-const RARITY_COLORS = { SSR: '#b56cff', SR: '#3f8cff', R: '#8a93a8', UR: '#ff5b7f', 五星: '#ffb02e', 四星: '#8a6cff', 三星: '#3f8cff', 未知: '#8a93a8' };
+
 // P2：装备稀有度视觉·方案A（对齐 BWIKI：1灰/2绿/3蓝/4紫/5金），rarity-visual 页专用
 // 整卡描边 = 稀有度主色（深色提亮一档）；图标区 = tint 浅底 + 底部同色细分隔线
 const EQ_RARITY = {
@@ -411,7 +419,7 @@ function tagColor(item) {
   }
   return '';
 }
-const rarityColor = computed(() => (item) => tagColor(item) || RARITY_COLORS[item.rarity] || props.accent);
+const rarityColor = computed(() => (item) => tagColor(item) || rarityColorOf(item.rarity) || props.accent);
 const items = computed(() => catalog.value.items || []);
 
 const total = computed(() => items.value.length);
@@ -537,9 +545,11 @@ function optionLabel(key, option) {
   return option;
 }
 // 卡片元信息星形：按星级渲染金色五角星（对齐竞品，省去“N星”文字）
-function starGlyph(rarity) {
-  const n = parseInt(rarity, 10);
-  return Number.isFinite(n) && n > 0 ? '★'.repeat(Math.min(n, 5)) : '';
+function starCount(rarity) {
+  return starsOf(rarity);
+}
+function diasGlyph(option) {
+  return '★'.repeat(Math.min(starsOf(option) || 1, 5));
 }
 const sheetTitle = computed(() => sheetMode.value === 'more'
   ? '更多筛选'
@@ -1224,7 +1234,24 @@ let unsubscribe = onCatalogUpdate(reload);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.catalog-page--c3 .entry-card__meta-stars {
+.catalog-page--c3 .entry-card__stars {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.entry-card__stars--meta {
+  margin-left: auto;
+}
+.entry-card__star-img {
+  width: 22rpx;
+  height: 24rpx;
+  flex: none;
+  margin-left: -6rpx;
+}
+.entry-card__star-img:first-child {
+  margin-left: 0;
+}
+.entry-card__meta-stars {
   flex: none;
   color: #ffb02e;
   font-size: 20rpx;

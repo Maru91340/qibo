@@ -13,7 +13,9 @@
             <view class="head__name">
               <text>{{ item.name }}</text>
               <!-- 稀有度宝石（2026-11-24）：与列表卡一致，只显示钻石星标不展示 SSR/SR 文案 -->
-              <image v-if="rarityGem(item.rarity)" class="head__rarity-gem" :src="rarityGem(item.rarity)" mode="widthFix" />
+              <view v-if="starsOf(item.rarity)" class="head__rarity-stars">
+                <image v-for="n in starsOf(item.rarity)" :key="n" class="head__rarity-star" src="/static/icons/rarity-star.png" mode="aspectFit" />
+              </view>
             </view>
             <view v-if="item.title || item.role" class="head__sub">{{ [item.title, item.role].filter(Boolean).join(' · ') }}</view>
             <view class="head__chips">
@@ -317,7 +319,7 @@ import { pushRecent } from '@/utils/recent.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { createElementToolkit } from '@/data/element.js';
 import { ELEMENT_ICONS } from '@/data/element-icons.js';
-import { rarityGem } from '@/utils/catalog-view.js';
+import { starsOf } from '@/utils/rarity.js';
 import { findById, decorateWithElement } from '@/utils/query.js';
 import { isFav, toggleFav } from '@/utils/favorites.js';
 import { load, toggleMember } from '@/utils/team.js';
@@ -1213,13 +1215,22 @@ onShareAppMessage(() => shareCard(`角色图鉴 · ${item.value?.name || '奇波
   gap: 10rpx;
   min-width: 0;
 }
-/* 稀有度宝石：替代原 SSR/SR 文字徽章，与列表卡同款钻石星标；
-   缩小后相对大字名字视觉偏上，margin-top 下移对齐名字视觉中心 */
-.character-detail .head__rarity-gem {
+/* 稀有度星标：与列表卡/灵子页同语言（rarity-star.png 串排）；
+   margin-top 下移对齐名字视觉中心 */
+.character-detail .head__rarity-stars {
   flex: none;
-  width: 88rpx;
+  display: inline-flex;
+  align-items: center;
   margin-top: 10rpx;
+}
+.character-detail .head__rarity-star {
+  width: 30rpx;
+  height: 32rpx;
+  margin-left: -6rpx;
   filter: drop-shadow(0 2rpx 4rpx rgba(10, 14, 38, 0.4));
+}
+.character-detail .head__rarity-star:first-child {
+  margin-left: 0;
 }
 .character-detail .head__chip--element {
   display: inline-flex;

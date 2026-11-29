@@ -68,7 +68,7 @@
         <image
           v-if="item.icon && !brokenIcons[item.id]"
           class="beast-card__img"
-          :src="item.icon"
+          :src="iconOf(item)"
           mode="aspectFill"
           lazy-load
           @error="brokenIcons[item.id] = true"
@@ -79,7 +79,7 @@
         <view class="beast-card__text">
           <view class="beast-card__title">
             <text>{{ item.name }}</text>
-            <text class="ct-tag" :class="item.category === '首领' ? 'ct-tag--warn' : ''">{{ item.category }}</text>
+            <text class="ct-tag" :class="(item.category === 'BOSS' || item.category === '首领') ? 'ct-tag--warn' : ''">{{ item.category }}</text>
             <text v-if="!item.verified" class="ct-tag ct-tag--warn">待补充</text>
           </view>
           <view class="beast-card__summary">{{ item.summary }}</view>
@@ -126,20 +126,25 @@ const { isDark } = useTheme();
 import { computed, ref } from 'vue';
 import { onShareAppMessage } from '@dcloudio/uni-app';
 import { shareCard } from '@/utils/share.js';
-import { enemyCatalog } from '@/data/manual-catalogs.js';
+import { getCatalog, onCatalogUpdate } from '@/services/content.js';
+import { cloudDetailAsset } from '@/data/site-images.js';
 import { tint } from '@/utils/format.js';
 
-const items = enemyCatalog.items;
-const notice = enemyCatalog.notice;
 const keyword = ref('');
 const category = ref('全部');
 const openId = ref('');
+const catalog = ref(getCatalog('enemy').data || { items: [], notice: '敌人图鉴加载中…' });
+const items = computed(() => catalog.value.items || []);
+const notice = computed(() => catalog.value.notice || '凶兽生态资料，持续整理。');
+// promilia 公测新敌图标为 promilia 直链，显式落 敌人 分类（与 enemy/list 同口径）
+const iconOf = (item) => cloudDetailAsset(item.icon, /promilia.wiki/.test(String(item.icon || '')) ? '敌人' : undefined);
+onCatalogUpdate(() => { catalog.value = getCatalog('enemy').data || catalog.value; });
 // R3-6：敌人/凶兽列表 icon 渲染位（R3-5 生成产物回写 icon 后自动出图，失败回退首字徽章）
 const brokenIcons = ref({});
 
 const categories = computed(() => {
   const seen = [];
-  items.forEach((item) => {
+  items.value.forEach((item) => {
     if (item.category && seen.indexOf(item.category) < 0) seen.push(item.category);
   });
   return ['全部'].concat(seen);
@@ -149,7 +154,7 @@ const categories = computed(() => {
 const categoryCount = computed(() => {
   const seen = new Map();
   let total = 0;
-  items.forEach((item) => {
+  items.value.forEach((item) => {
     total += 1;
     if (item.category) seen.set(item.category, (seen.get(item.category) || 0) + 1);
   });
@@ -159,13 +164,13 @@ const categoryCount = computed(() => {
 
 const stats = computed(() => {
   const elements = [];
-  items.forEach((item) => {
+  items.value.forEach((item) => {
     (item.tags || []).forEach((tag) => {
       if (tag.length === 1 && elements.indexOf(tag) < 0) elements.push(tag);
     });
   });
   return [
-    { label: '凶兽条目', value: items.length },
+    { label: '凶兽条目', value: items.value.length },
     { label: '类型', value: categories.value.length - 1 },
     { label: '涉及元素', value: elements.length }
   ];

@@ -110,9 +110,9 @@
           hover-class="tap-hover"
           @tap.stop="toggleFavItem(item)"
         >{{ favSet[item.id] ? '★' : '☆' }}</view>
-        <!-- 稀有度宝石（五星/四星只显示图标）压在立绘底部、名字条上方（竞品图鉴同款） -->
-        <view v-if="rarityGem(item.rarity)" class="character-card__gems-row">
-          <image class="character-card__gems" :src="rarityGem(item.rarity)" mode="widthFix" />
+        <!-- 稀有度星标（全站统一星图，2026-11-30 宝石退役）压在立绘底部、名字条上方 -->
+        <view v-if="starsOf(item.rarity)" class="character-card__gems-row">
+          <image v-for="n in starsOf(item.rarity)" :key="n" class="character-card__star" src="/static/icons/rarity-star.png" mode="aspectFit" />
         </view>
         <!-- 底部名字条：深色半透明横条 + 白字居中，定位小标签靠右 -->
         <view class="character-card__namebar">
@@ -146,7 +146,7 @@ import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { createElementToolkit } from '@/data/element.js';
 import { ELEMENT_ICONS } from '@/data/element-icons.js';
-import { rarityGem } from '@/utils/catalog-view.js';
+import { starsOf } from '@/utils/rarity.js';
 import { useImageSources } from '@/utils/image-source.js';
 import { decorateWithElement, filterCharacters } from '@/utils/query.js';
 import { load } from '@/utils/team.js';
@@ -185,8 +185,7 @@ const elementOptions = computed(() => {
 const roleOptions = computed(() => filters.value.roles || ['全部']);
 const rarityOptions = computed(() => filters.value.rarities || ['全部']);
 // 稀有度显示口径（2026-11-24）：筛选值仍为 SSR/SR，界面统一展示「五星/四星」
-const RARITY_LABELS = { SSR: '五星', SR: '四星', R: '三星' };
-const rarityLabel = (value) => RARITY_LABELS[value] || value;
+import { rarityLabel } from '@/utils/rarity.js';
 // 元素显示用单字名（火/风…），与奇波页一致；'?' 显示为「无」。
 const elementDisplayName = (option) => (option.name === '?' ? '无' : option.name);
 const selectedElementLabel = computed(() => element.value === 'all' ? '全部' : elementDisplayName(elementOptions.value.find((option) => option.key === element.value) || { name: '无' }));
@@ -591,9 +590,14 @@ onUnload(() => unsubscribe && unsubscribe());
   pointer-events: none;
 }
 
-.character-card__gems {
-  width: 92rpx;
+.character-card__star {
+  width: 34rpx;
+  height: 36rpx;
+  margin-left: -8rpx;
   filter: drop-shadow(0 2rpx 4rpx rgba(10, 14, 38, 0.5));
+}
+.character-card__star:first-child {
+  margin-left: 0;
 }
 
 /* 收藏星：无底色白星 + 黑投影，选中变实心金 */

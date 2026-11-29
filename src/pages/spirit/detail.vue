@@ -249,6 +249,7 @@ import { onLoad, onUnload, onShareAppMessage } from '@dcloudio/uni-app';
 import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { soulOf, soulIcon, expForStars, expandSoulLevels, statAt } from '@/data/soul-essence.js';
+import { rarityLabel as rarityLabelOf, rarityColor as rarityColorOf } from '@/utils/rarity.js';
 import { goDetail } from '@/utils/nav.js';
 import { recReverseIndex } from '@/utils/character-recs.js';
 
@@ -259,16 +260,14 @@ const item = computed(() => ((catalog.value.items || []).filter((entry) => entry
 const soul = computed(() => (item.value ? soulOf(item.value.name) : null));
 
 // ---- 头部字段 ----
-// 稀有度体系与角色图鉴统一：数据内 stars 3/4/5 映射 R / SR / SSR（徽章样式见 theme.css .rarity-badge）
+// 稀有度体系统一走 utils/rarity.js（2026-11-30）：SSR/SR/R 与 N星 双词汇在 starsOf 归一
 const stars = computed(() => (soul.value && soul.value.stars) || 0);
-const starTier = { 5: 'SSR', 4: 'SR', 3: 'R' };
-const rarity = computed(() => starTier[stars.value] || '');
+const rarity = computed(() => rarityLabelOf(stars.value));
 const prof = computed(() => (soul.value && soul.value.prof) || (item.value && item.value.category) || '');
 const desc = computed(() => (soul.value && soul.value.desc) || (item.value && item.value.desc) || '');
 const variants = computed(() => (soul.value && soul.value.vars) || []);
 // 稀有度主色：R 蓝 / SR 紫 / SSR 金（hero 底色与技能头像同色系）
-const RARITY_COLORS = { SSR: '#e9a93b', SR: '#8a6cff', R: '#4a8df0' };
-const rarityColor = computed(() => RARITY_COLORS[rarity.value] || '#7f5bff');
+const rarityColor = computed(() => rarityColorOf(stars.value) || '#7f5bff');
 
 // ---- 基础属性：Lv 里程碑切换，四维随等级变化 ----
 const LEVEL_STEPS = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];

@@ -122,6 +122,7 @@ import { onShow, onUnload, onShareAppMessage, onShareTimeline } from '@dcloudio/
 import { shareCard } from '@/utils/share.js';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { soulOf, soulIcon } from '@/data/soul-essence.js';
+import { rarityColor as rarityColorSpec } from '@/utils/rarity.js';
 import { useImageSources } from '@/utils/image-source.js';
 
 const { srcOf, onError: nextImageSource } = useImageSources();
@@ -161,7 +162,6 @@ const RARITY_TIERS = [
   { key: 'SR', stars: 4, rank: 1, label: '四星' },
   { key: 'R', stars: 3, rank: 2, label: '三星' }
 ];
-const starTier = { 5: 'SSR', 4: 'SR', 3: 'R' };
 const raritySheetOptions = RARITY_TIERS.map((tier) => ({ key: tier.key, label: tier.label }));
 
 function starsOf(entry) {
@@ -181,10 +181,9 @@ function rarityLabelOf(key) {
   const tier = RARITY_TIERS.find((item) => item.key === key);
   return tier ? tier.label : key;
 }
-// 图标座稀有度色：R 蓝 / SR 紫 / SSR 金（与稀有度徽章同色系）
-const RARITY_COLORS = { SSR: '#e9a93b', SR: '#8a6cff', R: '#4a8df0' };
+// 图标座稀有度色：统一走 utils/rarity（R 蓝 / SR 紫 / SSR 金，BWIKI 口径）
 function rarityColorOf(entry) {
-  return RARITY_COLORS[rarityOf(entry)] || '#7f5bff';
+  return rarityColorSpec(starsOf(entry));
 }
 
 // 默认排序：SSR 置顶，其次 SR / R；同稀有度内保持数据原序
