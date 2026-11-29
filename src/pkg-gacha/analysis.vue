@@ -420,14 +420,21 @@ function canonRarity(name, ocrRarity) {
   return CATALOG_RARITY[real] || Number(ocrRarity) || 0;
 }
 
-// 云端历史统一纠偏 + 按纠偏后的去重键重建：旧版已把三星灵子按五星入库，读取时归一，避免展示重复与统计虚高
+// 云端历史统一纠偏 + 按纠偏后的去重键重建：旧版已把三星灵子按五星入库，读取时归一，避免展示重复与统计虚高。
+// 去重键与云函数 ocrGacha dedupKey 同口径（时间|名称|稀有度|页码|行序|图序）：OCR 时间只到分钟，
+// 十连双黄/一页两条同名灵子（同分钟同名同星）只能靠页码+行序区分——键缺了它们会把整条记录吞掉
+//（2026-11-29 用户实测：桃笺为契双黄涂山小玉只显示一只）。旧数据缺这些字段时 || 0 兜底，行为同旧版。
 function sanitizeRecords(list) {
   const map = new Map();
   (list || []).forEach((r) => {
     if (!r || !r.name) return;
     const name = canonName(r.name, r.rarity);
     const rarity = canonRarity(name, r.rarity);
-    const rec = Object.assign({}, r, { name, rarity, key: normalizeTime(r.time) + '|' + name + '|' + rarity });
+    const rec = Object.assign({}, r, {
+      name,
+      rarity,
+      key: [normalizeTime(r.time), name, rarity, Number(r.footPage) || 0, Number(r.row) || 0, Number(r.imgIndex) || 0].join('|')
+    });
     if (!map.has(rec.key)) map.set(rec.key, rec);
   });
   return Array.from(map.values()).sort(sortRecords);
@@ -465,7 +472,8 @@ function extractFoot(lines) {
 
 function makeRecord(raw, pageInfo, imgIndex) {
   const record = {
-    key: normalizeTime(raw.time) + '|' + raw.name + '|' + raw.rarity,
+    // 与 sanitizeRecords / 云函数 dedupKey 同口径：带页码+行序+图序，十连双黄同名不互吞
+    key: [normalizeTime(raw.time), raw.name, raw.rarity, Number(pageInfo.footPage) || 0, Number(raw.row) || 0, Number(imgIndex) || 0].join('|'),
     time: normalizeTime(raw.time),
     name: raw.name,
     rarity: raw.rarity,
