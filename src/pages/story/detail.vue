@@ -16,5 +16,5 @@ const id = ref('');
 onLoad((options) => {
   id.value = (options && options.id) || '';
 });
-onShareAppMessage(shareCard('剧情读物 · 奇波小助手', '/pages/story/list'));
+onShareAppMessage(() => shareCard('剧情读物 · 奇波小助手', '/pages/story/list'));
 </script>

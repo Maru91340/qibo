@@ -144,7 +144,7 @@ function goHome() {
 
 onShow(() => refresh());
 
-onShareAppMessage(shareCard('我的收藏 · 奇波小助手', '/pages/index/index'));
+onShareAppMessage(() => shareCard('我的收藏 · 奇波小助手', '/pages/index/index'));
 </script>
 
 <style>

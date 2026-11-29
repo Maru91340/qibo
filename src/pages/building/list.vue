@@ -20,6 +20,6 @@ import { shareCard } from '@/utils/share.js';
 const sheetOpen = ref(false);
 const listRef = ref(null);
 onReachBottom(() => listRef.value?.loadMore());
-onShareAppMessage(shareCard('家园建筑 · 奇波小助手', '/pages/building/list'));
+onShareAppMessage(() => shareCard('家园建筑 · 奇波小助手', '/pages/building/list'));
 onShareTimeline(() => ({ title: '家园建筑 · 奇波小助手' }));
 </script>

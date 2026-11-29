@@ -383,7 +383,7 @@ watch(rid, () => {
 
 switchRegion(100);
 
-onShareAppMessage(shareCard('地图探索 · 奇波小助手', '/pages-explore/explore/explore'));
+onShareAppMessage(() => shareCard('地图探索 · 奇波小助手', '/pages-explore/explore/explore'));
 </script>
 
 <style>

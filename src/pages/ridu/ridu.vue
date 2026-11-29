@@ -98,7 +98,7 @@ function goDetail(item) {
   uni.navigateTo({ url: `/pages/story/detail?id=${item.id}` });
 }
 
-onShareAppMessage(shareCard('日渡尘影 · 奇波小助手', '/pages/ridu/ridu'));
+onShareAppMessage(() => shareCard('日渡尘影 · 奇波小助手', '/pages/ridu/ridu'));
 </script>
 
 <style>

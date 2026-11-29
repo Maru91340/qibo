@@ -168,5 +168,5 @@ function reset() {
   uni.showToast({ title: '已清零', icon: 'none' });
 }
 
-onShareAppMessage(shareCard('充值返利 · 奇波小助手', '/pages/rebate/rebate'));
+onShareAppMessage(() => shareCard('充值返利 · 奇波小助手', '/pages/rebate/rebate'));
 </script>

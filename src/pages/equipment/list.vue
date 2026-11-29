@@ -24,6 +24,6 @@ import { shareCard } from '@/utils/share.js';
 const sheetOpen = ref(false);
 const listRef = ref(null);
 onReachBottom(() => listRef.value?.loadMore());
-onShareAppMessage(shareCard('装备图鉴 · 奇波小助手', '/pages/equipment/list'));
+onShareAppMessage(() => shareCard('装备图鉴 · 奇波小助手', '/pages/equipment/list'));
 onShareTimeline(() => ({ title: '装备图鉴 · 奇波小助手' }));
 </script>

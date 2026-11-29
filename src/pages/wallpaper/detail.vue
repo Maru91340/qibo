@@ -87,7 +87,7 @@ import { wallpapers } from '@/data/content.js';
 
 const id = ref('');
 const item = computed(() => wallpapers.filter((entry) => entry.id === id.value)[0] || null);
-onShareAppMessage(shareCard('壁纸画廊 · 奇波小助手', '/pages/wallpaper/list'));
+onShareAppMessage(() => shareCard('壁纸画廊 · 奇波小助手', '/pages/wallpaper/list'));
 const related = computed(() => {
   if (!item.value) return [];
   return wallpapers

@@ -626,7 +626,7 @@ onLoad((options) => {
   }
   reload();
 });
-onShareAppMessage(shareCard('奇波图鉴 · 奇波小助手', '/pages/qibo/list'));
+onShareAppMessage(() => shareCard('奇波图鉴 · 奇波小助手', '/pages/qibo/list'));
 onShareTimeline(() => ({ title: '奇波图鉴 · 奇波小助手' }));
 onShow(() => {
   teamCount.value = load().qibos.length;

@@ -102,7 +102,7 @@ reload();
 const unsubscribe = onCatalogUpdate(reload);
 onUnload(() => unsubscribe && unsubscribe());
 
-onShareAppMessage(shareCard('战斗词条 · 奇波小助手', '/pages/affix/affix'));
+onShareAppMessage(() => shareCard('战斗词条 · 奇波小助手', '/pages/affix/affix'));
 </script>
 
 <style>

@@ -78,7 +78,7 @@ function goQibo(id) {
   uni.navigateTo({ url: `/pkg-qibo/detail?id=${id}` });
 }
 
-onShareAppMessage(shareCard('家园派驻指南 · 奇波小助手', '/pages/station/station'));
+onShareAppMessage(() => shareCard('家园派驻指南 · 奇波小助手', '/pages/station/station'));
 </script>
 
 <style>

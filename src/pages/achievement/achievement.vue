@@ -240,7 +240,7 @@ reload();
 const unsubscribe = onCatalogUpdate(reload);
 onUnload(() => unsubscribe && unsubscribe());
 
-onShareAppMessage(shareCard('成就图鉴 · 奇波小助手', '/pages/achievement/achievement'));
+onShareAppMessage(() => shareCard('成就图鉴 · 奇波小助手', '/pages/achievement/achievement'));
 </script>
 
 <style>

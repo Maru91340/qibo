@@ -221,7 +221,7 @@ function resetStage() {
   uni.showToast({ title: '已清空本阶段', icon: 'none' });
 }
 
-onShareAppMessage(shareCard('养成计算 · 奇波小助手', '/pages/cultivation/cultivation'));
+onShareAppMessage(() => shareCard('养成计算 · 奇波小助手', '/pages/cultivation/cultivation'));
 
 // 养成清单计算（锚点线性估算，锚点来自竞品实机）
 const charNames = ref(charNameList);

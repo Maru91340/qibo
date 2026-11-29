@@ -267,7 +267,7 @@ function reload() {
 reload();
 onCatalogUpdate(reload);
 
-onShareAppMessage(shareCard('敌人图鉴 · 奇波小助手', '/pages/enemy/list'));
+onShareAppMessage(() => shareCard('敌人图鉴 · 奇波小助手', '/pages/enemy/list'));
 onShareTimeline(() => ({ title: '敌人图鉴 · 奇波小助手' }));
 </script>
 

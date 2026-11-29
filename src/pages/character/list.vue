@@ -359,7 +359,7 @@ onLoad((options) => {
   if (options && options.keyword) keyword.value = decodeURIComponent(options.keyword);
   reload();
 });
-onShareAppMessage(shareCard('角色图鉴 · 奇波小助手', '/pages/character/list'));
+onShareAppMessage(() => shareCard('角色图鉴 · 奇波小助手', '/pages/character/list'));
 onShareTimeline(() => ({ title: '角色图鉴 · 奇波小助手' }));
 onShow(() => {
   teamCount.value = load().members.length;

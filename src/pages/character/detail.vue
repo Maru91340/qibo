@@ -26,5 +26,5 @@ onLoad((options) => {
   uni.redirectTo({ url: '/pages/character/list' });
 });
 // 分享口径与分包详情页一致，避免再产出旧路由的分享卡片。
-onShareAppMessage(shareCard('角色图鉴 · 奇波小助手', '/pages/character/list'));
+onShareAppMessage(() => shareCard('角色图鉴 · 奇波小助手', '/pages/character/list'));
 </script>

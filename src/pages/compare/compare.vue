@@ -170,7 +170,7 @@ function reset() {
   activeSlot.value = 'left';
 }
 
-onShareAppMessage(shareCard('角色对比 · 奇波小助手', '/pages/compare/compare'));
+onShareAppMessage(() => shareCard('角色对比 · 奇波小助手', '/pages/compare/compare'));
 
 const panelCompareRowsRef = panelCompareRows;
 function barWidth(val) {

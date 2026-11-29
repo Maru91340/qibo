@@ -514,7 +514,7 @@
         {
           "path": "analysis",
           "style": {
-            "navigationBarTitleText": "抽卡分析",
+            "navigationBarTitleText": "奇波小助手",
             "enablePullDownRefresh": false,
             "mp-weixin": {
               "usingComponents": {}
@@ -524,7 +524,7 @@
         {
           "path": "index",
           "style": {
-            "navigationBarTitleText": "星原观测",
+            "navigationBarTitleText": "观测",
             "enablePullDownRefresh": false,
             "mp-weixin": {
               "usingComponents": {}

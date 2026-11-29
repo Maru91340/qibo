@@ -11,5 +11,5 @@
 import { onShareAppMessage } from '@dcloudio/uni-app';
 import { shareCard } from '@/utils/share.js';
 
-onShareAppMessage(shareCard('教程合集 · 奇波小助手', '/pages/tutorial/list'));
+onShareAppMessage(() => shareCard('教程合集 · 奇波小助手', '/pages/tutorial/list'));
 </script>

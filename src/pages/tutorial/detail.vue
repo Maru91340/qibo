@@ -16,5 +16,5 @@ const id = ref('');
 onLoad((options) => {
   id.value = (options && options.id) || '';
 });
-onShareAppMessage(shareCard('教程合集 · 奇波小助手', '/pages/tutorial/list'));
+onShareAppMessage(() => shareCard('教程合集 · 奇波小助手', '/pages/tutorial/list'));
 </script>

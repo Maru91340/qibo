@@ -117,7 +117,7 @@ function goSearch() {
   uni.navigateTo({ url: '/pages/search/search' });
 }
 
-onShareAppMessage(shareCard('奇波百科 · 奇波小助手', '/pages/wiki/wiki'));
+onShareAppMessage(() => shareCard('奇波百科 · 奇波小助手', '/pages/wiki/wiki'));
 </script>
 
 <style>

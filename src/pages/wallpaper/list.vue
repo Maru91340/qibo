@@ -134,7 +134,7 @@ function goDetail(item) {
   uni.navigateTo({ url: `/pages/wallpaper/detail?id=${item.id}` });
 }
 
-onShareAppMessage(shareCard('壁纸画廊 · 奇波小助手', '/pages/wallpaper/list'));
+onShareAppMessage(() => shareCard('壁纸画廊 · 奇波小助手', '/pages/wallpaper/list'));
 onShareTimeline(() => ({ title: '壁纸画廊 · 奇波小助手' }));
 </script>
 

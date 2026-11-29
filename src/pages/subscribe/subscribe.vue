@@ -143,7 +143,7 @@ function setAll(value) {
   }
 }
 
-onShareAppMessage(shareCard('订阅提醒 · 奇波小助手', '/pages/subscribe/subscribe'));
+onShareAppMessage(() => shareCard('订阅提醒 · 奇波小助手', '/pages/subscribe/subscribe'));
 </script>
 
 <style>

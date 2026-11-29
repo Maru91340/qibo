@@ -19,6 +19,6 @@ import { shareCard } from '@/utils/share.js';
 
 const listRef = ref(null);
 onReachBottom(() => listRef.value?.loadMore());
-onShareAppMessage(shareCard('地区阵营 · 奇波小助手', '/pages/region/list'));
+onShareAppMessage(() => shareCard('地区阵营 · 奇波小助手', '/pages/region/list'));
 onShareTimeline(() => ({ title: '地区阵营 · 奇波小助手' }));
 </script>

@@ -22,10 +22,17 @@
     <view class="home-hero">
       <view class="home-hero__media">
         <image
+          class="home-hero__img home-hero__img--base"
+          src="/static/home-hero.jpg"
+          mode="aspectFit"
+        />
+        <image
           v-if="visualSrc"
-          class="home-hero__img"
+          class="home-hero__img home-hero__img--cloud"
+          :class="{ 'home-hero__img--ready': heroLoaded }"
           :src="visualSrc"
           mode="aspectFit"
+          @load="heroLoaded = true"
           @error="onVisualError"
         />
         <view v-else class="home-hero__fallback">
@@ -36,8 +43,9 @@
         <view class="home-hero__chip">
           <text class="home-hero__chip-text">{{ countdownText }}</text>
         </view>
-        <view class="home-hero__info">
+        <view class="home-hero__info" hover-class="home-hero__info--hover" @tap="goGachaSim">
           <text class="home-hero__title">{{ releaseState.title }}</text>
+          <text class="home-hero__go">点击进入 ›</text>
         </view>
       </view>
     </view>
@@ -215,18 +223,31 @@ const countdownText = computed(() => {
   return `⏳ 距公测 ${state.daysBefore} 天`;
 });
 
+/** 首页封面标题入口：跳转抽卡模拟 */
+function goGachaSim() {
+  uni.navigateTo({ url: '/pkg-gacha/index' });
+}
+
 const sections = ref([]);
 const keyword = ref('');
 // 审核整改（2026-11-24）：首页主视觉不再使用 BWIKI/官方 KV 原图（触发「混淆官方服务」3.2 判定），
 // 改用 AI 原创插画（static/home-hero.jpg，无版权风险）；倒计时胶囊与标题文字保留。
 // 候选链结构沿用：本地图加载失败退回文字底 + 重试，布局不变。
-const VISUAL_SOURCES = ['/static/home-hero.jpg'];
+            // 首页封面：云存储涂山小玉 webp 为主图（MP），本地图做即时底图——云图加载完成前先显示本地图，
+            // 消除「占位 → 云图」的切换闪白；云图加载失败回退本地图，布局不变。
+            // H5 不支持 cloud://（经条件编译置空），维持本地图。
+            let CLOUD_HERO = '';
+            // #ifdef MP-WEIXIN
+            CLOUD_HERO = 'cloud://cloud1-d7gx1tocd9762a9ba.636c-cloud1-d7gx1tocd9762a9ba-1485155108/images/home/home-hero-tushan-xiaoyu.webp';
+            // #endif
+            const VISUAL_SOURCES = [CLOUD_HERO, '/static/home-hero.jpg'].filter(Boolean);
 // 首页顶部 banner 云控（getHomeConfig.banner，2026-11-25）：微信端把云函数下发的
 // cloud:// fileID 插到候选链最前（image 组件直显云存储）；H5 不支持 cloud://，
 // 经条件编译跳过。云函数未启用/拉取失败时 cloudBanner 为空串，候选链退回内置本地图。
 const cloudBanner = ref('');
 const visualSources = computed(() => (cloudBanner.value ? [cloudBanner.value, ...VISUAL_SOURCES] : VISUAL_SOURCES));
 const visualStage = ref(0);
+const heroLoaded = ref(false); // 云图加载完成后淡入；失败/重试时复位，底图即时兜底
 const visualSrc = computed(() => (visualStage.value < visualSources.value.length ? visualSources.value[visualStage.value] : ''));
 
 // 4.1 / H01（沿用）：首页速查固定 4 个真实对象；云端 seed 可通过 meta.featured 覆盖展示对象（无需发版），
@@ -365,9 +386,11 @@ function featuredIds(meta, key) {
 
 // 4.2（沿用）：主视觉候选链逐档降级；全部失败显示同尺寸事件文字底，不改变布局
 function onVisualError() {
+  heroLoaded.value = false;
   visualStage.value += 1;
 }
 function retryVisual() {
+  heroLoaded.value = false;
   visualStage.value = 0;
 }
 
@@ -438,7 +461,7 @@ onLoad(() => {
 });
 // 4.8（沿用）：进入首页 / 从详情页返回时重新计算事件状态，跨天不再显示旧倒计时
 onShow(refreshNow);
-onShareAppMessage(shareCard('奇波小助手 · 奇波/角色图鉴与队伍编成', '/pages/index/index'));
+onShareAppMessage(() => shareCard('奇波小助手 · 奇波/角色图鉴与队伍编成', '/pages/index/index'));
 onShareTimeline(() => ({ title: '奇波小助手 · 奇波/角色图鉴与队伍编成' }));
 unsubscribe = onCatalogUpdate(loadMeta);
 onUnload(() => {
@@ -491,6 +514,9 @@ onUnload(() => {
   width: 100%;
   height: 100%;
 }
+/* 云图分层淡入：本地图即时打底，云图加载完成后淡入覆盖，消除切换闪白 */
+.home-hero__img--cloud { opacity: 0; transition: opacity .28s ease; }
+.home-hero__img--ready { opacity: 1; }
 
 .home-hero__fallback {
   display: flex;
@@ -557,6 +583,8 @@ onUnload(() => {
   gap: 8rpx;
 }
 
+.home-hero__info--hover { opacity: .85; }
+.home-hero__go { display: block; margin-top: 6rpx; font-size: 20rpx; color: rgba(255, 235, 200, .85); letter-spacing: 2rpx; }
 .home-hero__title {
   font-size: 34rpx;
   font-weight: 700;

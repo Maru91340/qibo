@@ -261,7 +261,7 @@ function clearHistory() {
   uni.showToast({ title: '已清空记录', icon: 'none' });
 }
 
-onShareAppMessage(shareCard('星结模拟 · 奇波小助手', '/pages/simulator/simulator'));
+onShareAppMessage(() => shareCard('星结模拟 · 奇波小助手', '/pages/simulator/simulator'));
 
 // 星结参数（对照竞品，公式未公开）
 const qiboName = ref('小芽狐');

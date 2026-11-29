@@ -220,7 +220,7 @@ reload();
 const unsubscribe = onCatalogUpdate(reload);
 onUnload(() => unsubscribe && unsubscribe());
 
-onShareAppMessage(shareCard('进化图谱 · 奇波小助手', '/pages/evolution/evolution'));
+onShareAppMessage(() => shareCard('进化图谱 · 奇波小助手', '/pages/evolution/evolution'));
 </script>
 
 <style>

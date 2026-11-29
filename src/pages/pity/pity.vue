@@ -199,7 +199,7 @@ function saveAsTarget() {
   uni.showToast({ title: '目标已更新', icon: 'none' });
 }
 
-onShareAppMessage(shareCard('保底计算 · 奇波小助手', '/pages/pity/pity'));
+onShareAppMessage(() => shareCard('保底计算 · 奇波小助手', '/pages/pity/pity'));
 </script>
 
 <style>

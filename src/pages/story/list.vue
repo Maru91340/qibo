@@ -18,5 +18,5 @@ onLoad((options) => {
   category.value = (options && options.category) || '全部';
 });
 
-onShareAppMessage(shareCard('剧情读物 · 奇波小助手', '/pages/story/list'));
+onShareAppMessage(() => shareCard('剧情读物 · 奇波小助手', '/pages/story/list'));
 </script>

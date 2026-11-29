@@ -211,7 +211,7 @@ function goEnemy() {
   uni.navigateTo({ url: '/pages/enemy/list' });
 }
 
-onShareAppMessage(shareCard('凶兽生态 · 奇波小助手', '/pages/beast/beast'));
+onShareAppMessage(() => shareCard('凶兽生态 · 奇波小助手', '/pages/beast/beast'));
 </script>
 
 <style>

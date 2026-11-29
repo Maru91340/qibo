@@ -118,7 +118,7 @@ function goPage(path) {
   uni.navigateTo({ url: path });
 }
 
-onShareAppMessage(shareCard('奇波对决 · 奇波小助手', '/pages/versus/versus'));
+onShareAppMessage(() => shareCard('奇波对决 · 奇波小助手', '/pages/versus/versus'));
 </script>
 
 <style>

@@ -109,7 +109,7 @@ function go(path) {
   if (path) uni.navigateTo({ url: path });
 }
 
-onShareAppMessage(shareCard('玩法指南 · 奇波小助手', '/pages/guide/guide'));
+onShareAppMessage(() => shareCard('玩法指南 · 奇波小助手', '/pages/guide/guide'));
 </script>
 
 <style>

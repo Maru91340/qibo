@@ -32,7 +32,7 @@
           @tap="openSheet('rarity')"
         >
           <text class="sl-filter-chip__label">稀有度</text>
-          <text class="sl-filter-chip__value">{{ activeRarity || '全部' }}</text>
+          <text class="sl-filter-chip__value">{{ activeRarity ? rarityLabelOf(activeRarity) : '全部' }}</text>
           <text class="sl-filter-chip__arrow">▾</text>
         </view>
       </view>
@@ -89,7 +89,15 @@
         <view class="entry-card__body">
           <view class="entry-card__title">
             <text>{{ entry.name }}</text>
-            <text v-if="rarityOf(entry)" class="rarity-badge" :class="'rarity-badge--' + tierOf(rarityOf(entry))">{{ rarityOf(entry) }}</text>
+            <view v-if="starsOf(entry)" class="entry-card__stars">
+              <image
+                v-for="n in starsOf(entry)"
+                :key="n"
+                class="entry-card__star"
+                src="/static/icons/rarity-star.png"
+                mode="aspectFit"
+              />
+            </view>
             <text v-if="profOf(entry)" class="mini-tag mini-tag--ghost">{{ profOf(entry) }}</text>
           </view>
           <view class="entry-card__desc">{{ entry.desc || entry.summary }}</view>
@@ -146,14 +154,15 @@ function profOf(entry) {
   const soulEntry = soulOf(entry.name);
   return (soulEntry && soulEntry.prof) || entry.category || '';
 }
-// 稀有度体系与角色图鉴统一：数据内 stars 3/4/5 映射 R / SR / SSR（云端/旧数据兼容）
+// 稀有度体系与角色图鉴统一：数据内 stars 3/4/5 映射 R / SR / SSR（云端/旧数据兼容）；
+// 筛选与徽章展示走星级文案（五星/四星/三星），列表星标用 rarity-star.png 按星级串排
 const RARITY_TIERS = [
-  { key: 'SSR', stars: 5, rank: 0 },
-  { key: 'SR', stars: 4, rank: 1 },
-  { key: 'R', stars: 3, rank: 2 }
+  { key: 'SSR', stars: 5, rank: 0, label: '五星' },
+  { key: 'SR', stars: 4, rank: 1, label: '四星' },
+  { key: 'R', stars: 3, rank: 2, label: '三星' }
 ];
 const starTier = { 5: 'SSR', 4: 'SR', 3: 'R' };
-const raritySheetOptions = RARITY_TIERS.map((tier) => ({ key: tier.key, label: tier.key }));
+const raritySheetOptions = RARITY_TIERS.map((tier) => ({ key: tier.key, label: tier.label }));
 
 function starsOf(entry) {
   const soulEntry = soulOf(entry.name);
@@ -167,8 +176,10 @@ function legacyIconOf(entry) {
   const soulEntry = soulOf(entry.name);
   return (soulEntry && soulEntry.icon) ? soulIcon(soulEntry.icon) : entry.icon || '';
 }
-function tierOf(rarity) {
-  return String(rarity || '').toLowerCase();
+// 筛选 chip 上的当前稀有度展示文案（内部 key 仍为 SSR/SR/R，与 rarityOf 过滤口径一致）
+function rarityLabelOf(key) {
+  const tier = RARITY_TIERS.find((item) => item.key === key);
+  return tier ? tier.label : key;
 }
 // 图标座稀有度色：R 蓝 / SR 紫 / SSR 金（与稀有度徽章同色系）
 const RARITY_COLORS = { SSR: '#e9a93b', SR: '#8a6cff', R: '#4a8df0' };
@@ -242,7 +253,7 @@ function goDetail(id) {
 onUnload(() => {
   if (keywordTimer) clearTimeout(keywordTimer);
 });
-onShareAppMessage(shareCard('灵子图鉴 · 奇波小助手', '/pages/spirit/list'));
+onShareAppMessage(() => shareCard('灵子图鉴 · 奇波小助手', '/pages/spirit/list'));
 onShareTimeline(() => ({ title: '灵子图鉴 · 奇波小助手' }));
 </script>
 
@@ -390,6 +401,9 @@ onShareTimeline(() => ({ title: '灵子图鉴 · 奇波小助手' }));
 .entry-card__body { flex: 1; min-width: 0; padding: 16rpx 20rpx; display: flex; flex-direction: column; justify-content: center; }
 /* 强化标题：加粗加大；名称占剩余宽度超长省略，稀有度/职业标签同行右置垂直居中 */
 .entry-card__title { display: flex; align-items: center; gap: 8rpx; min-width: 0; font-size: 30rpx; font-weight: 800; color: var(--ink); }
+/* 稀有度星标：单星图标按星级重复串排（三星三颗/四星四颗/五星五颗），负 margin 叠成链 */
+.entry-card__stars { display: inline-flex; align-items: center; flex: none; padding-left: 7rpx; }
+.entry-card__star { width: 24rpx; height: 26rpx; flex: none; margin-left: -7rpx; }
 .entry-card__title > text:first-child {
   flex: 1;
   min-width: 0;
