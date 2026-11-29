@@ -3,12 +3,16 @@
 // 云函数：抽卡截图 OCR 识别 + 持久化抽卡分析记录。
 // action（默认 ocr，兼容旧调用 { fileID }）：
 //   ocr        : 传 fileID，返回聚类文本行 lines（微信 openapi.ocr.printedText）
-//   save       : 传 uid + records，按内容去重合并后写入 gacha_analysis（doc id = uid），同时把 uid 记到该 openid 名下
-//   load       : 传 uid，返回该 UID 已持久化的记录
+//   save       : 传 uid + records（可选 fileIds 截图清单），文档型去重合并写入 gacha_analysis（doc id = uid），
+//                并把合并后全量记录回写 SQL 型数据库 gacha_record（INSERT IGNORE 幂等，存量大文档随保存自愈迁移）
+//   load       : 传 uid，返回该 UID 已持久化的记录（文档型 ∪ SQL 合并去重，SQL 优先）
 //   loadByOpenid: 不传参，用调用者 openid 找到其最近绑定的 uid 并返回记录（免上传看历史）
 //   clear      : 传 uid，清空该 UID 的记录（开发调试用）
+//   migrateToSql: 传 token（须等于环境变量 SQL_MIGRATE_TOKEN），把 gacha_analysis 全部存量批量灌入 SQL
 // openid 绑定：集合 gacha_openid_binding，doc id = openid，存 { uid, updatedAt }。
-// 去重键：time|name|rarity|footPage|row。排序：时间降序 → 页脚页码升序 → 图片序号 → 行序。
+// 去重键：time|name|rarity|footPage|row（文档型与 SQL gacha_record.dedup_key 同口径）。排序：时间降序 → 页脚页码升序 → 图片序号 → 行序。
+// 名单云控：纠偏优先读 SQL gacha_roster（5 分钟缓存），失败回退静态 rarity-map.js——出新卡 INSERT 一行即生效，无需发版。
+// SQL 接入环境变量与建表见 cloudfunctions/ocrGacha/sql.js 头注与 docs/sql/；未配置时全链路回退文档型，行为同旧版。
 // 额度：微信服务市场 OCR 免费 100 次/天（挂资源方小程序）。
 
 const cloud = require('wx-server-sdk');
@@ -19,6 +23,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 // 名称命中名单的记录一律以名单为准——OCR 常把小字号「(N星)」误读（三星灵子被存成五星，好运值虚高），
 // save/load 时按名称归一，可自动清洗旧版入库的脏数据。
 const { RARITY_BY_NAME } = require('./rarity-map.js');
+const sqlLayer = require('./sql.js');
 
 const COLLECTION = 'gacha_analysis';
 const BINDING_COLLECTION = 'gacha_openid_binding';
@@ -45,9 +50,10 @@ async function ensureCollection() {
   }
 }
 
-// 去重键含页脚页码与行序：OCR 时间只到分钟，同分钟同名的多条抽卡（十连常见）不能被误并。
+// 去重键含页脚页码与行序：OCR 时间只到分钟，同分钟同名的多条抽卡（十连双黄常见）不能被误并。
+// 缺字段按 0 归一（与 sql.js dedupKeyOf 完全同口径，两套存储才能对齐合并）。
 function dedupKey(r) {
-  return [r && r.time, r && r.name, r && r.rarity, r && r.footPage, r && r.row].join('|');
+  return [r && r.time, r && r.name, r && r.rarity, Number(r && r.footPage) || 0, Number(r && r.row) || 0].join('|');
 }
 
 // 调用者 openid：小程序云调用会注入，兼容本地调试缺省。
@@ -75,16 +81,29 @@ function sortRecords(list) {
   });
 }
 
+// ── 纠偏：名单云控优先（SQL gacha_roster，loadRoster 内置 5 分钟缓存），失败回退静态 rarity-map.js ──
+function rosterToRarityMap(roster) {
+  const map = {};
+  Object.keys(roster.byName || {}).forEach((n) => { map[n] = roster.byName[n].rarity; });
+  return map;
+}
+
+// 一次取名单（缓存命中则零开销）；SQL 未启用/出错时返回静态表口径
+async function resolveRarityMap() {
+  const roster = await sqlLayer.loadRoster();
+  return roster ? rosterToRarityMap(roster) : RARITY_BY_NAME;
+}
+
 // 稀有度纠偏：名称在官方名单里的记录一律以名单为准（同名卡牌稀有度固定，OCR 数字不可信）。
-function correctRarity(r) {
+function correctRarity(r, rarityByName) {
   if (!r || !r.name) return r;
-  const known = RARITY_BY_NAME[r.name];
+  const known = rarityByName[r.name];
   if (known === undefined || Number(r.rarity) === known) return r;
   console.log('[ocrGacha] 稀有度纠偏：' + r.name + ' ' + r.rarity + '星 → ' + known + '星');
   return Object.assign({}, r, { rarity: known });
 }
 
-// 名字纠偏：OCR 会丢字/误字（如「屋嘟娃娃」→「屋娃娃」）。未命中名单时，在同稀有度的官方名单里
+// 名字纠偏：先查 gacha_roster.alias 精确别名（DBX 里随时补一行即生效）；未命中时在同稀有度的官方名单里
 // 做保守相似度匹配（最长公共子序列占比 ≥0.5 且显著优于第二名才纠），无法确认的误读保持原样不硬猜。
 function lcsRatio(a, b) {
   const x = String(a || '');
@@ -101,16 +120,24 @@ function lcsRatio(a, b) {
   return prev[y.length] / Math.max(x.length, y.length);
 }
 
-function correctName(r) {
-  if (!r || !r.name || RARITY_BY_NAME[r.name] !== undefined) return r;
+function correctName(r, rarityByName, aliasMap) {
+  if (!r || !r.name) return r;
+  let name = String(r.name);
+  const alias = aliasMap || {};
+  if (alias[name] && rarityByName[alias[name]] !== undefined) {
+    console.log('[ocrGacha] 别名纠偏：' + name + ' → ' + alias[name]);
+    name = alias[name];
+    return Object.assign({}, r, { name, nameConfirmed: true });
+  }
+  if (rarityByName[name] !== undefined) return Object.assign({}, r, { name, nameConfirmed: true });
   const rarity = Number(r.rarity) || 0;
-  if (!rarity) return r;
+  if (!rarity) return Object.assign({}, r, { name, nameConfirmed: false });
   let best = '';
   let bestScore = 0;
   let second = 0;
-  Object.keys(RARITY_BY_NAME).forEach((n) => {
-    if (RARITY_BY_NAME[n] !== rarity) return;
-    const score = lcsRatio(r.name, n);
+  Object.keys(rarityByName).forEach((n) => {
+    if (rarityByName[n] !== rarity) return;
+    const score = lcsRatio(name, n);
     if (score > bestScore) {
       second = bestScore;
       best = n;
@@ -119,13 +146,16 @@ function correctName(r) {
       second = score;
     }
   });
-  if (bestScore < 0.5 || bestScore - second < 0.1) return r;
-  console.log('[ocrGacha] 名字纠偏：' + r.name + ' → ' + best);
-  return Object.assign({}, r, { name: best });
+  if (bestScore < 0.5 || bestScore - second < 0.1) return Object.assign({}, r, { name, nameConfirmed: false });
+  console.log('[ocrGacha] 名字纠偏：' + name + ' → ' + best);
+  return Object.assign({}, r, { name: best, nameConfirmed: true });
 }
 
-function correctRecord(r) {
-  return correctRarity(correctName(r));
+// 单条纠偏（入参名单已解析）；nameConfirmed=false 表示名单外（官方新卡未收录），记录保留不吞、待补名单后重纠
+function correctRecord(r, rarityByName, aliasMap) {
+  const fixed = correctRarity(correctName(r, rarityByName, aliasMap), rarityByName);
+  if (!fixed || !fixed.name) return fixed;
+  return Object.assign({}, fixed, { nameConfirmed: rarityByName[fixed.name] !== undefined });
 }
 
 // ── 每日 OCR 配额：按 openid + 北京时间自然日计数 ──
@@ -158,7 +188,7 @@ async function recognize(fileID, quotaKey) {
   if (quotaKey) {
     quota = await ocrQuotaOf(quotaKey);
     if (quota.count >= OCR_DAILY_LIMIT) {
-      console.log('[ocrGacha] 今日 OCR 次数已达上限 openid = ' + openid.slice(0, 8) + '…，已用 ' + quota.count);
+      console.log('[ocrGacha] 今日 OCR 次数已达上限 quotaKey = ' + String(quotaKey).slice(0, 8) + '…，已用 ' + quota.count);
       return response(40030, '今日识别次数已用完，明天再来观测吧', { exhausted: true });
     }
   }
@@ -231,13 +261,25 @@ async function recognize(fileID, quotaKey) {
   return response(0, 'success', { lines, count: lines.length });
 }
 
-// ── 读取某 UID 的持久化记录 ──
+// ── 读取某 UID 的持久化记录：文档型 ∪ SQL 合并（同键 SQL 优先），统一纠偏后返回 ──
+// 读取即纠偏：旧版误星记录、以及名单更新后的存量记录，都会在读取时按最新名单归一。
 async function loadRecords(uid) {
   await ensureCollection();
   const res = await db.collection(COLLECTION).doc(uid).get().catch(() => ({ data: null }));
-  const doc = res && res.data;
-  // 读取即纠偏：旧版已入库的误星记录在下次读取时自动归一（写回要等下次 save）
-  return (doc && Array.isArray(doc.records)) ? doc.records.map(correctRecord) : [];
+  const docRecords = (res && res.data && Array.isArray(res.data.records)) ? res.data.records : [];
+  const sqlRecords = (await sqlLayer.selectByUid(uid)) || [];
+  const rarityByName = await resolveRarityMap();
+  const aliasMap = (await sqlLayer.loadRoster());
+  const map = new Map();
+  docRecords.forEach((r) => {
+    const c = correctRecord(r, rarityByName, aliasMap ? aliasMap.alias : null);
+    if (c && c.name) map.set(dedupKey(c), c);
+  });
+  sqlRecords.forEach((r) => {
+    const c = correctRecord(r, rarityByName, aliasMap ? aliasMap.alias : null);
+    if (c && c.name) map.set(dedupKey(c), c); // 同键覆盖：SQL 行带 nameConfirmed 等新字段，优先
+  });
+  return sortRecords(Array.from(map.values()));
 }
 
 async function actionLoad(uid) {
@@ -280,17 +322,20 @@ async function bindOpenid(openid, uid) {
   console.log('[ocrGacha] 绑定 openid → uid = ' + uid);
 }
 
-// ── 按 UID 去重合并写入 ──
-async function actionSave(uid, incoming, openid) {
+// ── 按 UID 去重合并写入（文档型照旧）+ SQL 全量回写（INSERT IGNORE 幂等）──
+async function actionSave(uid, incoming, openid, fileIds) {
   await ensureCollection();
-  // existing 已在 loadRecords 内纠偏；incoming 入库前同样纠偏。
+  // existing 已在 loadRecords 内纠偏并合并了 SQL∪文档；incoming 入库前按最新名单纠偏。
   // 纠偏会让旧脏数据（如 命土|5星）的键变成 命土|3星，与本次正确解析的记录自然去重合并，云端随之收敛。
   const existing = await loadRecords(uid);
+  const rarityByName = await resolveRarityMap();
+  const aliasMap = (await sqlLayer.loadRoster());
+  const alias = aliasMap ? aliasMap.alias : null;
   const map = new Map();
   existing.forEach((r) => map.set(dedupKey(r), r));
   let added = 0;
   let duplicates = 0;
-  incoming.map(correctRecord).forEach((r) => {
+  incoming.map((r) => correctRecord(r, rarityByName, alias)).forEach((r) => {
     if (!r || !r.name) return;
     const key = dedupKey(r);
     if (map.has(key)) {
@@ -305,8 +350,12 @@ async function actionSave(uid, incoming, openid) {
     data: { uid, openid: openid || '', records: merged, updatedAt: Date.now(), total: merged.length }
   });
   await bindOpenid(openid, uid);
+  // SQL 增强：合并后全量回写（幂等去重，旧文档型存量随每次保存自愈迁移）；失败不影响主链路
+  const sqlRes = await sqlLayer.insertRecords(merged.map((r) => Object.assign({ uid }, r)));
+  if (Array.isArray(fileIds) && fileIds.length) await sqlLayer.insertBatch(uid, fileIds, sqlRes ? sqlRes.inserted : null);
   console.log('[ocrGacha] save uid = ' + uid + '，历史 ' + existing.length + ' 条 + 本次 ' + incoming.length +
-    ' 条 → 新增 ' + added + '，重复 ' + duplicates + '，合并后 ' + merged.length + ' 条');
+    ' 条 → 新增 ' + added + '，重复 ' + duplicates + '，合并后 ' + merged.length + ' 条，SQL 新增 ' +
+    (sqlRes ? sqlRes.inserted : '未启用/失败'));
   return response(0, 'success', {
     uid,
     records: merged,
@@ -318,9 +367,44 @@ async function actionSave(uid, incoming, openid) {
   });
 }
 
+// ── 存量迁移：把 gacha_analysis 全部文档记录批量灌入 SQL（幂等，可重复执行）──
+// 调用：云开发控制台「云函数测试」传 { "action": "migrateToSql", "token": "<SQL_MIGRATE_TOKEN>" }。
+// 令牌须与云函数环境变量 SQL_MIGRATE_TOKEN 一致，防止陌生人触发。
+async function actionMigrateToSql(token) {
+  const expect = String(process.env.SQL_MIGRATE_TOKEN || '');
+  if (!expect) return response(40040, '未配置环境变量 SQL_MIGRATE_TOKEN，迁移已拒绝', null);
+  if (String(token || '') !== expect) return response(40040, '迁移令牌不匹配', null);
+  if (!sqlLayer.sqlEnabled()) return response(40041, 'SQL 环境变量未配置（SQL_HOST/SQL_USER/SQL_PASSWORD/SQL_DB）', null);
+  await ensureCollection();
+  let docs = 0;
+  const perUid = [];
+  const PAGE = 1000;
+  for (let skip = 0; skip < 100000; skip += PAGE) {
+    const res = await db.collection(COLLECTION).skip(skip).limit(PAGE).get().catch(() => ({ data: null }));
+    const list = (res && res.data) || [];
+    if (!list.length) break;
+    docs += list.length;
+    for (const doc of list) {
+      const records = (doc && Array.isArray(doc.records)) ? doc.records : [];
+      if (!doc.uid || !records.length) continue;
+      const rarityByName = await resolveRarityMap();
+      const aliasMap = (await sqlLayer.loadRoster());
+      const corrected = records.map((r) => correctRecord(r, rarityByName, aliasMap ? aliasMap.alias : null)).filter((r) => r && r.name);
+      const r = await sqlLayer.insertRecords(corrected.map((c) => Object.assign({ uid: doc.uid }, c)));
+      perUid.push({ uid: doc.uid, total: corrected.length, inserted: r ? r.inserted : -1 });
+      console.log('[ocrGacha][migrate] uid = ' + doc.uid + '，' + corrected.length + ' 条，SQL 新增 ' + (r ? r.inserted : '失败'));
+    }
+    if (list.length < PAGE) break;
+  }
+  const inserted = perUid.reduce((n, x) => n + Math.max(0, x.inserted), 0);
+  console.log('[ocrGacha][migrate] 完成：文档 ' + docs + ' 个，UID ' + perUid.length + ' 个，SQL 累计新增 ' + inserted);
+  return response(0, '迁移完成', { docs, uids: perUid.length, inserted, perUid });
+}
+
 async function actionClear(uid) {
   await ensureCollection();
   await db.collection(COLLECTION).doc(uid).remove().catch(() => null);
+  await sqlLayer.deleteByUid(uid); // 同步清 SQL，否则下次 load 会从 SQL "复活"
   console.log('[ocrGacha] clear uid = ' + uid);
   return response(0, 'success', { uid, cleared: true });
 }
@@ -340,6 +424,7 @@ async function actionSoftDelete(uid, openid) {
     data: { uid, openid: openid || doc.openid || '', records: doc.records, total: doc.records.length, archivedAt }
   });
   await db.collection(COLLECTION).doc(uid).remove();
+  await sqlLayer.deleteByUid(uid); // SQL 行随归档一并移除（文档归档仍可恢复；恢复后下次 save 会自愈回填 SQL）
   console.log('[ocrGacha] 伪删除 uid = ' + uid + '，' + doc.records.length + ' 条 → 归档 ' + archiveId);
   return response(0, 'success', { uid, archiveId, archivedAt, archivedCount: doc.records.length });
 }
@@ -407,6 +492,15 @@ exports.main = async (event) => {
     }
   }
 
+  if (action === 'migrateToSql') {
+    try {
+      return await actionMigrateToSql(event && event.token);
+    } catch (err) {
+      console.error('[ocrGacha] [失败] migrateToSql 异常：', (err && (err.errMsg || err.message)) || err);
+      return response(50010, (err && (err.errMsg || err.message)) || '迁移失败', null);
+    }
+  }
+
   if (action === 'load' || action === 'save' || action === 'clear' || action === 'softDelete' || action === 'loadArchives' || action === 'restoreArchive') {
     const uid = String((event && event.uid) || '').trim();
     try {
@@ -419,7 +513,7 @@ exports.main = async (event) => {
       if (action === 'loadArchives') return await actionLoadArchives(uid, openid);
       if (action === 'restoreArchive') return await actionRestoreArchive((event && event.archiveId) || '', openid);
       const records = Array.isArray(event.records) ? event.records : [];
-      return await actionSave(uid, records, openid);
+      return await actionSave(uid, records, openid, (event && event.fileIds) || null);
     } catch (err) {
       console.error('[ocrGacha] [失败] ' + action + ' 异常：', (err && (err.errMsg || err.message)) || err);
       return response(50010, (err && (err.errMsg || err.message)) || '持久化操作失败', null);
