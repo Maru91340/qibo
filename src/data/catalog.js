@@ -7,7 +7,7 @@ export const FEATURED_QIBO = ['qi-80614efc75', 'qi-0ae9bb6162', 'qi-ccfacbc32b',
 import { ELEMENT_NOTICE, elements, counters } from './element.js';
 import { QIBO_NOTICE, qibos, qiboFilters, qiboVariantFilters } from './qibo.js';
 import { CHARACTER_NOTICE, characters, characterFilters } from './character.js';
-import { regionCatalog, affixCatalog, fishingCatalog, characterSupplement, qiboSupplement } from './manual-catalogs.js';
+import { regionCatalog, affixCatalog, fishingCatalog, characterSupplement, qiboSupplement, spiritSupplement } from './manual-catalogs.js';
 // P1-0：源码引用全量图鉴；小程序/H5 构建时由 vite 插件替换为离线回退子集
 // （catalogs-bundled.json，见 vite.config.js），云端种子导出走 esbuild 携带全量。
 import generated from './generated/catalogs.json';
@@ -302,7 +302,13 @@ export const bundledCatalog = {
     items: wikiCharItems.concat(characters, characterSupplement.items)
   },
   guide: collected('guideWiki') || { notice: '攻略一图流待采集。', items: [] },
-  spirit: collected('spirit') || EMPTY,
+  // 灵子：BWIKI 未收录的公测新灵子由 spiritSupplement 兜底（按名称去重，wiki 收录后自动让位）
+  spirit: (() => {
+    const payload = collected('spirit');
+    if (!payload) return spiritSupplement;
+    const seen = new Set(payload.items.map((item) => item.name));
+    return { notice: payload.notice, items: payload.items.concat(spiritSupplement.items.filter((item) => !seen.has(item.name))) };
+  })(),
   item: itemPayload ? withLinks(itemPayload) : EMPTY,
   // P2：装备图鉴接 BWIKI 富数据（部位/职业/套装效果/主属性品质点/升星词条），按名称 join；
   // join 不上的条目原样保留（equip 为空时详情页对应 Tab 显空态）。

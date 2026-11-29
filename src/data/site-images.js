@@ -57,6 +57,9 @@ QIBO_CBT3_PREFIX = CLOUD_QIBO_CBT3_BASE && CLOUD_QIBO_CBT3_BASE.startsWith('clou
 // 详情页杂图（技能/资质/灵子等）目录分流：H5 保持 CSXYLIC 热链可用；微信端这些域名未入
 // 下载白名单，改走已上传的 cloud:// images/detail-assets/<分类>/<原名>。分类必须与上传目录一致。
 const DETAIL_CATEGORY_RULES = [
+  // 公测新灵子图标（promilia.wiki catalog-thumbs，2026-11-28 补采）：CBT3/BWIKI 均未收录，
+  // H5 热链 promilia 直链，微信端取文件名（内容哈希.webp）映射云存储 images/detail-assets/灵子/
+  [/promilia\.wiki\/media\/catalog-thumbs\//, '灵子'],
   [/petupgrade/, '资质图标'],
   [/icons\/skill\//, '技能图标'],
   [/icons\/soulessence/, '灵子'],

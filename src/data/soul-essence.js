@@ -5,10 +5,14 @@ import soul from './generated/soul-essence.json';
 import { cloudDetailAsset } from './site-images.js';
 
 export const SOUL_CDN = 'https://ap-cbt3.csxylic.com/';
-// 采集数据里的图标都是站内路径（icons/soulessence/xxx.png）：H5 拼 CDN 热链；
+// 采集数据里的图标多为站内相对路径（icons/soulessence/xxx.png）：H5 拼 CDN 热链；
 // 微信端经 cloudDetailAsset 转为云存储 detail-assets 目录（同 combatIcon）。
+// 公测补采条目（promilia.wiki，见 scripts/collect-promilia-soulessence.mjs）的图标
+// 已是完整 https 直链：原样透传，同样交给 cloudDetailAsset 按平台分流。
 export function soulIcon(path) {
-  return path ? cloudDetailAsset(SOUL_CDN + path) : '';
+  const raw = String(path || '');
+  if (!raw) return '';
+  return cloudDetailAsset(/^https?:\/\//.test(raw) ? raw : SOUL_CDN + raw);
 }
 
 export const soulData = soul;

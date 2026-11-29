@@ -1096,6 +1096,38 @@ export const characterSupplement = {
   items: []
 };
 
+// 灵子手工补充（2026-11-28）：此身为枪(10098)/桃芳春笺(10123) 为公测新增四星灵子，
+// BWIKI SMW 索引尚未收录（collect-bwiki 灵子 75 条）→ 手工条目兜底，数据取自 promilia.wiki
+// 国服公测目录（scripts/collect-promilia-soulessence.mjs 同源采集）。catalog.js 按名称去重合并，
+// BWIKI 收录后 wiki 条目自动优先，本表条目让位。图标为 promilia catalog-thumbs 直链（同上脚本）。
+export const spiritSupplement = {
+  notice: '公测新灵子先行收录（promilia.wiki 口径），BWIKI 收录后自动切换 wiki 数据。',
+  items: [
+    {
+      id: 'spirit-d9061e7fd9',
+      name: '此身为枪',
+      category: '爆发',
+      rarity: 'SR',
+      tags: ['攻击加成'],
+      summary: '爆发 · SR · 攻击加成',
+      desc: '二人的理想终将化作枪锋，开辟道路，一往无前。 既然如此，我何惜此身？；技能：携带者每次施放重击命中敌方后，自身重击伤害提高8.6%，持续4秒。',
+      icon: 'https://promilia.wiki/media/catalog-thumbs/d9235f0d88f826bef7ccd28476f48f3144ec7ce2b362deeb6806abaec0e96f7f.webp',
+      verified: true
+    },
+    {
+      id: 'spirit-b44ad8b1f5',
+      name: '桃芳春笺',
+      category: '猛攻',
+      rarity: 'SR',
+      tags: ['攻击加成'],
+      summary: '猛攻 · SR · 攻击加成',
+      desc: '桃红的笺纸随风摇曳。 少女欲说还休，面颊绯红。 她想要传递的话语，究竟为何？；技能：携带者造成风超限伤害时，自身风属性伤害提高10%，持续12秒。',
+      icon: 'https://promilia.wiki/media/catalog-thumbs/66d044993776ca87a0941c937c8dcfa0e931800ce52afcd978d4d5ec10c7630e.webp',
+      verified: true
+    }
+  ]
+};
+
 // 熔焰烬龙 NO.195 / 祛影之翼 NO.175：竞品实机图鉴收录，BWIKI 未收录 → 手工骨架条目。
 export const qiboSupplement = {
   notice: '实机资料整理中，元素与技能持续补全。',
