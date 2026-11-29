@@ -252,6 +252,22 @@ const bookItems = ((generated.types || {}).book || {}).items
     }))
   : [];
 
+// promilia.wiki 公测新阅读物兜底（2026-11-29 P3，collect_promilia.py 生成）：
+// BWIKI 未收录的公测书籍 58 册，按名称去重并入剧情读物；BWIKI 收录后自动让位
+import { promiliaP3Supplement } from './generated/promilia-p3-supplement.js';
+const promiliaBookItems = (promiliaP3Supplement.book.items || [])
+  .filter((entry) => !bookItems.some((book) => book.title === entry.name))
+  .map((entry) => ({
+    id: entry.id,
+    title: entry.name,
+    category: '阅读物',
+    summary: entry.summary || entry.desc || '',
+    tags: ['阅读物', '公测新书籍'],
+    verified: entry.verified !== false,
+    sections: []
+  }));
+const allBookItems = bookItems.concat(promiliaBookItems);
+
 const storyItems = [
   {
     id: 'world-promilia',
@@ -398,7 +414,7 @@ export const contentCollections = {
     title: '剧情读物',
     subtitle: '阅读物为游戏内书籍（57 篇）；剧情任务/日渡尘影/奇波对决持续整理中',
     categories: ['全部', '阅读物', '世界设定', '官方信息', '游戏内书籍'],
-    items: bookItems.concat(storyItems)
+    items: allBookItems.concat(storyItems)
   }
 };
 

@@ -8,6 +8,14 @@ import { ELEMENT_NOTICE, elements, counters } from './element.js';
 import { QIBO_NOTICE, qibos, qiboFilters, qiboVariantFilters } from './qibo.js';
 import { CHARACTER_NOTICE, characters, characterFilters } from './character.js';
 import { regionCatalog, affixCatalog, fishingCatalog, characterSupplement, qiboSupplement, spiritSupplement } from './manual-catalogs.js';
+// promilia.wiki 公测奇波兜底条目（collect_promilia.py 自动生成，2026-11-29）：
+// BWIKI 未收录的公测新奇波（蒜绒/蒜鸟/小火球等 12 条），BWIKI 收录同名条目后按名称去重自动让位
+import { promiliaQiboSupplement } from './generated/promilia-qibo-supplement.js';
+// promilia.wiki 公测 P1 补齐（2026-11-29，collect_promilia.py 自动生成）：装备 4 + 料理 32；
+// 物品（item）段并入范围待定（两站口径差异大，见 docs/数据核对/promilia-items-*.md）
+import { promiliaP1Supplement } from './generated/promilia-p1-supplement.js';
+// promilia.wiki 公测 P3 补齐（2026-11-29，collect_promilia.py 自动生成）：阅读物 58 + 游戏教程 65
+import { promiliaP3Supplement } from './generated/promilia-p3-supplement.js';
 // P1-0：源码引用全量图鉴；小程序/H5 构建时由 vite 插件替换为离线回退子集
 // （catalogs-bundled.json，见 vite.config.js），云端种子导出走 esbuild 携带全量。
 import generated from './generated/catalogs.json';
@@ -280,14 +288,15 @@ export const bundledCatalog = {
   meta: { notice: META_NOTICE, sections, banners, featured: { character: FEATURED_CHARACTERS, qibo: FEATURED_QIBO } },
   element: { notice: ELEMENT_NOTICE, elements, counters },
   qibo: {
-    notice: `已收录 ${wikiQiboItems.length + qibos.length + qiboSupplement.items.length} 条奇波条目，持续更新。`,
+    notice: `已收录 ${wikiQiboItems.length + qibos.length + qiboSupplement.items.length + promiliaQiboSupplement.items.length} 条奇波条目，持续更新。`,
     // variants：异色/闪光/星彩形态筛选（normalizeQibo 校验白名单与条目标志一致性）
     filters: { ...qiboFilters, variants: qiboVariantFilters },
-    // R2-5：按名称去重（wiki 优先，supplement 为 BWIKI 索引未收录的特殊个体等手工条目兜底）
+    // R2-5：按名称去重（wiki 优先，supplement 为 BWIKI 索引未收录的特殊个体等手工条目兜底；
+    // promiliaQiboSupplement 为公测新奇波自动兜底，2026-11-29）
     items: (() => {
       const seen = new Set();
       return wikiQiboItems
-        .concat(qibos, qiboSupplement.items)
+        .concat(qibos, qiboSupplement.items, promiliaQiboSupplement.items)
         .filter((item) => {
           const name = item.name || '';
           if (!name || seen.has(name)) return false;
@@ -301,7 +310,14 @@ export const bundledCatalog = {
     filters: characterFilters,
     items: wikiCharItems.concat(characters, characterSupplement.items)
   },
-  guide: collected('guideWiki') || { notice: '攻略一图流待采集。', items: [] },
+  guide: (() => {
+    const payload = collected('guideWiki');
+    // promiliaP3Supplement.guide：游戏内教程 65 条（promilia 教程分类，2026-11-29 P3）
+    const extra = promiliaP3Supplement.guide.items || [];
+    if (!payload) return extra.length ? promiliaP3Supplement.guide : { notice: '攻略一图流待采集。', items: [] };
+    const seen = new Set(payload.items.map((item) => item.name));
+    return { ...payload, items: payload.items.concat(extra.filter((item) => !seen.has(item.name))) };
+  })(),
   // 灵子：BWIKI 未收录的公测新灵子由 spiritSupplement 兜底（按名称去重，wiki 收录后自动让位）
   spirit: (() => {
     const payload = collected('spirit');
@@ -309,23 +325,41 @@ export const bundledCatalog = {
     const seen = new Set(payload.items.map((item) => item.name));
     return { notice: payload.notice, items: payload.items.concat(spiritSupplement.items.filter((item) => !seen.has(item.name))) };
   })(),
-  item: itemPayload ? withLinks(itemPayload) : EMPTY,
+  // 物品图鉴 + promiliaP1Supplement.item 精选兜底（道具/奇波蛋/鞍具/货币 294 条，2026-11-29
+  // 用户拍板范围；任务道具 278 条不并入），名称去重，BWIKI 收录后自动让位
+  item: (() => {
+    if (!itemPayload) return promiliaP1Supplement.item.items.length ? withLinks(promiliaP1Supplement.item) : EMPTY;
+    const seen = new Set(itemPayload.items.map((entry) => entry.name));
+    return withLinks({
+      ...itemPayload,
+      items: itemPayload.items.concat(promiliaP1Supplement.item.items.filter((entry) => !seen.has(entry.name)))
+    });
+  })(),
   // P2：装备图鉴接 BWIKI 富数据（部位/职业/套装效果/主属性品质点/升星词条），按名称 join；
   // join 不上的条目原样保留（equip 为空时详情页对应 Tab 显空态）。
+  // promiliaP1Supplement：公测新装备兜底（2026-11-29，名称去重，BWIKI 收录后自动让位）。
   equipment: (() => {
     const payload = collected('equipment');
     if (!payload) return EMPTY;
     const enrichByName = new Map((equipmentBwiki.items || []).map((item) => [item.name, item]));
+    const mapped = payload.items.map((item) => {
+      const enrich = enrichByName.get(item.name);
+      return enrich ? { ...item, slot: enrich.slot || item.category, profession: enrich.profession || '通用', suit: enrich.suit || '无套装', equip: enrich } : item;
+    });
+    const seen = new Set(mapped.map((item) => item.name));
     return {
       ...payload,
-      items: payload.items.map((item) => {
-        const enrich = enrichByName.get(item.name);
-        return enrich ? { ...item, slot: enrich.slot || item.category, profession: enrich.profession || '通用', suit: enrich.suit || '无套装', equip: enrich } : item;
-      })
+      items: mapped.concat(promiliaP1Supplement.equipment.items.filter((item) => !seen.has(item.name)))
     };
   })(),
   material: materialPayload ? withLinks(materialPayload) : EMPTY,
-  food: collected('food') || EMPTY,
+  // 公测新料理档位兜底（promiliaP1Supplement.food，名称去重）
+  food: (() => {
+    const payload = collected('food');
+    if (!payload) return promiliaP1Supplement.food.items.length ? promiliaP1Supplement.food : EMPTY;
+    const seen = new Set(payload.items.map((item) => item.name));
+    return { ...payload, items: payload.items.concat(promiliaP1Supplement.food.items.filter((item) => !seen.has(item.name))) };
+  })(),
   fishing: fishingPayload,
   // P2：敌人图鉴切换 CBT3 全量实装数据（321 名，含 类型/元素/机制特性 筛选字段与图标）；
   // 采集产物为空时回退手工示例目录。元素中文名归一为元素 key（供图标/配色渲染）。
@@ -457,7 +491,10 @@ export const bundledCatalog = {
         id: `building-${raw.no}`,
         name: raw.name,
         category: raw.type,
-        icon: cloudWikiAsset(`https://ap-cbt3.csxylic.com/icons/home/${raw.icon}`),
+        // promilia 公测新建筑（2026-11-29）icon 为 promilia 直链：微信端落 detail-assets/家园建筑/
+        icon: /^https?:\/\//.test(String(raw.icon || ''))
+          ? cloudDetailAsset(raw.icon, '家园建筑')
+          : cloudWikiAsset(`https://ap-cbt3.csxylic.com/icons/home/${raw.icon}`),
         no: raw.no,
         tags,
         summary: summary ? `${summary}。` : '',
@@ -491,7 +528,13 @@ export const bundledCatalog = {
       }))
     };
   })(),
-  book: collected('book') || EMPTY,
+  // 公测新阅读物兜底（promiliaP3Supplement.book，2026-11-29 P3，名称去重）
+  book: (() => {
+    const payload = collected('book');
+    if (!payload) return promiliaP3Supplement.book.items.length ? promiliaP3Supplement.book : EMPTY;
+    const seen = new Set(payload.items.map((item) => item.name));
+    return { ...payload, items: payload.items.concat(promiliaP3Supplement.book.items.filter((item) => !seen.has(item.name))) };
+  })(),
   region: regionCatalog,
   affix: affixCatalog
 };

@@ -16,6 +16,8 @@ const rawIndex = `500258|1||小芽狐
 500298|13|A|菜鸡
 500817|14||椒鸡
 500818|15||辣鸡
+500896|16||蒜绒|https://promilia.wiki/media/catalog-thumbs/9cce502c72433e038dfd0235af516a61f95227e327f89178b0b72af628ac2263.webp
+500897|17||蒜鸟|https://promilia.wiki/media/catalog-thumbs/032ae5029abe5f5f801d595bfff5fdda961d7ec0530aa71436488b8e66307e6e.webp
 500093|18||目绒兔
 500213|19||菇噜噜
 500005|20||火灵仔
@@ -48,6 +50,7 @@ const rawIndex = `500258|1||小芽狐
 500165|47||雷灵朵
 500166|48||电音花
 500156|49||火花雀
+500747|49|A|小火球|https://promilia.wiki/media/catalog-thumbs/eccbada127796d768ffc783bc923e157fc11649677019af61d5ab3b71ac54178.webp
 500157|50||焰火雀
 500158|51||火烈鹰
 500064|52||柔风鹰
@@ -57,11 +60,12 @@ const rawIndex = `500258|1||小芽狐
 500092|55||伶牙狼
 500001|56||迅狼
 500133|57||加多利
+500754|57|A|木钉|https://promilia.wiki/media/catalog-thumbs/b23354430e430ad6f48d85df51612c159fb0f7856c63a9b39293d624ee906dd0.webp
 500134|58||加杜
 500207|59||棕木鹿
 500208|60||松野鹿
 500209|61||森境鹿
-500751|61|A|拉缇亚
+500751|61|A|莱朵斯|https://promilia.wiki/media/catalog-thumbs/6e679e35e1f12b528a630ffefa5ea20b2db676a7b227697ca23ffc8d3fd64362.webp
 500206|62||驮驮龙
 500365|63||萤萤
 500366|64||闪闪萤
@@ -85,6 +89,7 @@ const rawIndex = `500258|1||小芽狐
 500021|82||冰速狼
 500022|83||霜刃狼
 500072|83|A|乌尔
+500356|83|B|乌尔·狼神降临|https://promilia.wiki/media/catalog-thumbs/215ce4c3531be651e46618cc82a6e7d9e066af852efd5adfedc869100ab85005.webp
 500467|84||小岩蹄
 500468|85||重岩蹄
 500371|86||摩空球
@@ -139,6 +144,8 @@ const rawIndex = `500258|1||小芽狐
 500212|132||火岩卫
 500097|133||水岩灵
 500098|134||水岩卫
+500932|135||耶罗达|https://promilia.wiki/media/catalog-thumbs/ecf7e34831569bfbb89b79e832941842a8189e1fceabe7d65c1a44c3155bd7db.webp
+500933|136||黄羽阿尔比|https://promilia.wiki/media/catalog-thumbs/3dc0d53641fc08890bcc1f23e3afd80c4fe8b7fe12433f97e8b20bee2ae4a2c3.webp
 500186|137||布鲁达
 500187|138||蓝羽西格尼
 500419|139||粒粒蜥
@@ -160,6 +167,9 @@ const rawIndex = `500258|1||小芽狐
 500293|154||爆爆鲨
 500294|155||烈猛鲨
 500295|156||猎燃狂鲨
+500319|157||笑般若|https://promilia.wiki/media/catalog-thumbs/8f846639e3c1b03c36d94d2e5722b71faaf1d8cacab1eba690e5d06fa4e001d8.webp
+500320|158||嗔怨坊|https://promilia.wiki/media/catalog-thumbs/145ad51d5040c9a3b4945ee3a7cf206feea186901fe7898cc231472e2acb474c.webp
+500321|159||狱鬼面|https://promilia.wiki/media/catalog-thumbs/791f24424d49208cd6aa77680e65cb61ba6060c1c3f24fb8d559ee8f90f2a33f.webp
 500040|160||铁球蜥
 500041|161||三角蜥
 500042|162||角斗蜥
@@ -200,13 +210,16 @@ const rawIndex = `500258|1||小芽狐
 500766|195||燎焰炽龙
 500537|196||柯瑞夏
 500364|197||阿玛尔蒂亚
+500871|198||玉鳞玄龙|https://promilia.wiki/media/catalog-thumbs/4085b20262083aad7362ae139361d239817b64866ffbc94b020a09eb61d6429c.webp
 500220|199||星云伊欧
 500313|200||绒心布里尼
 500755|200|A|丝绒`;
 
 // 将紧凑索引行转换为列表可直接使用的编号和头像字段。
+// 第 5 列为可选的 promilia 图标覆盖 URL（2026-11-29 公测补齐）：CBT3 站无新奇波图标文件，
+// csxylic 路径会 404，改走 promilia 直链（微信端由 site-images.js 的 promilia 规则映射云存储）。
 export const qiboIndex = rawIndex.split('\n').map((line) => {
-  const [wikiId, number, suffix, name] = line.split('|');
+  const [wikiId, number, suffix, name, iconOverride] = line.split('|');
   return {
     wikiId,
     number,
@@ -215,6 +228,6 @@ export const qiboIndex = rawIndex.split('\n').map((line) => {
     code: `${number}${suffix}`,
     displayNumber: `NO.${number}${suffix}`,
     name,
-    icon: `https://ap-cbt3.csxylic.com/icons/pet/tex_icon_pet_${wikiId}.png`
+    icon: iconOverride || `https://ap-cbt3.csxylic.com/icons/pet/tex_icon_pet_${wikiId}.png`
   };
 });

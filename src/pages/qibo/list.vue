@@ -561,8 +561,9 @@ function reload() {
         code: entry.code,
         displayNumber: entry.displayNumber,
         name: entry.name,
-        // 编号图标兜底档：微信端转 cloud:// detail-assets/奇波图标/<原名>，H5 保持 CSXYLIC 热链
-        icon: cloudDetailAsset(entry.icon),
+        // 编号图标兜底档：微信端转 cloud:// detail-assets/奇波图标/<原名>，H5 保持 CSXYLIC 热链；
+        // promilia 图标（公测补齐，2026-11-29）显式指定奇波图标分类（catalog-thumbs URL 与灵子共用规则）
+        icon: cloudDetailAsset(entry.icon, /promilia\.wiki/.test(String(entry.icon)) ? '奇波图标' : undefined),
         fields: source.fields && source.fields.length ? source.fields : (fallback.fields || []),
         elements: source.elements && source.elements.length ? source.elements : (fallback.elements || []),
         verified: !!item.id && item.verified !== false

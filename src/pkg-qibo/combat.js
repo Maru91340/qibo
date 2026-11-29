@@ -8,8 +8,12 @@ import { cloudDetailAsset } from '../data/site-images.js';
 export const COMBAT_CDN = 'https://ap-cbt3.csxylic.com/';
 // 采集数据里的图标都是站内路径（icons/pet/xxx.png）：H5 拼 CDN 热链；微信端经
 // cloudDetailAsset 转为云存储 detail-assets 目录（csxylic 域名未入下载白名单会被拦截）。
-export function combatIcon(path) {
-  return path ? cloudDetailAsset(COMBAT_CDN + path) : '';
+// 公测补齐条目（2026-11-29 collect_promilia.py）的图标是 promilia 绝对 URL（csxylic 无此
+// 文件）：直通热链，微信端按 promilia 规则映射云存储；categoryOverride 供调用方指定分类。
+export function combatIcon(path, categoryOverride) {
+  if (!path) return '';
+  if (/^https?:\/\//.test(path)) return cloudDetailAsset(path, categoryOverride);
+  return cloudDetailAsset(COMBAT_CDN + path, categoryOverride);
 }
 
 export const combatData = combat;

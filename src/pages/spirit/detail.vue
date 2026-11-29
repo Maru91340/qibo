@@ -158,7 +158,7 @@
             </view>
           </view>
         </view>
-        <view class="skill__note">三测数值</view>
+        <view class="skill__note">公测数值 · promilia.wiki 口径</view>
       </view>
       <view v-else class="panel card">
         <view class="panel__desc">技能数据整理中。</view>

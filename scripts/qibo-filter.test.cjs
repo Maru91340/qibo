@@ -43,7 +43,9 @@ test('编号搜索按数字组和完整字母后缀精确匹配', () => {
 });
 
 // 验证 CBT3 图鉴记录口径和每条编号、头像字段完整。
-test('编号索引包含 204 条完整记录', () => {
-  assert.equal(qiboIndex.length, 204);
+test('编号索引包含 215 条完整记录（CBT3 204 + promilia 公测新宠 11，2026-11-29）', () => {
+  assert.equal(qiboIndex.length, 215);
   assert.equal(qiboIndex.every((item) => item.number && item.displayNumber && item.icon), true);
+  // promilia 图标覆盖列：11 只公测新宠 + 莱朵斯（500751 改名条升级 5 列），csxylic 无公测素材
+  assert.equal(qiboIndex.filter((item) => item.icon.includes('promilia.wiki')).length, 12);
 });

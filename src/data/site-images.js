@@ -60,6 +60,14 @@ const DETAIL_CATEGORY_RULES = [
   // 公测新灵子图标（promilia.wiki catalog-thumbs，2026-11-28 补采）：CBT3/BWIKI 均未收录，
   // H5 热链 promilia 直链，微信端取文件名（内容哈希.webp）映射云存储 images/detail-assets/灵子/
   [/promilia\.wiki\/media\/catalog-thumbs\//, '灵子'],
+  // promilia /media/cbt3/ 素材（公测技能图标改名+换素材，2026-11-29 Phase D）：当前仅
+  // 奇波战斗技能在用（Tex_icon_petskill/skill/PetSkillPool），落技能图标分类
+  [/promilia\.wiki\/media\/cbt3\/Tex_icon_(petskill|skill|PetSkillPool)/i, '技能图标'],
+  // 公测新奇波素材（2026-11-29 补齐）：pet-skill-icons 技能图、catalog-thumbs 奇波图标由调用方
+  // 以 categoryOverride 指定分类（catalog-thumbs 同时被灵子使用，URL 无法区分）；其余 promilia
+  // 详情大图（/api/media/v1/，无扩展名内容哈希）默认落奇波图标目录
+  [/pet-skill-icons\//, '技能图标'],
+  [/api\/media\/v1\//, '奇波图标'],
   [/petupgrade/, '资质图标'],
   [/icons\/skill\//, '技能图标'],
   [/icons\/soulessence/, '灵子'],
@@ -78,7 +86,9 @@ DETAIL_ASSETS_PREFIX = CLOUD_DETAIL_ASSETS_BASE && CLOUD_DETAIL_ASSETS_BASE.star
 
 // 输入 csxylic / patchwiki 完整 URL 或 icons/... 相对路径；微信端转 cloud fileID，
 // 其余平台原样返回（H5 热链可用且本地没有 detail-assets 副本）。
-export function cloudDetailAsset(input) {
+// categoryOverride：调用方明确知道分类时直传（promilia catalog-thumbs 同时被灵子/奇波使用，
+// URL 无法区分，奇波列表/进化链图标调用处显式传 '奇波图标'）。
+export function cloudDetailAsset(input, categoryOverride) {
   const raw = String(input || '');
   if (!/^https?:\/\//.test(raw) && !raw.startsWith('icons/')) return raw;
   if (!DETAIL_ASSETS_PREFIX) return raw;
@@ -89,6 +99,7 @@ export function cloudDetailAsset(input) {
   }
   const fileName = decodeURIComponent(path.split('/').pop() || '');
   if (!fileName) return raw;
+  if (categoryOverride) return DETAIL_ASSETS_PREFIX + categoryOverride + '/' + fileName;
   const rule = DETAIL_CATEGORY_RULES.find(([pattern]) => pattern.test(raw) || pattern.test(path));
   return rule ? DETAIL_ASSETS_PREFIX + rule[1] + '/' + fileName : raw;
 }
@@ -273,6 +284,14 @@ export function imageSources(type, item, role = 'icon', fallbackIcon = '', optio
   const original = legacy[legacy.length - 1] || '';
   const variants = legacy.slice(0, -1);
   const list = [...local, ...mapped, ...variants, original];
+  // promilia 公测补齐条目（2026-11-29）：icon 为 promilia 直链，H5 热链可用；微信端
+  // promilia 域名未入下载白名单，按目录类型映射云存储 detail-assets/<分类>/ 作首选候选档
+  if (typeof item === 'object' && /^https?:\/\/promilia\.wiki\//.test(String(item.icon || ''))) {
+    const promiliaCategory = { equipment: '装备', item: '物品', food: '美食', material: '物品', enemy: '敌人', book: '阅读物', guideWiki: '游戏教程' }[type];
+    if (promiliaCategory && DETAIL_ASSETS_PREFIX) {
+      list.unshift(cloudDetailAsset(item.icon, promiliaCategory));
+    }
+  }
   return [...new Set(list.filter(Boolean))];
 }
 

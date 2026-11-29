@@ -719,7 +719,7 @@ const family = computed(() => {
   const raw = combat.value && combat.value.f;
   if (!raw || !raw.chain || !raw.chain.length) return null;
   const chain = raw.chain.map((node) => node.n
-    ? { ...node, icon: combatIcon(`icons/pet/tex_icon_pet_${node.id}.png`) }
+    ? { ...node, icon: combatIcon(node.icon || `icons/pet/tex_icon_pet_${node.id}.png`, node.icon ? '奇波图标' : undefined) }
     : node);
   return { name: raw.name, chain };
 });

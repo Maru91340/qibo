@@ -167,7 +167,8 @@ const elementIcons = ELEMENT_ICONS;
 const cloudUrls = ref({});
 const cloudPending = new Set();
 function iconOf(item) {
-  const src = cloudDetailAsset(item.icon);
+  // promilia 公测新敌（2026-11-29）图标为 promilia 直链，显式落 敌人 分类（catalog-thumbs 规则默认灵子）
+  const src = cloudDetailAsset(item.icon, /promilia\.wiki/.test(String(item.icon || '')) ? '敌人' : undefined);
   if (!src.startsWith('cloud://')) return src;
   if (cloudUrls.value[src] !== undefined) return cloudUrls.value[src];
   if (!cloudPending.has(src)) {
