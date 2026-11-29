@@ -964,7 +964,7 @@ refreshCollected();
 }
 
 .qibo-page .cl-stat-chip--on .cl-stat-icon--check {
-  background: #fff;
+  background: var(--card-bg);
 }
 
 .qibo-page .cl-stat-chip--on .cl-stat-check {
@@ -980,7 +980,7 @@ refreshCollected();
 }
 
 .qibo-page .cl-stat-chip--on .cl-stat-icon--star {
-  background: #fff;
+  background: var(--card-bg);
 }
 
 /* 竞品对齐：三列网格竖卡（头部行=编号+双状态图标；图；居中名称；居中标签），保留深蓝主题 */

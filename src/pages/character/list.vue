@@ -400,7 +400,7 @@ onUnload(() => unsubscribe && unsubscribe());
   padding: 0 8rpx;
   box-sizing: border-box;
   border-radius: 16rpx;
-  background: #f5f6f8;
+  background: var(--soft);
   color: var(--ink-2);
   font-size: 22rpx;
 }
@@ -516,7 +516,7 @@ onUnload(() => unsubscribe && unsubscribe());
 .character-page {
   padding-left: 32rpx;
   padding-right: 32rpx;
-  background: #f7f8fa;
+  background: var(--soft);
 }
 
 .character-page.theme-dark {

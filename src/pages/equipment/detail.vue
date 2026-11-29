@@ -370,7 +370,7 @@ onShareAppMessage(() => shareCard(
 .eq-hero__glyph { font-size: 60rpx; font-weight: 800; color: #fff; }
 .eq-hero__dots { position: absolute; bottom: 8rpx; left: 0; right: 0; display: flex; justify-content: center; gap: 8rpx; }
 .eq-hero__dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.4); }
-.eq-hero__dot--on { background: #fff; }
+.eq-hero__dot--on { background: var(--card-bg); }
 .eq-hero__meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10rpx; }
 .eq-hero__name { font-size: 38rpx; font-weight: 600; overflow-wrap: anywhere; }
 .eq-hero__stars { display: flex; align-items: center; gap: 2rpx; }
@@ -413,7 +413,7 @@ onShareAppMessage(() => shareCard(
   border: 1rpx solid var(--line); border-radius: 14rpx; background: var(--soft);
 }
 .eq-part--current { border-color: #ff8a3d; border-width: 2rpx; background: rgba(255, 138, 61, 0.1); }
-.eq-part__img { width: 96rpx; height: 96rpx; border-radius: 12rpx; background: #f8f9fa; }
+.eq-part__img { width: 96rpx; height: 96rpx; border-radius: 12rpx; background: var(--soft); }
 .theme-dark .eq-part__img { background: var(--soft); }
 .eq-part__name { width: 100%; color: var(--ink-2); font-size: 22rpx; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 

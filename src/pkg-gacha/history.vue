@@ -202,11 +202,12 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { onLoad, onReady, onShow } from '@dcloudio/uni-app';
+import { onLoad, onReady, onShow, onShareAppMessage } from '@dcloudio/uni-app';
 import { POOLS, LUCK } from './lib/pools.js';
 import { findPool, pityOf } from './lib/rate.js';
 import { cardArt } from './lib/cards.js';
 import { gachaAsset } from './lib/assets.js';
+import { shareCard } from '@/utils/share.js';
 import { getStorageIssue, loadQuota, loadStore, quotaRemaining, resetStore } from './lib/store.js';
 
 const PAGE_SIZE = 20;

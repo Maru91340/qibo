@@ -139,11 +139,12 @@ import { useTheme } from '@/utils/theme.js';
 
 const { isDark } = useTheme();
 import { computed, ref } from 'vue';
-import { onLoad, onUnload } from '@dcloudio/uni-app';
+import { onLoad, onUnload, onShareAppMessage } from '@dcloudio/uni-app';
 import { getCatalog, onCatalogUpdate } from '@/services/content.js';
 import { searchAll, SEARCHABLE_CATALOGS } from '@/utils/query.js';
 import { officialItems } from '@/utils/catalog-view.js';
 import { listRecent, clearRecent as clearRecentStore } from '@/utils/recent.js';
+import { shareCard } from '@/utils/share.js';
 import { detailPath } from '@/utils/favorites.js';
 
 const HISTORY_KEY = 'qbxzs:history';
@@ -151,6 +152,9 @@ const MAX_HISTORY = 8;
 
 const keyword = ref('');
 const appliedKeyword = ref('');
+
+// 搜索页分享（标题带当前关键词，无词时用默认文案）
+onShareAppMessage(() => shareCard(appliedKeyword.value ? `${appliedKeyword.value} 的搜索结果 · 奇波小助手` : '全局搜索 · 奇波小助手', '/pages/search/search'));
 let keywordTimer = null;
 const scope = ref('全部');
 const recentItems = ref([]);

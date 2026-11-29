@@ -300,7 +300,7 @@ onShareTimeline(() => ({ title: '敌人图鉴 · 奇波小助手' }));
 .ev-chip {
   display: inline-flex; align-items: center; gap: 8rpx;
   flex: none; height: 56rpx; padding: 0 24rpx; box-sizing: border-box;
-  border-radius: 28rpx; background: #f5f6f8; color: #666666; font-size: 24rpx;
+  border-radius: 28rpx; background: var(--soft); color: #666666; font-size: 24rpx;
   white-space: nowrap;
 }
 .page.theme-dark .ev-chip { background: var(--soft); color: var(--ink-2); }
@@ -315,10 +315,10 @@ onShareTimeline(() => ({ title: '敌人图鉴 · 奇波小助手' }));
 .entry-list { display: flex; flex-direction: column; gap: 16rpx; }
 .entry-card { display: flex; align-items: center; gap: 16rpx; padding: 20rpx; border-radius: 24rpx; background: var(--card-bg, #ffffff); border: none; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.04); }
 .entry-card--hover { transform: scale(0.985); }
-.entry-card__img { width: 128rpx; height: 128rpx; border-radius: 16rpx; background: #f8f9fa; flex: none; }
+.entry-card__img { width: 128rpx; height: 128rpx; border-radius: 16rpx; background: var(--soft); flex: none; }
 .page.theme-dark .entry-card__img { background: var(--soft); }
 .entry-card__badge {
-  width: 128rpx; height: 128rpx; border-radius: 16rpx; background: #f8f9fa;
+  width: 128rpx; height: 128rpx; border-radius: 16rpx; background: var(--soft);
   display: flex; align-items: center; justify-content: center;
   font-size: 44rpx; font-weight: 800; flex: none;
 }
