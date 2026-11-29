@@ -13,6 +13,8 @@ export const CLOUD_DETAIL_ASSETS_BASE = 'cloud://cloud1-d7gx1tocd9762a9ba.636c-c
 // 抽卡模拟素材目录（design/gacha-assets 压缩后的 WebP，scripts/build-gacha-web.mjs → assets/gacha-web → 上传）：
 // 键为相对路径（如 slab/101003.webp），映射表由 scripts/build-gacha-assets-map.mjs 生成到 src/data/gacha/assets.js。
 export const CLOUD_GACHA_BASE = 'cloud://cloud1-d7gx1tocd9762a9ba.636c-cloud1-d7gx1tocd9762a9ba-1485155108/images/gacha/';
+// 兑换码页图文指引截图目录（微信审核要求给出官网链接 + 详细路径；截图走云存储不进主包）
+export const CLOUD_CODES_GUIDE_BASE = 'cloud://cloud1-d7gx1tocd9762a9ba.636c-cloud1-d7gx1tocd9762a9ba-1485155108/images/codes-guide/';
 export const CATALOG_FUNCTIONS = {
   read: 'getCatalog'
 };
