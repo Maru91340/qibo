@@ -217,7 +217,7 @@ onShareAppMessage(() => shareCard('订阅提醒 · 奇波小助手', '/pages/sub
   width: 38rpx;
   height: 38rpx;
   border-radius: 50%;
-  background: #fff;
+  background: var(--card-bg);
   box-shadow: 0 2rpx 6rpx rgba(17, 21, 44, 0.2);
   transition: transform 0.2s ease;
 }

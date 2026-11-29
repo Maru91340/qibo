@@ -267,7 +267,7 @@ onShareAppMessage(() => shareCard('进化图谱 · 奇波小助手', '/pages/evo
   min-height: 56rpx;
   padding: 0 20rpx;
   border-radius: 999rpx;
-  background: #f5f6f8;
+  background: var(--soft);
   color: var(--ink-2);
   font-size: 24rpx;
   white-space: nowrap;
@@ -447,7 +447,7 @@ onShareAppMessage(() => shareCard('进化图谱 · 奇波小助手', '/pages/evo
   width: 112rpx;
   height: 112rpx;
   border-radius: 24rpx;
-  background: #f0f2f5;
+  background: var(--soft);
 }
 
 .page.theme-dark .chain-member__img {
