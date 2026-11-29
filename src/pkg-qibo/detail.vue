@@ -482,11 +482,23 @@
         <view class="counter">
           <view class="counter__col">
             <text class="counter__label">克制</text>
-            <text class="counter__value">{{ counters.strongText }}</text>
+            <view class="counter__els">
+              <view v-for="el in counters.strongList" :key="'s-' + el.key" class="counter__el">
+                <image v-if="el.icon" class="counter__el-icon" :src="el.icon" mode="aspectFit" />
+                <text class="counter__el-name">{{ el.label }}</text>
+              </view>
+              <text v-if="!counters.strongList.length" class="counter__value">无</text>
+            </view>
           </view>
           <view class="counter__col">
             <text class="counter__label">被克制</text>
-            <text class="counter__value">{{ counters.weakText }}</text>
+            <view class="counter__els">
+              <view v-for="el in counters.weakList" :key="'w-' + el.key" class="counter__el">
+                <image v-if="el.icon" class="counter__el-icon" :src="el.icon" mode="aspectFit" />
+                <text class="counter__el-name">{{ el.label }}</text>
+              </view>
+              <text v-if="!counters.weakList.length" class="counter__value">无</text>
+            </view>
           </view>
         </view>
         <view class="panel__desc panel__desc--first">{{ elementNotice }}</view>
@@ -798,11 +810,15 @@ function onError(entry, role) {
 
 const counters = computed(() => {
   const it = item.value || {};
-  const names = (keys) =>
-    (keys || []).map((key) => (toolkit.value.elementMap[key] || {}).label).filter(Boolean).join('、') || '无';
+  // 元素 chip（图标 + 名称）：克制/被克制逐个元素渲染
+  const listOf = (keys) =>
+    (keys || []).map((key) => {
+      const element = toolkit.value.elementMap[key] || {};
+      return { key, label: element.label || element.name || key, icon: ELEMENT_ICONS[element.key] || '' };
+    }).filter((el) => el.label);
   return {
-    strongText: names(toolkit.value.counters && toolkit.value.counters[it.element]),
-    weakText: names(toolkit.value.counteredBy && toolkit.value.counteredBy[it.element])
+    strongList: listOf(toolkit.value.counters && toolkit.value.counters[it.element]),
+    weakList: listOf(toolkit.value.counteredBy && toolkit.value.counteredBy[it.element])
   };
 });
 const elementNotice = computed(() => toolkit.value.notice);
@@ -1563,6 +1579,28 @@ onShareAppMessage(() => shareCard(
 }
 
 /* ===== 旧板块复用样式（stages / related / counter） ===== */
+.counter__els {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+.counter__el {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 6rpx 12rpx;
+  border-radius: 12rpx;
+  background: var(--soft);
+}
+.counter__el-icon {
+  width: 30rpx;
+  height: 30rpx;
+}
+.counter__el-name {
+  color: var(--ink-2);
+  font-size: 24rpx;
+  font-weight: 600;
+}
 .stages {
   display: flex;
   align-items: flex-start;
