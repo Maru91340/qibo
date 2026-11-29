@@ -367,38 +367,48 @@ async function actionSave(uid, incoming, openid, fileIds) {
   });
 }
 
-// ── 存量迁移：把 gacha_analysis 全部文档记录批量灌入 SQL（幂等，可重复执行）──
-// 调用：云开发控制台「云函数测试」传 { "action": "migrateToSql", "token": "<SQL_MIGRATE_TOKEN>" }。
-// 令牌须与云函数环境变量 SQL_MIGRATE_TOKEN 一致，防止陌生人触发。
-async function actionMigrateToSql(token) {
+// ── 存量迁移：把 gacha_analysis 文档记录分批灌入 SQL（幂等，可重复执行）──
+// 微信云函数上限 60s，全量一次跑不完 → 分批+游标续跑：每次调用只处理 pageSize 个文档，
+// 返回 nextSkip / done；控制台「云函数测试」重复调用直到 done=true。
+// 调用：{ "action": "migrateToSql", "token": "<SQL_MIGRATE_TOKEN>", "skip": 0, "pageSize": 30 }
+// 令牌须与云函数环境变量 SQL_MIGRATE_TOKEN 一致；INSERT IGNORE 幂等，中断重跑不重复。
+async function actionMigrateToSql(token, opts) {
   const expect = String(process.env.SQL_MIGRATE_TOKEN || '');
   if (!expect) return response(40040, '未配置环境变量 SQL_MIGRATE_TOKEN，迁移已拒绝', null);
   if (String(token || '') !== expect) return response(40040, '迁移令牌不匹配', null);
   if (!sqlLayer.sqlEnabled()) return response(40041, 'SQL 环境变量未配置（SQL_HOST/SQL_USER/SQL_PASSWORD/SQL_DB）', null);
   await ensureCollection();
-  let docs = 0;
+  const skip = Math.max(0, Number(opts && opts.skip) || 0);
+  const pageSize = Math.max(1, Math.min(Number(opts && opts.pageSize) || 30, 200));
+  const res = await db.collection(COLLECTION).skip(skip).limit(pageSize).get().catch(() => ({ data: null }));
+  const list = (res && res.data) || [];
+  const rarityByName = await resolveRarityMap();
+  const aliasMap = (await sqlLayer.loadRoster());
+  const alias = aliasMap ? aliasMap.alias : null;
   const perUid = [];
-  const PAGE = 1000;
-  for (let skip = 0; skip < 100000; skip += PAGE) {
-    const res = await db.collection(COLLECTION).skip(skip).limit(PAGE).get().catch(() => ({ data: null }));
-    const list = (res && res.data) || [];
-    if (!list.length) break;
-    docs += list.length;
-    for (const doc of list) {
-      const records = (doc && Array.isArray(doc.records)) ? doc.records : [];
-      if (!doc.uid || !records.length) continue;
-      const rarityByName = await resolveRarityMap();
-      const aliasMap = (await sqlLayer.loadRoster());
-      const corrected = records.map((r) => correctRecord(r, rarityByName, aliasMap ? aliasMap.alias : null)).filter((r) => r && r.name);
-      const r = await sqlLayer.insertRecords(corrected.map((c) => Object.assign({ uid: doc.uid }, c)));
-      perUid.push({ uid: doc.uid, total: corrected.length, inserted: r ? r.inserted : -1 });
-      console.log('[ocrGacha][migrate] uid = ' + doc.uid + '，' + corrected.length + ' 条，SQL 新增 ' + (r ? r.inserted : '失败'));
-    }
-    if (list.length < PAGE) break;
+  const buffer = [];
+  for (const doc of list) {
+    const records = (doc && Array.isArray(doc.records)) ? doc.records : [];
+    if (!doc.uid || !records.length) continue;
+    const corrected = records.map((r) => correctRecord(r, rarityByName, alias)).filter((r) => r && r.name);
+    corrected.forEach((c) => buffer.push(Object.assign({ uid: doc.uid }, c)));
+    perUid.push({ uid: doc.uid, total: corrected.length });
+    console.log('[ocrGacha][migrate] uid = ' + doc.uid + '，' + corrected.length + ' 条入队');
   }
-  const inserted = perUid.reduce((n, x) => n + Math.max(0, x.inserted), 0);
-  console.log('[ocrGacha][migrate] 完成：文档 ' + docs + ' 个，UID ' + perUid.length + ' 个，SQL 累计新增 ' + inserted);
-  return response(0, '迁移完成', { docs, uids: perUid.length, inserted, perUid });
+  // 本批聚合一次写入（分块 200/条），减少 SQL 往返
+  const r = buffer.length ? await sqlLayer.insertRecords(buffer) : { inserted: 0 };
+  const inserted = r ? r.inserted : -1;
+  const done = list.length < pageSize;
+  console.log('[ocrGacha][migrate] skip=' + skip + ' 处理 ' + list.length + ' 文档 / ' + perUid.length + ' UID，SQL 新增 ' + (r ? inserted : '失败'));
+  return response(0, done ? '迁移完成' : '本批完成，请带 nextSkip 继续调用', {
+    processedDocs: list.length,
+    uids: perUid.length,
+    inserted,
+    done,
+    nextSkip: done ? null : skip + pageSize,
+    perUid,
+    hint: done ? null : { action: 'migrateToSql', token: '***', skip: skip + pageSize, pageSize }
+  });
 }
 
 async function actionClear(uid) {
@@ -494,7 +504,7 @@ exports.main = async (event) => {
 
   if (action === 'migrateToSql') {
     try {
-      return await actionMigrateToSql(event && event.token);
+      return await actionMigrateToSql(event && event.token, event);
     } catch (err) {
       console.error('[ocrGacha] [失败] migrateToSql 异常：', (err && (err.errMsg || err.message)) || err);
       return response(50010, (err && (err.errMsg || err.message)) || '迁移失败', null);
