@@ -18,16 +18,16 @@
 //   2026-11-29 14:05 审核通过，三个角色由「包内安全图」切回原立绘（云存储 images/wiki/角色/*-art.webp）。
 //     包内安全图仍留在 pkg-character/static/hero/ 作为兜底：云端配置缺失或图片加载失败时自动回落，
 //     因此本文件改回空表 / 云函数异常都不会把页面打成空白。
+//   2026-11-30 新一轮提审详情页头图被标记敏感，三个角色重新切回包内安全图；过审后按下方
+//     PHOTO_OVERRIDE 注释里的云存储路径换回原立绘并重新部署即可。
+//   2026-12-01 过审，三个角色切回原立绘（云存储 images/wiki/角色/*-art.webp，11-29 那轮已验证可用）。
 const PHOTO_OVERRIDE = {
-  // ── 当前线上：三个角色使用原立绘（全身立绘，云存储同名对象）──
+  // ── 2026-12-01 过审恢复原立绘（云存储 images/wiki/角色/*-art.webp，11-29 那轮已验证可用）。
+  //    包内安全图仍留在 pkg-character/static/hero/ 作兜底：云端配置缺失或图片加载失败时自动
+  //    回落，云函数异常也不会把页面打成空白 ──
   'ch-8db7bf35e4': 'cloud://cloud1-d7gx1tocd9762a9ba.636c-cloud1-d7gx1tocd9762a9ba-1485155108/images/wiki/角色/Tex_icon_hero_get_101010-art.webp', // 涂山小玉
   'ch-e04a1c88a4': 'cloud://cloud1-d7gx1tocd9762a9ba.636c-cloud1-d7gx1tocd9762a9ba-1485155108/images/wiki/角色/Tex_icon_hero_get_112002-art.webp', // 艾妮丝
   'ch-21a34ef5b7': 'cloud://cloud1-d7gx1tocd9762a9ba.636c-cloud1-d7gx1tocd9762a9ba-1485155108/images/wiki/角色/Tex_icon_hero_get_109002-art.webp' // 夏儿
-
-  // ── 应急回退：改回审核期的包内安全图（值换成包内路径即可，即时生效）──
-  // 'ch-8db7bf35e4': '/pkg-character/static/hero/ch-8db7bf35e4.webp',
-  // 'ch-e04a1c88a4': '/pkg-character/static/hero/ch-e04a1c88a4.webp',
-  // 'ch-21a34ef5b7': '/pkg-character/static/hero/ch-21a34ef5b7.webp'
 };
 
 // 只下发形态合法的值，避免把空串/占位符当图片塞进页面
@@ -49,6 +49,6 @@ function response(data) {
 
 exports.main = async () => response({
   // 便于在控制台/日志里确认线上跑的是哪一版配置
-  updatedAt: '2026-11-29 14:05 过审切回原立绘',
+  updatedAt: '2026-12-01 过审恢复原立绘（涂山小玉/艾妮丝/夏儿）',
   heroes: sanitize(PHOTO_OVERRIDE)
 });

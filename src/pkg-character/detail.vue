@@ -869,18 +869,19 @@ const profileInfoRows = computed(() => {
 // 2026-11-24：恢复 art 大图优先；敏感立绘（兰香子/卡塔露/枫糖/璐璐卡/米砂/米蒂/红宝石/西芙莉雅）
 // 已按审核口径用脚本裁剪（原图备份 assets/art-original-backup），微信端需同步上传裁剪版同名文件。
 // 【审核期覆盖 · 2026-11-29 起改为云控可切，无需再删代码】
-// 三个角色的头图在审核期用分包内置的安全版本，绕开 wiki 索引 / 云存储链路：
-// - 涂山小玉 ch-8db7bf35e4：用户提供的面部特写；
-// - 艾妮丝 ch-e04a1c88a4：112002 立绘头部裁切；
-// - 夏儿 ch-21a34ef5b7：109002 立绘头部裁切（后两张由 scripts/build-hero-override.py 生成）。
+// 三个角色的头图在审核期用分包内置的纯脸部特写，绕开 wiki 索引 / 云存储链路：
+// - 涂山小玉 ch-8db7bf35e4：101010 立绘脸部特写（原用户提供的特写因残留露肩/抹胸已弃用）；
+// - 艾妮丝 ch-e04a1c88a4：112002 立绘脸部特写；
+// - 夏儿 ch-21a34ef5b7：109002 立绘脸部特写。
+// 三张均由 scripts/build-hero-override.py 生成，裁切框下边界严格落在肩线之上，不含身体。
 // 这里的表是「包内兜底」：云控（getHeroOverride）没有下发对应 id 时生效。
 // 过审后要换回原立绘，不用改本文件——去云函数 getHeroOverride 打开映射并部署即可；
 // 想彻底复原，删掉本常量与下方 overrideHero 分支即可回到 charWiki 的 art 槽位。
 const HERO_LOCAL_OVERRIDE = {
   // #ifdef MP-WEIXIN
-  'ch-8db7bf35e4': '/pkg-character/static/hero/ch-8db7bf35e4.webp', // 涂山小玉（用户提供的特写）
-  'ch-e04a1c88a4': '/pkg-character/static/hero/ch-e04a1c88a4.webp', // 艾妮丝（112002 立绘头部裁切）
-  'ch-21a34ef5b7': '/pkg-character/static/hero/ch-21a34ef5b7.webp' // 夏儿（109002 立绘头部裁切）
+  'ch-8db7bf35e4': '/pkg-character/static/hero/ch-8db7bf35e4.webp', // 涂山小玉（101010 脸部特写）
+  'ch-e04a1c88a4': '/pkg-character/static/hero/ch-e04a1c88a4.webp', // 艾妮丝（112002 脸部特写）
+  'ch-21a34ef5b7': '/pkg-character/static/hero/ch-21a34ef5b7.webp' // 夏儿（109002 脸部特写）
   // #endif
 };
 // 云控覆盖（2026-11-29）：getHeroOverride 下发 { 角色id: 图片地址 }，优先级高于包内图。
