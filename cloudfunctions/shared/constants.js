@@ -11,7 +11,9 @@ const CATALOG_TYPES = Object.freeze([
   // P1 玩法指南：BWIKI 攻略一图流
   'guide',
   // P1-1 改造：BWIKI 书籍 → 阅读物（2026-11-04）
-  'book'
+  'book',
+  // P2 孵化查询（2026-11-30）：奇波蛋孵化概率（独立 egg schema，normalizeEgg）
+  'egg'
 ]);
 const MANIFEST_ID = 'published';
 const SCHEMA_VERSION = 'qbxzs-catalog/v1';

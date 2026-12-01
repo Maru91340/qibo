@@ -124,17 +124,22 @@ function makeAudit(input) {
   return audit;
 }
 
-function validateManifestShape(manifest, code = 'ROLLBACK_INVALID') {
+function validateManifestShape(manifest, code = 'ROLLBACK_INVALID', types) {
+  // 类型集缺省用当前常量；校验历史/回滚目标时传 manifest 自身 keys（Object.keys 顺序 =
+  // 当年写入时的 CATALOG_TYPES 顺序，versionOf 按同一序列重算哈希一致）。新增目录类型后
+  // 旧 manifest 缺新类型指针属既成事实，按新类表硬校验会让「新增类型后的首次发布」必撞
+  // HISTORY_CONFLICT（2026-11-30 加 egg 首发实测）。
+  const list = types || CATALOG_TYPES;
   if (!manifest || manifest.schema !== SCHEMA_VERSION || !isObject(manifest.content)) {
     failure(code, 'manifest is invalid');
   }
-  for (const type of CATALOG_TYPES) {
+  for (const type of list) {
     const pointer = manifest.content[type];
     if (!pointer || typeof pointer.snapshotId !== 'string' || !/^[a-f0-9]{64}$/.test(pointer.sha256)) {
       failure(code, 'manifest snapshot pointer is invalid');
     }
   }
-  if (manifest.version !== versionOf(manifest.content)) failure(code, 'manifest version is invalid');
+  if (manifest.version !== versionOf(manifest.content, list)) failure(code, 'manifest version is invalid');
 }
 
 function validateSnapshot(snapshot, type, pointer, code = 'ROLLBACK_INVALID') {
@@ -155,7 +160,8 @@ function validateSnapshot(snapshot, type, pointer, code = 'ROLLBACK_INVALID') {
 function sameHistory(existing, manifest) {
   if (!existing) return false;
   try {
-    validateManifestShape(existing, 'HISTORY_CONFLICT');
+    // 按 existing 自身类型集校验：历史记录可能出自类型更少的旧版本代码（见 validateManifestShape）
+    validateManifestShape(existing, 'HISTORY_CONFLICT', Object.keys(existing.content));
   } catch (error) {
     return false;
   }
@@ -263,10 +269,12 @@ async function rollbackManifest(db, options) {
 
     const target = await readHistory(transaction, options.version);
     if (!target) failure('ROLLBACK_NOT_FOUND', 'rollback version was not found');
-    validateManifestShape(target);
+    // 回滚目标按其自身类型集校验与遍历：目标可能出自类型更少的旧版本（缺 egg 等），
+    // 按当前 CATALOG_TYPES 硬遍历会对 undefined 指针取 snapshotId 直接崩
+    validateManifestShape(target, 'ROLLBACK_INVALID', Object.keys(target.content));
 
     const snapshots = {};
-    for (const type of CATALOG_TYPES) {
+    for (const type of Object.keys(target.content)) {
       const pointer = target.content[type];
       snapshots[type] = await getDocument(transaction.collection(COLLECTIONS.snapshots), pointer.snapshotId);
       validateSnapshot(snapshots[type], type, pointer);

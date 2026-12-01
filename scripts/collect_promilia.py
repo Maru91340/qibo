@@ -1471,9 +1471,223 @@ def merge_p3(board, yes, use_cache):
         print("已写入：%s" % P3_SUPPLEMENT)
 
 
+# ==================== 孵化查询（egg）====================
+# 奇波蛋孵化查询数据（2026-11-30）：items 板块 category=奇波蛋 94 枚，P1 时只并入过薄卡
+# （名称/星级/描述，fields/sections 全空），本适配器补采详情 eggHatching 孵化结构 +
+# 获取途径，产出独立 promilia-egg-data.js 供 pages/hatch/* 孵化查询消费（不混入通用
+# item schema；MP 构建经 vite promiliaSupplementSwapPlugin 换空模块走云端下发）。
+# 概率口径（promilia notice 原文随数据下发）：客户端配置基础概率 = 分档池概率 × 池内比例，
+# 未计保底/蛋词条/特殊形态/服务端修正，非实测概率。
+# 候选奇波不存图标/详情 id：94 蛋共 83 个候选名 100% 可按名称 join 本仓 qibo 目录
+# （BWIKI + promilia-qibo-supplement），图标与跳转由页面运行时解析（零新增图片下载）。
+EGG_SUPPLEMENT = os.path.join("src", "data", "generated", "promilia-egg-data.js")
+EGG_IMG_DIR = os.path.join("assets", "cloud-missing", "promilia-egg", "奇波蛋")
+# 蛋预设编号段 → 列表分组（列表 facet；同名蛋多预设时靠 id 而非名称区分）
+EGG_GROUP_RULES = [
+    (("egg-20004", "egg-30004", "egg-40004"), "指定宠蛋"),
+    (("egg-20101", "egg-20201", "egg-30101", "egg-30201"), "地区蛋"),
+    (("egg-30102", "egg-30202"), "元素蛋"),
+    (("egg-40003",), "闪耀蛋"),
+    (("egg-50001", "egg-50003"), "保底蛋"),
+]
+EGG_POOL_LABELS = {"kipopool1": "定向池", "kipopool2": "闪光池", "kipopool3": "普通池", "kipopool4": "常规池"}
+# 页脚免责（2026-11-30 用户拍板改写版 C）：保留 promilia 三层意思，末句换玩家视角表述
+EGG_NOTICE = ("奇波蛋孵化概率为客户端配置基础概率（分档池概率 × 池内比例），非实测；"
+              "未计保底、蛋词条与服务端修正。同名蛋（例如两颗「稀有的恩赞奇波蛋」）"
+              "可能对应不同的概率配置，请以蛋的星级与说明区分。")
+
+
+def _egg_group(item_id):
+    for prefixes, label in EGG_GROUP_RULES:
+        if any(item_id.startswith(prefix) for prefix in prefixes):
+            return label
+    return "其他蛋"
+
+
+def _egg_outcome(branches):
+    """一句话结论（列表卡片/详情头部）：必得 X / N 选 1 / 双分支「16% 闪光X · 84% 常规」。
+    2026-11-30 用户拍板措辞：闪光池（kipopool2）用「闪光」，定向池（kipopool1，原「必得池」）
+    用「定向」——避免「16% 必得」这种自相矛盾的表述。"""
+    if not branches:
+        return "孵化结果待补充"
+    if len(branches) == 1:
+        cands = branches[0].get("candidates") or []
+        if len(cands) == 1:
+            return "必得 %s" % (cands[0].get("name") or "?")
+        return "%d 选 1" % len(cands)
+    first = branches[0]
+    first_cands = first.get("candidates") or []
+    total = sum(len(b.get("candidates") or []) for b in branches)
+    rest = 100 - first.get("percent", 0)
+    if len(first_cands) == 1:
+        kind = "闪光" if first.get("key") == "kipopool2" else "定向"
+        return "%g%% %s%s · %g%% 常规" % (first.get("percent", 0), kind, first_cands[0].get("name") or "?", rest)
+    return "%g%% %s · %d 选 1" % (first.get("percent", 0), EGG_POOL_LABELS.get(first.get("key"), "闪光"), total)
+
+
+def _load_qibo_names():
+    """本仓 qibo 目录全部名称（BWIKI qiboWiki + promilia 公测兜底），候选 join 覆盖率核对用。"""
+    names = set()
+    cat = pc.load_json(os.path.join("src", "data", "generated", "catalogs.json"))
+    for i in (cat.get("types", {}).get("qiboWiki") or {}).get("items") or []:
+        names.add(pc.normalize_name(i.get("name")))
+    path = os.path.join(pc.PROJECT_ROOT, "src", "data", "generated", "promilia-qibo-supplement.js")
+    if os.path.isfile(path):
+        matched = re.search(r"promiliaQiboSupplement = (\{[\s\S]*\});\s*$", open(path, encoding="utf-8").read())
+        if matched:
+            for i in _json.loads(matched.group(1)).get("items") or []:
+                names.add(pc.normalize_name(i.get("name")))
+    return names
+
+
+def merge_egg(yes, use_cache):
+    import time
+
+    catalog = pc.fetch_gz_json(pc.catalog_url("items"), use_cache)
+    eggs = [i for i in catalog.get("items") or [] if i.get("category") == "奇波蛋"]
+    qibo_names = _load_qibo_names()
+    items = []
+    downloaded = []
+    versions = set()
+    missing_candidates = set()
+    fetcher = None
+    for item in eggs:
+        item_id = str(item.get("id"))
+        detail = pc.fetch_gz_json(pc.detail_url("items", item_id), use_cache)
+        time.sleep(pc.SLEEP_SEC)
+        attrs = {a.get("label"): a.get("value") for a in detail.get("attributes") or []}
+        element_name = str(attrs.get("元素") or "").strip()
+        hatching = detail.get("eggHatching") or {}
+        if hatching.get("sourcePackageVersion"):
+            versions.add(str(hatching["sourcePackageVersion"]))
+        branches = []
+        for branch in hatching.get("branches") or []:
+            cands = []
+            for cand in branch.get("candidates") or []:
+                try:
+                    within = round(float(cand.get("withinPoolPercent") or 0), 2)
+                except (TypeError, ValueError):
+                    within = 0.0
+                try:
+                    percent = round(float(cand.get("basePercent") or 0), 2)
+                except (TypeError, ValueError):
+                    percent = 0.0
+                name = str(cand.get("name") or "").strip()
+                if name and pc.normalize_name(name) not in qibo_names:
+                    missing_candidates.add(name)
+                cands.append({"id": str(cand.get("id") or ""), "name": name,
+                              "percent": percent, "within": within})
+            key = str(branch.get("key") or "")
+            try:
+                pool_percent = round(float(branch.get("poolPercent") or 0), 2)
+            except (TypeError, ValueError):
+                pool_percent = 0.0
+            branches.append({
+                "key": key,
+                "label": EGG_POOL_LABELS.get(key, key),
+                "poolId": str(branch.get("poolId") or ""),
+                "percent": pool_percent,
+                "candidates": cands,
+            })
+        sources = []
+        for source in hatching.get("sources") or []:
+            desc = str(source.get("description") or "").strip()
+            sources.append({"kind": str(source.get("kind") or "").strip(),
+                            "title": str(source.get("title") or "").strip(),
+                            "desc": desc[:200]})
+        stars = pc.stars_from_tags(item.get("tags"))
+        icon = pc.thumb_url((item.get("image") or {}).get("url") or "")
+        entry = {
+            "id": item_id,
+            "name": str(item.get("title") or "").strip(),
+            "category": _egg_group(item_id),
+            "rarity": "%d星" % stars if stars else "",
+            # 数字星级（2026-11-30 补）：此前只有 rarity 字符串，客户端排序/星标用 stars 数字
+            "stars": stars,
+            "element": QIBO_ELEMENT_KEYS.get(element_name, "unknown"),
+            "elementName": element_name or "未解析",
+            "icon": icon,
+            "summary": str(item.get("summary") or "").strip(),
+            "outcome": _egg_outcome(branches),
+            # desc 上限 800（normalizeEgg longText 同口径）；风味文案从 body 去掉 summary 首段重复
+            "desc": str(detail.get("body") or item.get("summary") or "").strip()[:800],
+            "tags": [t for t in item.get("tags") or [] if t not in ("同类共用图标", "奇波蛋")],
+            "hatchTime": str(attrs.get("孵化时间") or "").strip(),
+            "hatchCost": str(attrs.get("孵化费用") or "").strip(),
+            "branches": branches,
+            "sources": sources,
+            "verified": True,
+        }
+        items.append(entry)
+        if yes and icon:
+            if fetcher is None:
+                fetcher = pc.image_fetcher()
+            out = os.path.join(pc.PROJECT_ROOT, EGG_IMG_DIR, icon.split("/")[-1])
+            if not os.path.isfile(out) and pc.download_image(fetcher, icon, out):
+                downloaded.append(out)
+
+    # 稳定排序：分组序（EGG_GROUP_RULES 顺序）→ id，保证产物 diff 稳定
+    group_order = {label: index for index, (_, label) in enumerate(EGG_GROUP_RULES)}
+    items.sort(key=lambda e: (group_order.get(e["category"], 99), e["id"]))
+    payload = {
+        # 2026-11-30 用户拍板改写版 C：不再透传 promilia notice 原文（含「蛋预设编号」等内部口径）
+        "notice": EGG_NOTICE,
+        "version": sorted(versions)[0] if len(versions) == 1 else "、".join(sorted(versions)),
+        "items": items,
+    }
+    today = datetime.date.today().isoformat()
+    by_group = {}
+    for entry in items:
+        by_group[entry["category"]] = by_group.get(entry["category"], 0) + 1
+    by_source = {}
+    for entry in items:
+        for source in entry["sources"]:
+            by_source[source["kind"]] = by_source.get(source["kind"], 0) + 1
+    lines = [
+        "# promilia.wiki 奇波蛋孵化数据采集（%s）" % today,
+        "",
+        "- 模式：%s（promilia-egg-data.js %d 条）" % ("已写入" if yes else "dry-run（未写文件，加 --yes 生效）", len(items)),
+        "- 数据版本 %s；分组 %s；获取来源 %s；候选 join 缺失 %d"
+        % (payload["version"],
+           "、".join("%s%d" % (k, v) for k, v in sorted(by_group.items())),
+           "、".join("%s%d" % (k, v) for k, v in sorted(by_source.items())),
+           len(missing_candidates)),
+        "- 蛋图标落盘：%s（同类共用图标，实际去重后张数远小于蛋数）；候选奇波图标运行时 join qibo 目录，不落盘" % EGG_IMG_DIR,
+        "",
+    ]
+    for entry in items:
+        lines.append("- %s %s（%s · %s · %s）" % (entry["id"], entry["name"], entry["category"],
+                                                  entry["rarity"], entry["outcome"]))
+    if missing_candidates:
+        lines.append("")
+        lines.append("## 候选奇波未 join 到本仓目录（详情页将渲染占位徽章）")
+        for name in sorted(missing_candidates):
+            lines.append("- %s" % name)
+    lines.append("")
+    report_path = pc.write_report("promilia-egg-merge-%s.md" % today, "\n".join(lines) + "\n")
+    print("奇波蛋 %d 枚（%s）；候选 join 缺失 %d；图标 %d 个"
+          % (len(items), by_group, len(missing_candidates), len(downloaded)))
+    print("报告：%s" % report_path)
+    if yes:
+        content = (
+            "// promilia.wiki 奇波蛋孵化查询数据（scripts/collect_promilia.py --board egg 自动生成，勿手改）。\n"
+            "// 概率为客户端配置基础概率（分档池概率 × 池内比例），非实测；notice 原文随数据下发。\n"
+            "// 候选奇波不存图标/图鉴 id：页面按名称 join qibo 目录解析图标与跳转（零新增图片下载）。\n"
+            "// MP 构建经 vite promiliaSupplementSwapPlugin 换空模块，数据走云端 getCatalog('egg') 下发。\n"
+            "export const promiliaEggData = %s;\n" % _json.dumps(payload, ensure_ascii=False, indent=1))
+        path = os.path.join(pc.PROJECT_ROOT, EGG_SUPPLEMENT)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        print("已写入：%s" % EGG_SUPPLEMENT)
+    else:
+        print("dry-run 未写文件；确认无误后加 --yes 执行。")
+
+
 def main():
     parser = argparse.ArgumentParser(description="promilia.wiki 公测数据合并")
-    parser.add_argument("--board", required=True, help="板块：soulessence / pet / hero / equipment / food / items")
+    parser.add_argument("--board", required=True,
+                        help="板块：soulessence / pet / hero / equipment / food / items / egg")
     parser.add_argument("--yes", action="store_true", help="实际写入（默认 dry-run）")
     parser.add_argument("--no-cache", action="store_true", help="强制重拉 promilia 数据")
     args = parser.parse_args()
@@ -1485,6 +1699,8 @@ def main():
         merge_hero(args.yes, not args.no_cache)
     elif args.board in ("equipment", "food", "items"):
         merge_p1(args.board, args.yes, not args.no_cache)
+    elif args.board == "egg":
+        merge_egg(args.yes, not args.no_cache)
     elif args.board in ("achievement", "enemy", "dungeon", "building"):
         merge_p2(args.board, args.yes, not args.no_cache)
     elif args.board in ("reading", "guide"):

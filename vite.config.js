@@ -92,17 +92,23 @@ function soulDataPlugin() {
 
 // 站点2 字段补齐数据（2026-11-17 采集产物）：仅 catalog.js 引用；原文内联曾使主包
 // data/catalog.js 达 1749 KiB 触发包体检查失败，与其他大 JSON 一致走 gzip 内联。
+// 2026-11-30 MP 再瘦身：该 gzip 块 base64 长达 298KB，是主包最大冗余项；云端 seed 的
+// qibo/character 已是补齐后的最终形态（含 desc/element/weapon 等），不再依赖这段原始补齐数据。
+// MP 端换空模块（applyStation2Overlay 遇空数组原样返回 payload，逻辑安全），省约 298KB；
+// H5 无包体限制仍保留 gzip 原文供离线回退。
 function station2DataPlugin() {
+  const EMPTY = `export default { source: '', qibo: [], character: [] };\n`;
   return {
     name: 'qbxzs-station2-data',
     enforce: 'pre',
     resolveId(source, importer) {
       if (source === './generated/station2-qibo-character.json' && importer && /[\\/]data[\\/]catalog\.js$/.test(importer)) {
-        return '\0qbxzs-compressed-station2';
+        return process.env.UNI_PLATFORM === 'mp-weixin' ? '\0qbxzs-empty-station2' : '\0qbxzs-compressed-station2';
       }
       return null;
     },
     load(id) {
+      if (id === '\0qbxzs-empty-station2') return EMPTY;
       if (id !== '\0qbxzs-compressed-station2') return null;
       const station2Path = join(process.cwd(), 'src', 'data', 'generated', 'station2-qibo-character.json');
       this.addWatchFile(station2Path);
@@ -154,18 +160,20 @@ function achievementDataPlugin() {
 }
 
 // promilia 公测补齐 supplement（2026-11-29 P0-P3）：裸 JSON 直转曾使主包 2147.7 KiB 超
-// 微信 2048 KiB 硬限。MP 构建时 p1（装备/物品/料理 330 条）与 p3（阅读物/游戏教程 123 条）
-// 两个大段替换为空模块——增量走云端 getCatalog 下发（与 catalogs-bundled item 400 条子集
-// 同一「离线子集 + 云端全量」取舍）；qibo 段 12 条新宠小体积保留原文。
-// H5 无包体限制，保留全量数据。
+// 微信 2048 KiB 硬限。MP 构建时 p1（装备/物品/料理 330 条）、p3（阅读物/游戏教程 123 条）
+// 与 egg（孵化查询 94 条，2026-11-30）三个大段替换为空模块——增量走云端 getCatalog 下发
+// （与 catalogs-bundled item 400 条子集同一「离线子集 + 云端全量」取舍）；qibo 段 12 条
+// 新宠小体积保留原文。H5 无包体限制，保留全量数据。
 function promiliaSupplementSwapPlugin() {
   const SOURCES = new Set([
     './generated/promilia-p1-supplement.js',
-    './generated/promilia-p3-supplement.js'
+    './generated/promilia-p3-supplement.js',
+    './generated/promilia-egg-data.js'
   ]);
   const EMPTY = {
     p1: `export const promiliaP1Supplement = { notice: 'MP 主包瘦身：promilia 增量走云端 getCatalog 下发，离线回退不含', equipment: { notice: '', items: [] }, item: { notice: '', items: [] }, food: { notice: '', items: [] } };\n`,
-    p3: `export const promiliaP3Supplement = { notice: 'MP 主包瘦身：promilia 增量走云端 getCatalog 下发，离线回退不含', book: { notice: '', items: [] }, guide: { notice: '', items: [] } };\n`
+    p3: `export const promiliaP3Supplement = { notice: 'MP 主包瘦身：promilia 增量走云端 getCatalog 下发，离线回退不含', book: { notice: '', items: [] }, guide: { notice: '', items: [] } };\n`,
+    egg: `export const promiliaEggData = { notice: 'MP 主包瘦身：孵化数据走云端 getCatalog 下发，离线回退不含', version: '', items: [] };\n`
   };
   return {
     name: 'qbxzs-promilia-supplement-swap',
@@ -173,11 +181,14 @@ function promiliaSupplementSwapPlugin() {
     resolveId(source, importer) {
       if (process.env.UNI_PLATFORM !== 'mp-weixin') return null;
       if (!SOURCES.has(source) || !importer || !/[\\/]data[\\/](catalog|content)\.js$/.test(importer)) return null;
-      return source.includes('p1-supplement') ? '\0qbxzs-empty-p1' : '\0qbxzs-empty-p3';
+      if (source.includes('p1-supplement')) return '\0qbxzs-empty-p1';
+      if (source.includes('p3-supplement')) return '\0qbxzs-empty-p3';
+      return '\0qbxzs-empty-egg';
     },
     load(id) {
       if (id === '\0qbxzs-empty-p1') return EMPTY.p1;
       if (id === '\0qbxzs-empty-p3') return EMPTY.p3;
+      if (id === '\0qbxzs-empty-egg') return EMPTY.egg;
       return null;
     }
   };

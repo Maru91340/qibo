@@ -286,8 +286,12 @@ export function imageSources(type, item, role = 'icon', fallbackIcon = '', optio
   const list = [...local, ...mapped, ...variants, original];
   // promilia 公测补齐条目（2026-11-29）：icon 为 promilia 直链，H5 热链可用；微信端
   // promilia 域名未入下载白名单，按目录类型映射云存储 detail-assets/<分类>/ 作首选候选档
+  // （egg 奇波蛋目录 2026-11-30：蛋图标同为 catalog-thumbs，落独立分类 images/detail-assets/奇波蛋/）
   if (typeof item === 'object' && /^https?:\/\/promilia\.wiki\//.test(String(item.icon || ''))) {
-    const promiliaCategory = { equipment: '装备', item: '物品', food: '美食', material: '物品', enemy: '敌人', book: '阅读物', guideWiki: '游戏教程', charWiki: '角色' }[type];
+    let promiliaCategory = { equipment: '装备', item: '物品', food: '美食', material: '物品', enemy: '敌人', book: '阅读物', guideWiki: '游戏教程', charWiki: '角色', egg: '奇波蛋' }[type];
+    // P1 物品目录里的奇波蛋薄卡（id 前缀 promilia-item-egg-）：图标落独立 奇波蛋/ 云目录，
+    // 不修正会先请求 物品/ 404 再降级热链（孵化目录 type=egg 由映射表直接命中）
+    if (type === 'item' && /^promilia-item-egg-/.test(String(item.id || ''))) promiliaCategory = '奇波蛋';
     if (promiliaCategory && DETAIL_ASSETS_PREFIX) {
       list.unshift(cloudDetailAsset(item.icon, promiliaCategory));
     }

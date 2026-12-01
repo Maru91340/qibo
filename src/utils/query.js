@@ -90,7 +90,9 @@ export const SEARCHABLE_CATALOGS = [
   { type: 'building', label: '建筑', detailPath: '/pages/building/detail' },
   { type: 'achievement', label: '成就', detailPath: '' },
   { type: 'region', label: '地区', detailPath: '/pages/region/detail' },
-  { type: 'affix', label: '战斗词条', detailPath: '' }
+  { type: 'affix', label: '战斗词条', detailPath: '' },
+  // 孵化查询（2026-11-30）：奇波蛋按名称/孵化结论可搜
+  { type: 'egg', label: '奇波蛋', detailPath: '/pages/hatch/detail' }
 ];
 
 function searchGeneric(items, kw) {

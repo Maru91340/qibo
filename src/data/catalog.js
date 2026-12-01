@@ -16,6 +16,10 @@ import { promiliaQiboSupplement } from './generated/promilia-qibo-supplement.js'
 import { promiliaP1Supplement } from './generated/promilia-p1-supplement.js';
 // promilia.wiki 公测 P3 补齐（2026-11-29，collect_promilia.py 自动生成）：阅读物 58 + 游戏教程 65
 import { promiliaP3Supplement } from './generated/promilia-p3-supplement.js';
+// 奇波蛋孵化查询数据（2026-11-30，collect_promilia.py --board egg 自动生成）：
+// 94 枚蛋的分档池/候选奇波概率/获取途径，独立 egg schema（normalizeEgg）；
+// MP 构建经 promiliaSupplementSwapPlugin 换空模块，数据走云端 getCatalog('egg') 下发
+import { promiliaEggData } from './generated/promilia-egg-data.js';
 // P1-0：源码引用全量图鉴；小程序/H5 构建时由 vite 插件替换为离线回退子集
 // （catalogs-bundled.json，见 vite.config.js），云端种子导出走 esbuild 携带全量。
 import generated from './generated/catalogs.json';
@@ -31,7 +35,7 @@ import { cloudDetailAsset, cloudWikiAsset } from './site-images.js';
 
 // 分类逻辑版本：映射表/归一规则变更时递增。客户端 getCatalog 用它判定云缓存新旧——
 // 只跟数据文件时间戳走的话，catalog.js 逻辑升级（如 R3-10、分类映射）不会被旧缓存感知。
-const CATALOG_LOGIC_VERSION = 'v2-20261120';
+const CATALOG_LOGIC_VERSION = 'v3-20261130';
 export const CATALOG_VERSION = `builtin-${CATALOG_LOGIC_VERSION}-${generated.generatedAt || '1'}`;
 
 // —— P2：物品两级分类（对齐 BWIKI 物品导航与竞品种类筛选）——
@@ -536,7 +540,9 @@ export const bundledCatalog = {
     return { ...payload, items: payload.items.concat(promiliaP3Supplement.book.items.filter((item) => !seen.has(item.name))) };
   })(),
   region: regionCatalog,
-  affix: affixCatalog
+  affix: affixCatalog,
+  // 孵化查询：奇波蛋分档池/候选概率/获取途径（promilia-egg-data，MP 离线为空回退、云端下发）
+  egg: promiliaEggData.items && promiliaEggData.items.length ? promiliaEggData : EMPTY
 };
 
 // P2：供 catalog-list 两级类别弹层使用（大组顺序/配色 + 子类→大组判定）

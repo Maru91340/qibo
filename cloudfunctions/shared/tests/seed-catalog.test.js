@@ -258,3 +258,70 @@ test('external errors expose stable codes without internal messages', () => {
   assert.deepEqual(response, { code: 'SEED_FAILED', message: 'Catalog operation failed.' });
   assert.equal(JSON.stringify(response).includes('database secret details'), false);
 });
+
+test('validateManifestShape accepts manifests from an era with fewer catalog types (egg migration)', () => {
+  // 2026-11-30 加 egg（19 类）前的现行 manifest 只有 18 类：按自身类型集校验必须通过，
+  // 按当前类表硬校验必须失败（否则「新增类型后的首次发布」必撞 HISTORY_CONFLICT）
+  const legacyTypes = CATALOG_TYPES.filter((type) => type !== 'egg');
+  const legacy = catalogFixture('legacy-18');
+  const trimmed = {};
+  for (const type of legacyTypes) trimmed[type] = legacy.manifest.content[type];
+  const legacyManifest = { ...legacy.manifest, version: versionOf(trimmed, legacyTypes), content: trimmed };
+
+  seed._test.validateManifestShape(legacyManifest, 'HISTORY_CONFLICT', Object.keys(legacyManifest.content));
+  assert.throws(() => seed._test.validateManifestShape(legacyManifest, 'HISTORY_CONFLICT'), { code: 'HISTORY_CONFLICT' });
+});
+
+test('publish over a pre-egg manifest backfills its history and adds the new type', async () => {
+  // 2026-11-30 线上实测：现行 manifest 为 18 类旧结构时首发 egg 报 HISTORY_CONFLICT。
+  // publish 对 current 的历史补写走 sameHistory → 必须按旧 manifest 自身类型集容错。
+  const legacyTypes = CATALOG_TYPES.filter((type) => type !== 'egg');
+  const legacy = catalogFixture('legacy-18');
+  const trimmed = {};
+  for (const type of legacyTypes) trimmed[type] = legacy.manifest.content[type];
+  const legacyManifest = { ...legacy.manifest, version: versionOf(trimmed, legacyTypes), content: trimmed };
+  const db = fakeDb(initialState(legacyManifest, { [legacyManifest.version]: legacyManifest }, legacy.snapshots));
+
+  // bundledSeed() 直接返回内容表；publish 内部会再 normalizeContent（normalizeMeta/
+  // normalizeEgg 均接受此最小合法形状）。unusedSha 声明仅示意 fixture 哈希来源。
+  const stubBundled = () => ({
+    // publish 循环无条件先归一 element（ordered = ['element', ...types]），stub 必须携带
+    element: {
+      elements: [
+        { key: 'flame', name: '火', label: '火', color: '#ff5b5b', tint: '#ffeaea' },
+        { key: 'unknown', name: '?', label: '无', color: '#8a93a8', tint: '#f2f4f9' }
+      ],
+      counters: {}
+    },
+    meta: { sections: [{ key: 'qibo', title: '奇波图鉴', desc: 'x', icon: 'smile', path: '/pages/qibo/list', accent: '#2f6bff' }] },
+    egg: {
+      notice: 'n',
+      version: '1',
+      items: [{
+        id: 'egg-20004001',
+        name: '苗鸡蛋',
+        category: '指定宠蛋',
+        branches: [{ key: 'kipopool4', label: '常规池', poolId: '2003', percent: 100, candidates: [{ id: '500023', name: '苗鸡', percent: 100, within: 100 }] }],
+        sources: [],
+        verified: true
+      }]
+    }
+  });
+  const result = await seed._test.execute(
+    db,
+    // 与线上发布事件同构：source='bundled' 时读函数自带 bundled.json（stub 替身）
+    { action: 'publish', source: 'bundled', expectedVersion: legacyManifest.version },
+    { runId: 'seed-migration', bundledSeed: stubBundled }
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'published');
+  assert.equal(result.previousVersion, legacyManifest.version);
+  assert.equal(result.counts.egg, 1);
+  const published = db.row(COLLECTIONS.manifests, MANIFEST_ID);
+  assert.ok(published.content.egg, 'manifest gains the egg pointer');
+  // 旧版本历史保留，新版本历史落库，manifest 指针前移
+  assert.ok(db.row(COLLECTIONS.manifestHistory, legacyManifest.version));
+  assert.ok(db.row(COLLECTIONS.manifestHistory, result.version));
+  assert.equal(published.version, result.version);
+});

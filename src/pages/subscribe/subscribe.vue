@@ -75,6 +75,65 @@ import { subscribeTopics } from '@/data/content.js';
 
 const STORAGE_KEY = 'qbxzs:subscribe';
 const topics = subscribeTopics;
+// ============================================================================
+// 订阅消息推送 · 现状与实施备忘（2026-12-01 分析，功能暂搁置，待审核版发布后再做）
+// ----------------------------------------------------------------------------
+// 【一、身份机制：为什么不能照抄普通小程序的 openid 写法】
+// 本项目的云开发环境是「跨应用共享」模式：
+//   - 使用方（本小程序）：wx76c07a501ca942a0
+//   - 资源方（云环境宿主）：wx175a2a7772b2640c，环境 cloud1-d7gx1tocd9762a9ba
+//   - 证据：src/config/cloud.js 的 CLOUD_RESOURCE_APP_ID / CLOUD_ENV_ID，
+//     src/services/cloud.js 用 new Cloud({ resourceAppid, resourceEnv }) 跨应用调用（wx 云服务）。
+// 微信官方机制（跨账号环境共享下的云调用）：
+//   - 资源方云函数里 getWXContext().OPENID 拿不到「使用方用户」的 openid（为空或属于资源方体系）；
+//   - 使用方真实身份在 getWXContext().FROM_OPENID，使用方 appid 在 FROM_APPID；
+//   - 下发订阅消息必须以使用方身份调用：
+//       cloud.openapi({ appid: 'wx76c07a501ca942a0' }).subscribeMessage.send({
+//         touser: cloud.getWXContext().FROM_OPENID, templateId, data, page,
+//         miniprogram_state: 'developer' | 'trial' | 'formal'
+//       })
+//     不指定 appid 会用资源方身份发，报 40003 invalid openid（社区已验证的坑）。
+//   - ocrGacha 早就踩过这个坑：index.js:587 用 openid || clientAnonId 做限额，
+//     analysis.vue:296 的 getClientAnonId() 是本地 anon-<时间戳>-<随机> 匿名安装 ID，
+//     只按「安装」维度稳定（清缓存/换设备会变），不是系统设备号，也不是按人。
+//     订阅消息不能用这种兜底：touser 必须是真实 openid，否则接口直接拒绝。
+//   - 定时触发器（syncOrderBoard 那类）没有用户调用上下文，FROM_OPENID 是空的，
+//     所以「定时推送」不能靠触发时取身份，必须在用户授权那一刻把 openid 存进库。
+//
+// 【二、一次性订阅的硬约束】
+// 后台模板是一次性订阅：用户点一次 requestSubscribeMessage 授权 = 1 条下发额度。
+// 没有授权记录，云函数也发不出去（43101）。额度在微信服务端，本项目的库只能做辅助计数。
+// 因此「不进小程序页面、纯后台发测试消息」做不到——至少要有一个用户点授权的入口。
+//
+// 【三、当前状态 / 缺什么】
+//   - SUBSCRIBE_TEMPLATE_IDS 为空：请求授权的接口现在点也不会生效，只是本地记录。
+//   - 没有订阅关系表：服务端不知道谁订阅了什么，无法下发。
+//   - 没有下发云函数：全项目搜不到 subscribeMessage.send 调用。
+//   - 没有用户 openid 的入库链路（授权时拿 FROM_OPENID 存库）。
+//   - config.json 的 openapi 权限目前只有 ocr.printedText，下发函数要加 subscribeMessage.send。
+//
+// 【四、测试计划（等用户给模板 ID + 字段 key/类型后执行）】
+//   1) 用户从公众平台「订阅消息 → 我的模板」复制可用的模板 ID（确认是在 wx76c07a501ca942a0 申请的）；
+//      同时抄下每个字段的 key 和类型（thing1 / number2 / date3 / phrase4 等），data 的 key 必须一字不差。
+//   2) 新建 sendTestSubscribe 云函数：
+//      cloud.openapi({ appid: 'wx76c07a501ca942a0' }).subscribeMessage.send({
+//        touser: FROM_OPENID, templateId, data, page: 'pages/index/index',
+//        miniprogram_state: 'developer'（真机预览）/ 'trial'（体验版）/ 'formal'（正式版）
+//      })
+//   3) 建一个独立的临时测试页（不挂正式导航、测完删除），一个按钮调
+//      requestSubscribeMessage({ tmplIds: [模板ID] }) 授权，再调测试云函数发送。
+//   4) 开发者工具真机预览扫码 → 点按钮授权 → 消息进微信「服务通知」。
+//      授权一次只能发一条，再测要再点一次授权。
+//
+// 【五、正式接入建议（审核版发布后再做）】
+//   - 先做最小闭环：只接「涨幅变动通知」一个模板 + 「今日主题日报」一个订阅项，
+//     跑通 授权 → 上云 → 定时下发 → 扣额度，再考虑「指定商品到价」第二个模板。
+//   - 订阅关系表字段：openid（FROM_OPENID）、模板 ID、订阅项、关注商品、期望价、
+//     剩余额度（本地估算，真实额度在微信侧）、updatedAt。
+//   - 下发时机挂在 syncOrderBoard 之后：同步完读订阅表，匹配主题变化/商品价格，有额度就发。
+//   - 订阅页要显示剩余额度，为 0 时引导用户重新授权（参考洛克精灵工坊的做法）。
+//   - 文案避开「金币自由」这类诱导话术，用「今日行情，仅供参考」；微信内不做转发领福利。
+// ============================================================================
 // P2-2 订阅消息接线（2026-11-04）：在微信公众平台-订阅消息申请模板后，把模板 ID 填入
 // 该数组即可（最多 3 条/次请求），无需再改任何逻辑；为空时保持「本地记录」优雅降级。
 const SUBSCRIBE_TEMPLATE_IDS = [];

@@ -3,10 +3,12 @@ import { CATALOG_FUNCTIONS } from '../config/cloud.js';
 import { applyStation2Overlay, bundledCatalog, CATALOG_VERSION } from '../data/catalog.js';
 import { officialItems } from '../utils/catalog-view.js';
 
+// P2 孵化查询（2026-11-30）新增 'egg'：奇波蛋孵化概率（与 cloudfunctions/shared/constants.js
+// 保持一致；check.mjs 按单行数组比对，勿在数组内写注释）
 export const CATALOG_TYPES = [
   'meta', 'element', 'qibo', 'character',
   'spirit', 'item', 'equipment', 'material', 'food', 'fishing', 'enemy',
-  'dungeon', 'building', 'achievement', 'region', 'affix', 'guide', 'book'
+  'dungeon', 'building', 'achievement', 'region', 'affix', 'guide', 'book', 'egg'
 ];
 const CACHE_KEY = 'qbxzs:catalog-cache';
 const UPDATE_EVENT = 'catalog:updated';

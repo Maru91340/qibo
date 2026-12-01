@@ -449,6 +449,86 @@ function normalizeEntries(payload) {
   };
 }
 
+// 孵化查询（egg，2026-11-30）：奇波蛋孵化结构独立于通用 entries schema——
+// 分档池 branches（候选奇波/概率）与获取途径 sources 是嵌套对象，通用白名单会整块剥掉。
+// 概率口径（promilia notice 原文随数据顶层下发）：客户端配置基础概率 = 分档池概率 × 池内
+// 比例，非实测。候选奇波不存图标/图鉴 id：页面按名称 join qibo 目录解析（零新增图片）。
+function normalizeEggBranches(value, field) {
+  const list = listOf(value, field);
+  if (list.length > 3) invalid(`${field} exceeds 3 entries`, field);
+  return list.map((branch, index) => {
+    const branchField = `${field}[${index}]`;
+    if (!isObject(branch)) invalid(`${branchField} must be an object`, branchField);
+    const candidates = listOf(branch.candidates || [], `${branchField}.candidates`);
+    if (candidates.length > 40) invalid(`${branchField}.candidates exceeds 40 entries`, branchField);
+    return {
+      key: text(branch.key || '', 20, `${branchField}.key`),
+      label: text(branch.label || '', 12, `${branchField}.label`, { required: false }),
+      poolId: text(branch.poolId || '', 12, `${branchField}.poolId`, { required: false }),
+      percent: Number(branch.percent) || 0,
+      candidates: candidates.map((cand, candIndex) => {
+        const candField = `${branchField}.candidates[${candIndex}]`;
+        if (!isObject(cand)) invalid(`${candField} must be an object`, candField);
+        return {
+          id: text(cand.id || '', 12, `${candField}.id`, { required: false }),
+          name: text(cand.name, LIMITS.name, `${candField}.name`),
+          percent: Number(cand.percent) || 0,
+          within: Number(cand.within) || 0
+        };
+      })
+    };
+  });
+}
+
+function normalizeEggSources(value, field) {
+  const list = listOf(value, field);
+  if (list.length > 12) invalid(`${field} exceeds 12 entries`, field);
+  return list.map((row, index) => {
+    const rowField = `${field}[${index}]`;
+    if (!isObject(row)) invalid(`${rowField} must be an object`, rowField);
+    return {
+      kind: text(row.kind || '', 12, `${rowField}.kind`, { required: false }),
+      title: text(row.title || '', 30, `${rowField}.title`, { required: false }),
+      desc: text(row.desc || '', 200, `${rowField}.desc`, { required: false })
+    };
+  });
+}
+
+function normalizeEgg(payload, context = {}) {
+  const items = listOf(payload.items, 'items').map((item, index) => {
+    const field = `items[${index}]`;
+    if (!isObject(item)) invalid(`${field} must be an object`, field);
+    return {
+      id: text(item.id, LIMITS.id, `${field}.id`).toLowerCase(),
+      name: text(item.name, LIMITS.name, `${field}.name`),
+      category: text(item.category, 20, `${field}.category`),
+      rarity: text(item.rarity || '', 20, `${field}.rarity`, { required: false }),
+      // 数字星级（2026-11-30 补）：客户端排序/星标直接用，缺省回 0（页面另有 parseInt(rarity) 兜底）
+      stars: Number(item.stars) || 0,
+      element: text(item.element || '', 12, `${field}.element`, { required: false }),
+      elementName: text(item.elementName || '', 12, `${field}.elementName`, { required: false }),
+      icon: text(item.icon || '', 200, `${field}.icon`, { required: false }),
+      summary: text(item.summary || '', LIMITS.text, `${field}.summary`, { required: false }),
+      outcome: text(item.outcome || '', 40, `${field}.outcome`, { required: false }),
+      desc: text(item.desc || '', LIMITS.longText, `${field}.desc`, { required: false }),
+      tags: stringList(item.tags || [], `${field}.tags`, { max: 8, itemMax: 20 }),
+      hatchTime: text(item.hatchTime || '', 20, `${field}.hatchTime`, { required: false }),
+      hatchCost: text(item.hatchCost || '', 20, `${field}.hatchCost`, { required: false }),
+      branches: normalizeEggBranches(item.branches || [], `${field}.branches`),
+      sources: normalizeEggSources(item.sources || [], `${field}.sources`),
+      verified: item.verified === true
+    };
+  });
+  if (!items.length) invalid('catalog needs at least one item', 'items');
+  uniqueIds(items, 'items');
+  checkElementKeys(items.map((item) => item.element).filter(Boolean), context.elementKeys, 'items');
+  return {
+    notice: text(payload.notice, LIMITS.notice, 'notice', { required: false }),
+    version: text(payload.version || '', 20, 'version', { required: false }),
+    items
+  };
+}
+
 const ENTRY_TYPES = ['spirit', 'item', 'equipment', 'material', 'food', 'fishing', 'enemy', 'dungeon', 'building', 'achievement', 'region', 'affix', 'guide', 'book'];
 
 const NORMALIZERS = {
@@ -456,6 +536,7 @@ const NORMALIZERS = {
   element: (payload) => normalizeElement(payload),
   qibo: (payload, context) => normalizeQibo(payload, context),
   character: (payload, context) => normalizeCharacter(payload, context),
+  egg: (payload, context) => normalizeEgg(payload, context),
   ...Object.fromEntries(ENTRY_TYPES.map((type) => [type, (payload) => normalizeEntries(payload)]))
 };
 
@@ -544,8 +625,12 @@ function splitSnapshotDocs(snapshot) {
   return { docs: chunkDocs.concat([main]), chunked: main.chunked };
 }
 
-function versionOf(content) {
-  const joined = CATALOG_TYPES.map((type) => `${type}:${content[type].sha256}`).join('|');
+// 类型集可传参：历史/回滚校验旧 manifest 时按其自身 keys 重算（2026-11-30 加 egg 后，
+// 新旧 CATALOG_TYPES 长度不同，按当前常量重算旧 manifest 版本必然失配 → HISTORY_CONFLICT）。
+// makeManifest 的 content 写入顺序 = CATALOG_TYPES 顺序，Object.keys 逐出同一顺序，哈希一致。
+function versionOf(content, types) {
+  const list = types || CATALOG_TYPES;
+  const joined = list.map((type) => `${type}:${content[type].sha256}`).join('|');
   return hashPayload({ joined }).slice(0, 16);
 }
 

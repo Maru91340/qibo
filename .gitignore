@@ -45,3 +45,6 @@ ocr-samples/
 # 注意：assets/cloud-missing/ 下 2026-11-28 前的文件已被 git 跟踪，本规则只拦「新增」文件；
 # 历史图片是否批量 untrack 移出仓库（git rm -r --cached，会产生大变更提交），需用户单独确认。
 assets/cloud-missing/promilia-*/
+
+# AI 工具本地笔记（不入库）
+.workbuddy/
