@@ -2,7 +2,8 @@
 
 // 云函数：抽卡截图 OCR 识别 + 持久化抽卡分析记录。
 // action（默认 ocr，兼容旧调用 { fileID }）：
-//   ocr        : 传 fileID，返回聚类文本行 lines（微信 openapi.ocr.printedText）
+//   ocr        : 传 fileID，返回聚类文本行 lines + 行中心坐标 lineCy（微信 openapi.ocr.printedText）。
+//                同一行同段文字重复返回的块会在出口去重，否则一行会变两条记录（抽数虚高）。
 //   save       : 传 uid + records（可选 fileIds 截图清单），文档型去重合并写入 gacha_analysis（doc id = uid），
 //                并把合并后全量记录回写 SQL 型数据库 gacha_record（INSERT IGNORE 幂等，存量大文档随保存自愈迁移）
 //   load       : 传 uid，返回该 UID 已持久化的记录（文档型 ∪ SQL 合并去重，SQL 优先）
@@ -27,6 +28,10 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 // 名称命中名单的记录一律以名单为准——OCR 常把小字号「(N星)」误读（三星灵子被存成五星，好运值虚高），
 // save/load 时按名称归一，可自动清洗旧版入库的脏数据。
 const { RARITY_BY_NAME } = require('./rarity-map.js');
+// OCR 名字误读别名（scripts/gen-name-alias.mjs 由前端 name-alias.js 生成，两端同口径）：
+// 名单外名字先按别名纠回官方名，再查稀有度——名字归一后去重键跟着归一，历史重复会自然收敛。
+const { NAME_ALIAS } = require('./name-alias.js');
+const { blocksToLines } = require('./ocr-lines.js');
 const sqlLayer = require('./sql.js');
 
 const COLLECTION = 'gacha_analysis';
@@ -96,6 +101,12 @@ function rosterToRarityMap(roster) {
 async function resolveRarityMap() {
   const roster = await sqlLayer.loadRoster();
   return roster ? rosterToRarityMap(roster) : RARITY_BY_NAME;
+}
+
+// 别名表：静态表打底，SQL 云控（gacha_roster.alias，DBX 补一行 5 分钟生效）覆盖同名项。
+// 云控优先是为了出新卡后不用发版；静态表兜底是为了 SQL 未启用时（当前线上）也能纠偏。
+function aliasOf(roster) {
+  return Object.assign({}, NAME_ALIAS, (roster && roster.alias) || {});
 }
 
 // 稀有度纠偏：名称在官方名单里的记录一律以名单为准（同名卡牌稀有度固定，OCR 数字不可信）。
@@ -227,42 +238,20 @@ async function recognize(fileID, quotaKey) {
     return response(50001, (err && (err.errMsg || err.message)) || 'OCR 识别失败', null);
   }
 
-  const detections = (ocrRes && ocrRes.items) || [];
-  const blocks = detections
-    .map((d) => {
-      const p = d.pos || {};
-      const top = (p.left_top && p.left_top.y) || 0;
-      const bottom = (p.right_bottom && p.right_bottom.y) || 0;
-      const left = (p.left_top && p.left_top.x) || 0;
-      const text = String(d.text || '').trim();
-      return { text, left, cy: (top + bottom) / 2, h: Math.max(1, bottom - top) };
-    })
-    .filter((b) => b.text);
-  console.log('[ocrGacha] 过滤空文本后有效文字块 = ' + blocks.length);
-
-  blocks.sort((a, b) => a.cy - b.cy);
-  // 按行聚类：以「行首块」为锚做纵向重叠判定。不能用运行均值当行锚——
-  // 均值会被后并入的块持续拉低，阈值又随最高块放大，整页会一路“漂移”并成一行（前端拿到 x 排序的乱序长串）。
-  const rows = [];
-  for (const b of blocks) {
-    const last = rows[rows.length - 1];
-    // 与锚块纵向重叠 ≥ 较矮者一半，或中心距 ≤12px，视为同一行
-    const overlap = last
-      ? Math.min(last.cy + last.h / 2, b.cy + b.h / 2) - Math.max(last.cy - last.h / 2, b.cy - b.h / 2)
-      : 0;
-    if (last && (Math.abs(b.cy - last.cy) <= 12 || overlap >= Math.min(last.h, b.h) * 0.5)) {
-      last.items.push(b);
-      last.h = Math.max(last.h, b.h);
-    } else {
-      rows.push({ cy: b.cy, h: b.h, items: [b] });
-    }
+  // 文字块去重 + 按行聚类（ocr-lines.js，可单测）：同一行同一段文字被 OCR 返回两次会让一行变两条记录，
+  // 是「同一张卡在一张图里出现多条、抽数虚高」的根因，在识别出口这里就挡掉。
+  const { lines, lineCy, dropped } = blocksToLines((ocrRes && ocrRes.items) || []);
+  if (dropped.length) {
+    console.log('[ocrGacha] 重复文字块去重 ' + dropped.length + ' 个：' +
+      dropped.slice(0, 5).map((b) => b.text + '@' + Math.round(b.cy)).join(' / '));
   }
-  const lines = rows.map((r) => r.items.sort((a, b) => a.left - b.left).map((i) => i.text).join(' '));
-  console.log('[ocrGacha] 按行聚类完成，共 ' + lines.length + ' 行，返回给前端：', JSON.stringify(lines));
+  // 行坐标一并打日志：日后回放历史截图清洗数据时，行号（row）能按同一口径复算
+  console.log('[ocrGacha] 按行聚类完成，共 ' + lines.length + ' 行，lineCy = ' + JSON.stringify(lineCy) +
+    '，返回给前端：', JSON.stringify(lines));
 
   if (quotaKey && quota) await ocrQuotaInc(quota.id); // 识别成功才计数
 
-  return response(0, 'success', { lines, count: lines.length });
+  return response(0, 'success', { lines, lineCy, count: lines.length });
 }
 
 // ── 读取某 UID 的持久化记录：文档型 ∪ SQL 合并（同键 SQL 优先），统一纠偏后返回 ──
@@ -272,15 +261,16 @@ async function loadRecords(uid) {
   const res = await db.collection(COLLECTION).doc(uid).get().catch(() => ({ data: null }));
   const docRecords = (res && res.data && Array.isArray(res.data.records)) ? res.data.records : [];
   const sqlRecords = (await sqlLayer.selectByUid(uid)) || [];
-  const rarityByName = await resolveRarityMap();
-  const aliasMap = (await sqlLayer.loadRoster());
+  const roster = await sqlLayer.loadRoster();
+  const rarityByName = roster ? rosterToRarityMap(roster) : RARITY_BY_NAME;
+  const alias = aliasOf(roster);
   const map = new Map();
   docRecords.forEach((r) => {
-    const c = correctRecord(r, rarityByName, aliasMap ? aliasMap.alias : null);
+    const c = correctRecord(r, rarityByName, alias);
     if (c && c.name) map.set(dedupKey(c), c);
   });
   sqlRecords.forEach((r) => {
-    const c = correctRecord(r, rarityByName, aliasMap ? aliasMap.alias : null);
+    const c = correctRecord(r, rarityByName, alias);
     if (c && c.name) map.set(dedupKey(c), c); // 同键覆盖：SQL 行带 nameConfirmed 等新字段，优先
   });
   return sortRecords(Array.from(map.values()));
@@ -332,9 +322,9 @@ async function actionSave(uid, incoming, openid, fileIds) {
   // existing 已在 loadRecords 内纠偏并合并了 SQL∪文档；incoming 入库前按最新名单纠偏。
   // 纠偏会让旧脏数据（如 命土|5星）的键变成 命土|3星，与本次正确解析的记录自然去重合并，云端随之收敛。
   const existing = await loadRecords(uid);
-  const rarityByName = await resolveRarityMap();
-  const aliasMap = (await sqlLayer.loadRoster());
-  const alias = aliasMap ? aliasMap.alias : null;
+  const roster = await sqlLayer.loadRoster();
+  const rarityByName = roster ? rosterToRarityMap(roster) : RARITY_BY_NAME;
+  const alias = aliasOf(roster);
   const map = new Map();
   existing.forEach((r) => map.set(dedupKey(r), r));
   let added = 0;
@@ -387,9 +377,9 @@ async function actionMigrateToSql(token, opts) {
   const pageSize = Math.max(1, Math.min(Number(opts && opts.pageSize) || 30, 200));
   const res = await db.collection(COLLECTION).skip(skip).limit(pageSize).get().catch(() => ({ data: null }));
   const list = (res && res.data) || [];
-  const rarityByName = await resolveRarityMap();
-  const aliasMap = (await sqlLayer.loadRoster());
-  const alias = aliasMap ? aliasMap.alias : null;
+  const roster = await sqlLayer.loadRoster();
+  const rarityByName = roster ? rosterToRarityMap(roster) : RARITY_BY_NAME;
+  const alias = aliasOf(roster);
   const perUid = [];
   const buffer = [];
   for (const doc of list) {
@@ -438,9 +428,9 @@ async function actionExportAll(token, opts) {
   const pageSize = Math.max(1, Math.min(Number(opts && opts.pageSize) || 50, 200));
   const res = await db.collection(COLLECTION).skip(skip).limit(pageSize).get().catch(() => ({ data: null }));
   const list = (res && res.data) || [];
-  const rarityByName = await resolveRarityMap();
-  const aliasMap = (await sqlLayer.loadRoster());
-  const alias = aliasMap ? aliasMap.alias : null;
+  const roster = await sqlLayer.loadRoster();
+  const rarityByName = roster ? rosterToRarityMap(roster) : RARITY_BY_NAME;
+  const alias = aliasOf(roster);
   const docs = list.map((doc) => ({
     uid: doc.uid,
     records: (Array.isArray(doc.records) ? doc.records : []).map((r) => correctRecord(r, rarityByName, alias)).filter((r) => r && r.name)

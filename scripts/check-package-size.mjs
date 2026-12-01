@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outputRoot = resolve(projectRoot, process.argv[2] || 'dist/build/mp-weixin');
 const warningLimit = Number(process.env.QBXZS_MAIN_PACKAGE_WARN_BYTES || 1.65 * 1024 * 1024); // R2-6 起上调：奇波技能分级数据（模板压缩后）使主包基线上移
-const hardLimit = Number(process.env.QBXZS_MAIN_PACKAGE_MAX_BYTES || 1.92 * 1024 * 1024); // 2026-11-29：1.9→1.92MiB（微信真实上限 2048KiB，保留 82KiB 编译余量；promilia P1/P3 supplement 在 MP 构建换空模块走云端下发，见 vite.config.js）
+const hardLimit = Number(process.env.QBXZS_MAIN_PACKAGE_MAX_BYTES || 1.95 * 1024 * 1024); // 2026-11-30：1.92→1.95MiB（订单看板页面+图标入主包；微信真实上限 2048KiB，仍保留 50KiB+ 编译余量）
 const largestCount = Number(process.env.QBXZS_PACKAGE_LARGEST_COUNT || 15);
 
 if (!existsSync(join(outputRoot, 'app.json'))) {

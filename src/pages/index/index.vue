@@ -169,10 +169,10 @@
       </view>
     </view>
 
-    <!-- 玩家交流群卡片：云控显示（getHomeConfig.qqGroup.enabled）。
-         审核版本云函数开关关闭 → 本区块不渲染；过审后改云函数配置重新部署即显示，无需发版。
-         定位为「玩家交流群」，与页脚第三方声明一致，避免任何官方暗示。 -->
-    <view v-if="qqGroup" class="qq-card">
+    <!-- 玩家交流群卡片：审核期整体隐藏（导流到站外QQ群易被判违规）。
+         SHOW_QQ_GROUP=false 时本区块不渲染；过审后把该常量改为 true 即恢复，
+         仍受云控 getHomeConfig.qqGroup.enabled 与拉取结果二次约束。 -->
+    <view v-if="SHOW_QQ_GROUP && qqGroup" class="qq-card">
       <view class="qq-card__head">
         <text class="qq-card__title">{{ qqGroup.title }}</text>
         <text class="qq-card__tag">QQ</text>
@@ -284,17 +284,22 @@ const NAV_SHORT_TITLES = {
   beast: '凶兽生态', tutorial: '教程合集', guide: '玩法指南', versus: '奇波对决',
   story: '剧情读物', ridu: '日渡尘影', wallpaper: '壁纸画廊', codes: '兑换码',
   rebate: '充值返利', explore: '地图探索', subscribe: '订阅偏好', wiki: '奇波百科',
-  settings: '设置'
+  settings: '设置', orderBoard: '订单看板'
 };
+// 2026-11-30：热门页「订单看板」替换原「装备」入口（带 New）；装备移入资料页替换「日渡尘影」；
+// 日渡尘影移入其他页、置于「设置」之前。每页仍 4×2，热门 8 格不变。
 const NAV_PAGES = [
-  { key: 'main', title: '热门', itemKeys: ['qibo', 'character', 'spirit', 'equipment', 'item', 'codes'] },
-  { key: 'collect', title: '资料', itemKeys: ['material', 'food', 'fishing', 'achievement', 'evolution', 'region', 'ridu', 'story'] },
-  { key: 'tool', title: '工具', itemKeys: ['team', 'element', 'compare', 'cultivation', 'pity', 'simulator', 'affix', 'favorites'] },
+  // 孵化查询（2026-11-30）入热门页顶 codes 的位置；codes 挪去工具页（New 角标随之转移）
+  { key: 'main', title: '热门', itemKeys: ['qibo', 'character', 'spirit', 'orderBoard', 'item', 'hatch'] },
+  { key: 'collect', title: '资料', itemKeys: ['material', 'food', 'fishing', 'achievement', 'evolution', 'region', 'equipment', 'story'] },
+  { key: 'tool', title: '工具', itemKeys: ['team', 'element', 'cultivation', 'pity', 'simulator', 'codes', 'affix', 'favorites'] },
   { key: 'content', title: '攻略', itemKeys: ['guide', 'tutorial', 'beast', 'versus', 'explore', 'station', 'wiki', 'wallpaper'] },
-  { key: 'service', title: '其他', itemKeys: ['enemy', 'dungeon', 'rebate', 'subscribe', 'settings'] }
+  { key: 'service', title: '其他', itemKeys: ['enemy', 'dungeon', 'compare', 'rebate', 'subscribe', 'ridu', 'settings'] }
 ];
-// 宫格右上角角标：兑换码 → New（本期上新）；抽卡模拟 / 抽卡分析 → Hot
-const NAV_BADGES = { codes: 'New', gacha: 'Hot', gachaOcr: 'Hot' };
+// 宫格右上角角标：兑换码 / 订单看板 → New（本期上新）；抽卡模拟 / 抽卡分析 → Hot
+const NAV_BADGES = { hatch: 'New', orderBoard: 'New', gacha: 'Hot', gachaOcr: 'Hot' };
+// 订单看板入口（2026-11-30）：固定 cell，不依赖云端 sections；图标由 qibo-titi-avatar-source.png 生成
+const ORDER_BOARD_CELL = { key: 'orderBoard', title: '订单看板', emoji: '📋', icon: '/static/icons/orderBoard.png', path: '/pages/order-board/order-board', ready: true };
 // 抽卡模拟：入口指向 pkg-gacha 分包（design/gacha-flow.html 迁移，2026-11-26 起）
 // 图标用 src/static/icons/gacha.png（星核图，2026-11-27 恢复；此前 icon 被清空回退成 emoji 🎰）
 const GACHA_CELL = { key: 'gacha', title: '抽卡模拟', emoji: '🎰', icon: '/static/icons/gacha.png', path: '/pkg-gacha/index', ready: true };
@@ -305,6 +310,8 @@ const navPage = ref(0);
 const navPages = computed(() => {
   const byKey = {};
   sections.value.forEach((item) => { byKey[item.key] = item; });
+  // 订单看板为固定入口（云端 meta 无此 key），注入后才会在热门页 itemKeys 命中
+  byKey.orderBoard = ORDER_BOARD_CELL;
   return NAV_PAGES
     .map((page) => {
       const cells = page.itemKeys
@@ -343,7 +350,7 @@ const ICON_KEYS = [
   'material', 'food', 'fishing', 'enemy', 'dungeon', 'building', 'achievement', 'region',
   'search', 'affix', 'station', 'favorites', 'compare', 'cultivation', 'pity', 'simulator',
   'beast', 'tutorial', 'guide', 'versus', 'story', 'ridu', 'wallpaper', 'codes',
-  'rebate', 'explore', 'subscribe', 'wiki', 'settings'
+  'rebate', 'explore', 'subscribe', 'wiki', 'settings', 'orderBoard', 'hatch'
 ];
 const SECTION_ICONS = Object.fromEntries(ICON_KEYS.map((key) => [key, `/static/icons/${key}.png`]));
 
@@ -356,7 +363,8 @@ const SECTION_EMOJI = {
   team: '🛡️', beast: '🐉', tutorial: '📚', guide: '🧭', story: '📜',
   versus: '⚡', ridu: '🌙', wallpaper: '🖼️', codes: '🎁', subscribe: '🔔',
   wiki: '📖', about: '💙', settings: '⚙️', compare: '⚖️', cultivation: '📈',
-  pity: '🎯', simulator: '🎲', rebate: '💰', explore: '🧭'
+  pity: '🎯', simulator: '🎲', rebate: '💰', explore: '🧭', orderBoard: '📋',
+  hatch: '🥚'
 };
 
 
@@ -436,6 +444,10 @@ function onCellTap(cell) {
 
 let unsubscribe = null;
 let offAppShow = null;
+// 审核期开关：false = 首页不渲染 QQ 群卡片（避免站外导流判定）；过审后改 true 即可恢复。
+// 云控 getHomeConfig.qqGroup.enabled 仍作为第二道开关，两者同时为 true 才显示。
+// 2026-12-01 小程序过审，置 true（云函数 qqGroup.enabled 已同步置 true 并部署）。
+const SHOW_QQ_GROUP = true;
 // 云控运营配置（玩家交流群入口）：onLoad 拉取一次即可，enabled=false 或拉取失败时保持 null 不渲染。
 const qqGroup = ref(null);
 function copyGroup() {

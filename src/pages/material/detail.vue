@@ -1,5 +1,12 @@
 <template>
-  <catalog-detail type="material" :id="id" list-path="/pages/material/list" accent="#00b3a4" />
+  <catalog-detail
+    type="material"
+    :id="id"
+    list-path="/pages/material/list"
+    accent="#00b3a4"
+    enhanced-head
+    rich-content
+  />
 </template>
 
 <script setup>

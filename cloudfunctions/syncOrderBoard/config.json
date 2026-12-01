@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "openapi": []
+  },
+  "timeout": 60,
+  "envVariables": {},
+  "triggers": [
+    {
+      "name": "syncOrderBoardDaily",
+      "type": "timer",
+      "config": "0 30 1 * * * *"
+    }
+  ]
+}

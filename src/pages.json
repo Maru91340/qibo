@@ -136,6 +136,24 @@
       }
     },
     {
+      "path": "pages/hatch/list",
+      "style": {
+        "navigationBarTitleText": "奇波小助手",
+        "mp-weixin": {
+          "usingComponents": {}
+        }
+      }
+    },
+    {
+      "path": "pages/hatch/detail",
+      "style": {
+        "navigationBarTitleText": "奇波小助手",
+        "mp-weixin": {
+          "usingComponents": {}
+        }
+      }
+    },
+    {
       "path": "pages/simulator/simulator",
       "style": {
         "navigationBarTitleText": "奇波小助手",
@@ -407,6 +425,15 @@
     },
     {
       "path": "pages/codes/codes",
+      "style": {
+        "navigationBarTitleText": "奇波小助手",
+        "mp-weixin": {
+          "usingComponents": {}
+        }
+      }
+    },
+    {
+      "path": "pages/order-board/order-board",
       "style": {
         "navigationBarTitleText": "奇波小助手",
         "mp-weixin": {

@@ -279,7 +279,10 @@ import { callCloudFunction, uploadCloudFile } from '@/services/cloud.js';
 import { shareCard } from '@/utils/share.js';
 import { cardArt } from './lib/cards.js';
 import { ART_ROLE, ART_SOUL } from './lib/pools.js';
-import { CATALOG } from './lib/rate.js';
+import { NAME_ALIAS } from './lib/name-alias.js';
+import {
+  POOL_NAMES, matchPoolId, canonName, canonRarity, normalizeTime, parseShot
+} from './lib/ocr-parse.js';
 import { showRewardedAd } from './lib/ad.js';
 
 const MAX_IMAGES = 30;
@@ -317,26 +320,8 @@ async function callOcrWithRetry(data) {
   }
 }
 
-// OCR 错字多且可能整屏聚成一行：以「名称(N星) 卡池名 时间」为锚点全局提取。
-// 捕获组：1=名称 2=星级 3=卡池名 4=时间；括号容忍全角（OCR 常把 () 识成 （））
-const OCR_ROW_RE = /([\u4e00-\u9fa5A-Za-z0-9]{1,10})\s*[（(]\s*(\d)\s*星\s*[）)]\s*([\u4e00-\u9fa5A-Za-z0-9]{2,10})\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/g;
-const POOL_IDS = {
-  '桃笺为契': 'limited-taojian',
-  '绯影入怀': 'limited-chanying',
-  '缠影入怀': 'limited-chanying', // OCR 错字兼容
-  '始源观测': 'beginner-shiyuan',
-  '恒常观测': 'standard-character',
-  '恒序观测': 'standard-spirit',
-  '灵子常驻': 'standard-spirit'
-};
-// 展示名以游戏内为准（与 pools.js 卡池名单一致）：灵子限定=绯影入怀，灵子常驻=恒序观测
-const POOL_NAMES = {
-  'limited-taojian': '桃笺为契',
-  'limited-chanying': '绯影入怀',
-  'beginner-shiyuan': '始源观测',
-  'standard-character': '恒常观测',
-  'standard-spirit': '恒序观测'
-};
+// OCR 文本解析全部在 ./lib/ocr-parse.js（纯函数：卡池归一、稀有度/名字纠偏、时间归一、行解析）。
+// 线上解析与「历史截图回放/存量清洗」共用同一份实现，避免两套规则各算一套结果。
 
 // 卡池展示顺序：限定角色 → 限定灵子 → 常驻 → 新手（新手固定最后）；无记录的卡池不出现
 const POOL_ORDER = { 'limited-taojian': 0, 'limited-chanying': 1, 'standard-character': 2, 'standard-spirit': 3, 'beginner-shiyuan': 4 };
@@ -358,66 +343,6 @@ function poolSubOf(poolId) {
 const POOL_UP = { 'limited-taojian': '涂山小玉', 'limited-chanying': '花之舞' };
 function isUpOf(item) {
   return Boolean(item && POOL_UP[item.poolId] && POOL_UP[item.poolId] === item.name);
-}
-
-function matchPoolId(name) {
-  if (POOL_IDS[name]) return POOL_IDS[name];
-  if (/为契|笺|桃/.test(name)) return 'limited-taojian';
-  if (/入怀|缠影|绯影/.test(name)) return 'limited-chanying';
-  if (/始源|新手/.test(name)) return 'beginner-shiyuan';
-  if (/恒常|常驻/.test(name)) return 'standard-character';
-  if (/观测|常社|常目|恒序/.test(name)) return 'standard-spirit';
-  return 'pool-' + name;
-}
-
-// OCR 错字归并：常见把「淳朴」识成「净朴」、日文「呪」与中文「咒」混用，避免卡面匹配不到
-const NAME_ALIAS = { '净朴之音': '淳朴之音', '禁呪': '禁咒', '屋娃娃': '屋嘟娃娃' };
-
-// 稀有度纠偏：OCR 常把小字号的「(N星)」识错（三星灵子被读成五星，好运值随之虚高）。
-// 卡池库 CATALOG（rate.js，源自 pools.js 官方名单）是权威：名字命中一律以库内稀有度为准，未命中才退回 OCR 数字。
-const CATALOG_RARITY = {};
-CATALOG.forEach((item) => { CATALOG_RARITY[item.name] = item.rarity; });
-
-// OCR 名字纠偏（丢字/误字，如「屋嘟娃娃」→「屋娃娃」）：未命中名单时，在同名稀有度的官方名单里
-// 做保守相似度匹配——最长公共子序列占比 ≥0.5 且显著优于第二名才纠，避免把无法确认的误读硬猜。
-function lcsRatio(a, b) {
-  const x = String(a || '');
-  const y = String(b || '');
-  if (!x || !y) return 0;
-  let prev = new Array(y.length + 1).fill(0);
-  for (let i = 1; i <= x.length; i += 1) {
-    const cur = [0];
-    for (let j = 1; j <= y.length; j += 1) {
-      cur[j] = x[i - 1] === y[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
-    }
-    prev = cur;
-  }
-  return prev[y.length] / Math.max(x.length, y.length);
-}
-
-function canonName(name, rarity) {
-  const real = NAME_ALIAS[name] || name;
-  if (CATALOG_RARITY[real] !== undefined) return real;
-  const candidates = Object.keys(CATALOG_RARITY).filter((n) => CATALOG_RARITY[n] === Number(rarity));
-  let best = '';
-  let bestScore = 0;
-  let second = 0;
-  candidates.forEach((n) => {
-    const score = lcsRatio(real, n);
-    if (score > bestScore) {
-      second = bestScore;
-      best = n;
-      bestScore = score;
-    } else if (score > second) {
-      second = score;
-    }
-  });
-  return bestScore >= 0.5 && bestScore - second >= 0.1 ? best : real;
-}
-
-function canonRarity(name, ocrRarity) {
-  const real = NAME_ALIAS[name] || name;
-  return CATALOG_RARITY[real] || Number(ocrRarity) || 0;
 }
 
 // 云端历史统一纠偏 + 按纠偏后的去重键重建：旧版已把三星灵子按五星入库，读取时归一，避免展示重复与统计虚高。
@@ -445,29 +370,6 @@ function recordArt(name) {
   const real = NAME_ALIAS[name] || name;
   const kind = ART_ROLE[real] ? '角色' : (ART_SOUL[real] ? '灵子' : '');
   return kind ? cardArt({ name: real, kind }) : '';
-}
-
-// 时间统一到时分秒：OCR 常见 '2026-11-26 20:29' → '2026-11-26 20:29:00'
-function normalizeTime(raw) {
-  const t = String(raw || '').replace(/\s+/g, ' ').trim();
-  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(t)) return t + ':00';
-  return t;
-}
-
-// 从 OCR 文字提取 UID：兼容 'UID 123456' / 'UID:123456' / 'UID：123456'
-function extractUid(lines) {
-  const text = (lines || []).join(' ');
-  const m = /UID\s*[:：]?\s*(\d{6,})/i.exec(text);
-  return m ? m[1] : '';
-}
-
-// 页脚页码：'3/4 UID ...' → { footPage: 3, pageTotal: 4 }（页 1 最新，页 2 更早）
-function extractFoot(lines) {
-  const text = (lines || []).join(' ');
-  let m = /(\d{1,2})\s*\/\s*(\d{1,2})\s*UID/i.exec(text);
-  if (!m) m = /(\d{1,2})\s*\/\s*(\d{1,2})/.exec(text);
-  if (!m) return { footPage: 0, pageTotal: 0 };
-  return { footPage: Number(m[1]), pageTotal: Number(m[2]) };
 }
 
 function makeRecord(raw, pageInfo, imgIndex) {
@@ -775,50 +677,26 @@ function setProgress(value, text) {
   progressText.value = text;
 }
 
-// 单张截图解析：一张截图=同一卡池，卡池名众数判定；附带 UID 与页脚
-function parseOcrLines(lines, imgIndex) {
-  const rows = [];
-  const unmatched = [];
-  console.log('[抽卡分析] 第 ' + imgIndex + ' 张开始解析，OCR 原始行数 = ' + (lines || []).length, lines);
-  (lines || []).forEach((raw) => {
-    const line = String(raw || '').replace(/\s+/g, ' ').trim();
-    OCR_ROW_RE.lastIndex = 0;
-    let match;
-    let lineMatched = 0;
-    while ((match = OCR_ROW_RE.exec(line)) !== null) {
-      lineMatched += 1;
-      const ocrRarity = Number(match[2]);
-      const rarity = canonRarity(match[1].trim(), ocrRarity);
-      if (rarity !== ocrRarity) {
-        console.log('[抽卡分析] 第 ' + imgIndex + ' 张稀有度纠偏：' + match[1].trim() + ' OCR=' + ocrRarity + '星 → 库内=' + rarity + '星');
-      }
-      rows.push({
-        name: match[1].trim(),
-        rarity,
-        poolHint: match[3].trim(),
-        time: match[4],
-        row: rows.length + 1
-      });
-      if (match[0].length === 0) OCR_ROW_RE.lastIndex += 1;
+// 单张截图解析：调 lib/ocr-parse 的 parseShot（纯函数，与历史数据清洗同源），再补卡池/页脚/图序落成记录。
+function parseOcrLines(lines, imgIndex, lineCy) {
+  const shot = parseShot(lines, lineCy);
+  console.log('[抽卡分析] 第 ' + imgIndex + ' 张卡池名投票 → ' + shot.poolName +
+    '，页脚 ' + shot.footPage + '/' + shot.pageTotal + '，UID ' + (shot.uid || '未识别'));
+  shot.duplicateLines.forEach((d) => {
+    console.log('[抽卡分析] 第 ' + imgIndex + ' 张丢弃重复行（OCR 把同一行返回两次）：' + String(d.line).slice(0, 60));
+  });
+  shot.hits.forEach((h) => {
+    if (h.rarity !== h.ocrRarity) {
+      console.log('[抽卡分析] 第 ' + imgIndex + ' 张稀有度纠偏：' + h.name + ' OCR=' + h.ocrRarity + '星 → 库内=' + h.rarity + '星');
     }
-    if (!lineMatched) unmatched.push(line);
   });
-
-  const tally = {};
-  rows.forEach((r) => {
-    const id = matchPoolId(r.poolHint);
-    tally[id] = (tally[id] || 0) + 1;
-  });
-  const poolIds = Object.keys(tally).sort((a, b) => tally[b] - tally[a]);
-  const poolId = poolIds[0] || 'pool-unknown';
-  const poolName = POOL_NAMES[poolId] || (poolId ? poolId.replace(/^pool-/, '') : '未识别卡池');
-  const pageInfo = extractFoot(lines);
-  const detectedUid = extractUid(lines);
-  console.log('[抽卡分析] 第 ' + imgIndex + ' 张卡池名投票：', tally, '→ 归入 ' + poolName + '，页脚 ' + pageInfo.footPage + '/' + pageInfo.pageTotal + '，UID ' + (detectedUid || '未识别'));
-
-  const records = rows.map((r) => makeRecord(Object.assign({}, r, { poolId, poolName }), pageInfo, imgIndex));
-  console.log('[抽卡分析] 第 ' + imgIndex + ' 张命中 ' + records.length + ' 条，未命中 ' + unmatched.length + ' 行', { 未命中行: unmatched });
-  return { records, uid: detectedUid };
+  const pageInfo = { footPage: shot.footPage, pageTotal: shot.pageTotal };
+  const records = shot.hits.map((h) => makeRecord(
+    Object.assign({}, h, { poolId: shot.poolId, poolName: shot.poolName }), pageInfo, imgIndex
+  ));
+  console.log('[抽卡分析] 第 ' + imgIndex + ' 张命中 ' + records.length + ' 条，未命中 ' +
+    shot.unmatched.length + ' 行', { 未命中行: shot.unmatched.map((u) => u.line) });
+  return { records, uid: shot.uid };
 }
 
 async function startAnalysis() {
@@ -849,8 +727,9 @@ async function startAnalysis() {
       }
       const data = await callOcrWithRetry({ action: 'ocr', fileID });
       const lines = (data && data.lines) || [];
-      console.log('[抽卡分析] 第 ' + imgIndex + ' 张 OCR 返回 ' + lines.length + ' 行', lines);
-      parsed.push(parseOcrLines(lines, imgIndex));
+      const lineCy = (data && data.lineCy) || null;
+      console.log('[抽卡分析] 第 ' + imgIndex + ' 张 OCR 返回 ' + lines.length + ' 行' + (lineCy ? '（含行坐标）' : '（旧版云函数，无行坐标）'), lines);
+      parsed.push(parseOcrLines(lines, imgIndex, lineCy));
     }
 
     const current = [];
@@ -895,7 +774,7 @@ async function startAnalysis() {
       console.log('[抽卡分析] ===== ③ 合并结果 ' + mergedRecords.value.length + ' 条（新增 ' + saveInfo.value.added + ' / 重复 ' + saveInfo.value.duplicates + '） =====', mergedRecords.value);
     }
 
-    console.log('[抽卡分析] ===== ④ 计算方式 ===== 去重键=时间(秒)|名称|稀有度；排序=时间降序→页脚页码升序→截图序号→行序；分池=单张截图一池（卡池名众数）；叠加=按 UID 读历史合并后写回。');
+    console.log('[抽卡分析] ===== ④ 计算方式 ===== 去重键=时间(秒)|名称|稀有度|页码|行序（+图序仅前端去重用）；行序按页内绝对行位，漏行留空档不前移；排序=时间降序→页脚页码升序→截图序号→行序；分池=单张截图一池（卡池名众数）；叠加=按 UID 读历史合并后写回。');
     console.log('[抽卡分析] ===== ⑤ 各卡池信息 =====', poolList.value);
     console.log('[抽卡分析] ===== ⑥ 观测运势评价 =====', verdict.value ? (verdict.value.title + '（指数 ' + verdict.value.score + '）· ' + verdict.value.tags.join(' / ')) : '（无）');
     console.log('[抽卡分析] ===== ⑦ 抽卡总结（按角色聚合五星，角标=重复数） =====', summaryRoles.value.map((r) => r.name + '×' + r.count + (r.dup ? '(角标' + r.dup + ')' : '')));

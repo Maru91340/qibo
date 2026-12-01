@@ -11,10 +11,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = readFileSync(join(projectRoot, 'src/pkg-gacha/lib/pools.js'), 'utf8');
 
-// pools.js 是无依赖 ESM：拷进临时 .mjs 直接 import（gen-rarity-map.mjs 同款做法，避免手抄漂移）
+// pools.js / name-alias.js 都是无依赖 ESM：拷进临时 .mjs 直接 import（gen-rarity-map.mjs 同款做法，避免手抄漂移）
 const tmp = mkdtempSync(join(tmpdir(), 'qbxzs-pools-'));
 writeFileSync(join(tmp, 'pools.mjs'), source);
 const pools = await import(pathToFileURL(join(tmp, 'pools.mjs')).href);
+writeFileSync(join(tmp, 'alias.mjs'), readFileSync(join(projectRoot, 'src/pkg-gacha/lib/name-alias.js'), 'utf8'));
+const { NAME_ALIAS } = await import(pathToFileURL(join(tmp, 'alias.mjs')).href);
 rmSync(tmp, { recursive: true, force: true });
 
 const groups = [
@@ -38,15 +40,37 @@ for (const [names, rarity, kind] of groups) {
 }
 
 const esc = (v) => String(v).replace(/\\/g, '\\\\').replace(/'/g, "''");
+
+// OCR 误读别名（源 src/pkg-gacha/lib/name-alias.js，与前端/云函数同口径）→ 按官方名归并成「别名1;别名2」
+const aliasOf = new Map();
+Object.entries(NAME_ALIAS).forEach(([variant, official]) => {
+  if (!rows.has(official)) throw new Error(`别名目标不在官方名单里：${variant} → ${official}`);
+  if (aliasOf.has(official)) aliasOf.get(official).push(variant);
+  else aliasOf.set(official, [variant]);
+});
+
 const values = [...rows.values()]
   .sort((a, b) => a.kind.localeCompare(b.kind, 'zh') || a.name.localeCompare(b.name, 'zh'))
-  .map((r) => `  ('${esc(r.name)}', ${r.rarity}, '${esc(r.kind)}', NULL)`);
+  .map((r) => {
+    const alias = aliasOf.get(r.name);
+    return `  ('${esc(r.name)}', ${r.rarity}, '${esc(r.kind)}', ${alias ? `'${esc(alias.join(';'))}'` : 'NULL'})`;
+  });
+
+// INSERT IGNORE 不会覆盖已存在的行，别名要单独 UPDATE 才能在已播种的库里生效（可重复执行）
+const aliasUpdates = [...aliasOf.entries()]
+  .sort((a, b) => a[0].localeCompare(b[0], 'zh'))
+  .map(([official, list]) => `UPDATE gacha_roster SET alias = '${esc(list.join(';'))}' WHERE name = '${esc(official)}';`);
+
 const out = `-- 自动生成，勿手改：node scripts/gen-gacha-roster-sql.mjs
--- 源：src/pkg-gacha/lib/pools.js 官方名单 + 限定池 UP（涂山小玉/花之舞），共 ${rows.size} 条。
+-- 源：src/pkg-gacha/lib/pools.js 官方名单（${rows.size} 条）+ 限定池 UP（涂山小玉/花之舞）
+--     + src/pkg-gacha/lib/name-alias.js OCR 误读别名（${aliasOf.size} 张卡、${Object.keys(NAME_ALIAS).length} 个变体）。
 -- INSERT IGNORE：重复执行安全；补录新卡或改稀有度用 REPLACE INTO / UPDATE（DBX 或控制台 SQL 编辑器）。
 INSERT IGNORE INTO gacha_roster (name, rarity, kind, alias) VALUES
 ${values.join(',\n')};
+
+-- 别名补录：INSERT IGNORE 不会更新已存在的行，这里单独 UPDATE，老库也能吃到最新别名（幂等）。
+${aliasUpdates.join('\n')}
 `;
 const outPath = join(projectRoot, 'docs', 'sql', 'gacha-roster-seed.sql');
 writeFileSync(outPath, out);
-console.log(`✔ 已生成 ${rows.size} 条名单 → ${outPath.slice(projectRoot.length + 1)}`);
+console.log(`✔ 已生成 ${rows.size} 条名单 / ${aliasOf.size} 张卡带别名 → ${outPath.slice(projectRoot.length + 1)}`);

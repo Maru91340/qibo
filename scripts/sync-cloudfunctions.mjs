@@ -9,12 +9,17 @@ const sharedRoot = join(sourceRoot, 'shared');
 const deployRoot = join(projectRoot, 'dist/cloudfunctions');
 
 const SHARED_FILES = readdirSync(sharedRoot).filter((file) => file.endsWith('.js'));
+// needsNodeModules：本地已装好依赖的函数，同步时把 node_modules 一起拷到 dist，
+// 避免开发者工具用「上传并部署（不安装依赖）」时云端缺模块（getOrderBoard 曾报 Cannot find module 'mysql2/promise'）。
 const FUNCTIONS = [
-  { name: 'getCatalog', needsSeed: false },
-  { name: 'seedCatalog', needsSeed: true },
-  { name: 'getHomeConfig', needsSeed: false },
-  { name: 'getHeroOverride', needsSeed: false },
-  { name: 'ocrGacha', needsSeed: false }
+  { name: 'getCatalog', needsSeed: false, needsNodeModules: false },
+  { name: 'seedCatalog', needsSeed: true, needsNodeModules: false },
+  { name: 'getHomeConfig', needsSeed: false, needsNodeModules: false },
+  { name: 'getHeroOverride', needsSeed: false, needsNodeModules: false },
+  { name: 'ocrGacha', needsSeed: false, needsNodeModules: false },
+  { name: 'getOrderBoard', needsSeed: false, needsNodeModules: true },
+  // syncOrderBoard：定时抓取 promilia.wiki 行情写入 SQL，与 getOrderBoard 共用 mysql2 依赖
+  { name: 'syncOrderBoard', needsSeed: false, needsNodeModules: true }
 ];
 
 if (!existsSync(join(weixinRoot, 'app.json'))) throw new Error(`构建产物不存在：${weixinRoot}，请先执行 uni build -p mp-weixin`);
@@ -23,14 +28,19 @@ if (!existsSync(sharedRoot)) throw new Error(`云函数公共模块不存在：$
 rmSync(join(weixinRoot, 'cloudfunctions'), { recursive: true, force: true });
 rmSync(deployRoot, { recursive: true, force: true });
 
-for (const { name, needsSeed } of FUNCTIONS) {
+for (const { name, needsSeed, needsNodeModules } of FUNCTIONS) {
   const from = join(sourceRoot, name);
   if (!existsSync(join(from, 'index.js'))) throw new Error(`云函数不完整：${name}`);
   const dest = join(deployRoot, 'cloudfunctions', name);
   mkdirSync(dest, { recursive: true });
   for (const file of readdirSync(from)) {
-    if (file === 'node_modules' || file === 'seed') continue;
+    if (file === 'seed') continue;
+    if (file === 'tests') continue; // 单测不进云端产物
+    if (file === 'node_modules' && !needsNodeModules) continue;
     cpSync(join(from, file), join(dest, file), { recursive: true });
+  }
+  if (needsNodeModules && !existsSync(join(from, 'node_modules'))) {
+    throw new Error(`云函数 ${name} 标记为需要 node_modules，但本地未安装，请在 cloudfunctions/${name} 执行 npm install`);
   }
   if (needsSeed) {
     const seed = join(from, 'seed/bundled.json');

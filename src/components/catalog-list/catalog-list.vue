@@ -1,5 +1,9 @@
 <template>
-  <view class="page catalog-page" :class="{ 'theme-dark': isDark, 'catalog-page--visual': visualMode, 'catalog-page--c3': columns === 3, 'catalog-page--c1': columns === 1 }">
+  <view
+    class="page catalog-page"
+    :class="{ 'theme-dark': isDark, 'catalog-page--visual': visualMode, 'catalog-page--c3': columns === 3, 'catalog-page--c1': columns === 1 }"
+    :style="accentVars"
+  >
     <view v-if="columns !== 3" class="cl-hero" :style="{ background: heroBg }">
       <view class="cl-hero__dots" />
       <view class="cl-hero__body">
@@ -87,6 +91,21 @@
       <view class="cl-active-facet cl-active-facet--clear" hover-class="tap-hover" @tap="resetFilters">清空</view>
     </view>
 
+    <!-- 状态栏：已收藏快捷筛选（仅 statusBar 页面启用） -->
+    <view v-if="statusBar" class="cl-status-row">
+      <text class="cl-status-row__count">{{ list.length === total ? `共 ${total} 条` : `找到 ${list.length} 条` }}{{ statusBar && onlyFav ? ' · 已收藏' : '' }}</text>
+      <view
+        class="cl-stat-chip cl-stat-chip--fav"
+        :class="{ 'cl-stat-chip--on': onlyFav }"
+        hover-class="tap-hover"
+        @tap="onlyFav = !onlyFav"
+      >
+        <view class="cl-stat-icon cl-stat-icon--star" />
+        <text>已收藏</text>
+        <text class="cl-stat-chip__num">{{ favCount }}</text>
+      </view>
+    </view>
+
     <view class="list-head">
       <text v-if="columns !== 3 || type === 'item'">命中 {{ list.length }} 条{{ titleSuffix }}</text>
       <view class="sort-row">
@@ -122,6 +141,15 @@
           />
           <view v-else-if="!hideEmptyIcon" class="entry-card__badge" :style="{ color: rarityColor(item), background: hexTint(rarityColor(item)) }">
             {{ badgeText(item) }}
+          </view>
+          <view v-if="statusBar" class="entry-card__states" @tap.stop>
+            <view
+              class="entry-card__fav"
+              :class="{ 'entry-card__fav--on': favMap[item.id] }"
+              :aria-label="favMap[item.id] ? '取消收藏' : '收藏'"
+              hover-class="tap-hover"
+              @tap.stop="toggleFavItem(item)"
+            />
           </view>
         </view>
         <view class="entry-card__body">
@@ -277,6 +305,7 @@
 <script setup>
 import { useTheme } from '@/utils/theme.js';
 import { useImageSources } from '@/utils/image-source.js';
+import { listFavs, toggleFav } from '@/utils/favorites.js';
 import { ITEM_KIND_META, itemKindOf } from '@/data/catalog.js';
 import { cloudDetailAsset } from '@/data/site-images.js';
 
@@ -299,7 +328,11 @@ const props = defineProps({
   // 列数：1=单列横卡（地区阵营等少而精的条目），2=双列大卡（默认），3=三列紧凑竖卡（物品页先行）
   columns: { type: Number, default: 2 },
   // 条目无图（或候选链全部加载失败）时整块隐藏图片区，不落占位格（地区阵营页启用）
-  hideEmptyIcon: { type: Boolean, default: false }
+  hideEmptyIcon: { type: Boolean, default: false },
+  // 三列卡的组合类别角标收敛为首个分段（材料页 category 形如「奇波回响、奇波回响素材」）
+  compactBadge: { type: Boolean, default: false },
+  // 收藏状态栏：已收藏统计 chip + 卡片收藏角标（默认关闭，不影响其他图鉴）
+  statusBar: { type: Boolean, default: false }
 });
 
 // 9.1 / S01：Hero 头使用星晶双色图标（与首页宫格同一套 PNG，文件名 = 板块 key）
@@ -308,8 +341,8 @@ const heroIcon = `/static/icons/${props.type}.png`;
 import { rarityColor as rarityColorOf, starsOf } from '@/utils/rarity.js';
 
 const FACET_LABELS = { kind: '种类', category: '类别', suit: '套装', slot: '部位', profession: '职业', rarity: '稀有度', tags: '标签', usage: '用途', area: '地区' };
-// 页面级标签覆盖（副本的 rarity 实为推荐等级，不叫稀有度）
-const FACET_LABELS_BY_TYPE = { dungeon: { rarity: '推荐等级' } };
+// 页面级标签覆盖（副本的 rarity 实为推荐等级，不叫稀有度；蛋的 tags 存元素名）
+const FACET_LABELS_BY_TYPE = { dungeon: { rarity: '推荐等级' }, egg: { tags: '元素' } };
 function facetLabel(key) {
   return (FACET_LABELS_BY_TYPE[props.type] && FACET_LABELS_BY_TYPE[props.type][key]) || FACET_LABELS[key] || key;
 }
@@ -320,6 +353,20 @@ const quickFacetKeys = computed(() => (props.quickFacets && props.quickFacets.le
 
 const keyword = ref('');
 const active = ref({ kind: '全部', category: '全部', suit: '全部', slot: '全部', profession: '全部', rarity: '全部', tags: '全部', usage: '全部', area: '全部' });
+// 状态栏（仅 statusBar 页面）：本地收藏，与详情页共用同一 type + id
+const onlyFav = ref(false);
+const favMap = ref({});
+const favCount = computed(() => items.value.filter((item) => favMap.value[item.id]).length);
+function refreshStatus() {
+  const favs = {};
+  listFavs().forEach((entry) => { if (entry.type === props.type) favs[entry.id] = true; });
+  favMap.value = favs;
+}
+function toggleFavItem(item) {
+  const on = toggleFav({ type: props.type, id: item.id, name: item.name || '', icon: item.icon || '' });
+  favMap.value = { ...favMap.value, [item.id]: on };
+  uni.showToast({ title: on ? '已收藏' : '已取消收藏', icon: 'none' });
+}
 const openRows = ref({});
 const emit = defineEmits(['sheet']);
 const sheetOpen = ref(false);
@@ -345,7 +392,7 @@ const catalog = ref({ items: [], notice: '' });
 // 增量渲染：长列表先渲染 PAGE_SIZE 条，避免 300 条一次铺满
 const PAGE_SIZE = 60;
 const visibleCount = ref(PAGE_SIZE);
-watch([keyword, active, () => catalog.value], () => {
+watch([keyword, active, onlyFav, () => catalog.value], () => {
   visibleCount.value = PAGE_SIZE;
 });
 
@@ -353,11 +400,24 @@ watch([keyword, active, () => catalog.value], () => {
 function loadMore() {
   if (visibleCount.value < list.value.length) visibleCount.value += PAGE_SIZE;
 }
-defineExpose({ loadMore });
+defineExpose({ loadMore, refreshStatus });
 
 const tintBg = computed(() => hexTint(props.accent));
+// accent 贯穿筛选/排序/抽屉/空态按钮（默认仍取 --brand，其他列表页视觉不变）
+const accentVars = computed(() => ({
+  '--cl-accent': props.accent,
+  '--cl-accent-soft': tintBg.value,
+  '--cl-accent-deep': hexShade(props.accent, 0.62)
+}));
 const heroBg = computed(() => `linear-gradient(132deg, ${props.accent} 0%, ${hexFade(props.accent, 0.72)} 55%, ${hexFade(props.accent, 0.35)} 100%)`);
 const heroTitle = computed(() => (catalog.value.notice || '').split('数据采集')[0].split('条目')[0].slice(0, 14) || '图鉴');
+function hexShade(hex, ratio) {
+  const value = String(hex || '').replace('#', '');
+  if (value.length !== 6) return '#1f3d9e';
+  const num = parseInt(value, 16);
+  const channel = (shift) => Math.round(((num >> shift) & 255) * ratio);
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+}
 function hexFade(hex, alpha) {
   const value = String(hex || '').replace('#', '');
   if (value.length !== 6) return `rgba(47, 107, 255, ${alpha})`;
@@ -558,6 +618,7 @@ const sheetTitle = computed(() => sheetMode.value === 'more'
 const list = computed(() => {
   const kw = keyword.value.trim().toLowerCase();
   return items.value.filter((item) => {
+    if (props.statusBar && onlyFav.value && !favMap.value[item.id]) return false;
     if (active.value.kind && active.value.kind !== '全部' && item.kind !== active.value.kind) return false;
     // 类别按多标签任一命中：选项已拆分去重，匹配时同样拆分组合值（“材料、食物作物”可被“材料”命中）
     if (active.value.category !== '全部') {
@@ -585,15 +646,17 @@ const list = computed(() => {
   });
 });
 
-// 排序：默认（采集顺序）/ 稀有度 / 星级
-const RARITY_ORDER = ['UR', 'SSR', 'SR', 'R', '五星', '四星', '三星', '未知'];
+// 排序：默认（采集顺序）/ 稀有度（兼容 N星）/ 星级（仅 fields 星数且 rarity 非星级时保留）
+const RARITY_ORDER = ['UR', 'SSR', 'SR', 'R', '五星', '四星', '三星', '二星', '一星', '未知'];
+const CN_STAR = { '5星': '五星', '4星': '四星', '3星': '三星', '2星': '二星', '1星': '一星' };
 const sortKey = ref('default');
 const sortOptions = computed(() => {
   const hasRarity = list.value.some((item) => item.rarity);
-  const hasStar = list.value.some((item) => /\d星/.test(item.rarity || '') || (item.fields || []).some((f) => f.label === '星数'));
+  const digitStar = list.value.some((item) => /\d星/.test(item.rarity || ''));
+  const hasStarField = list.value.some((item) => (item.fields || []).some((f) => f.label === '星数'));
   const opts = [{ key: 'default', label: '默认' }];
-  if (hasRarity) opts.push({ key: 'rarity', label: '稀有度' });
-  if (hasStar) opts.push({ key: 'star', label: '星级' });
+  if (hasRarity) opts.push({ key: 'rarity', label: digitStar ? '星级' : '稀有度' });
+  if (hasStarField && !digitStar) opts.push({ key: 'star', label: '星级' });
   return opts;
 });
 const starOf = (item) => {
@@ -603,11 +666,13 @@ const starOf = (item) => {
   return f ? parseInt(f.value, 10) || 0 : 0;
 };
 const rarityRank = (item) => {
-  const idx = RARITY_ORDER.indexOf(item.rarity);
+  const raw = String(item.rarity || '');
+  const idx = RARITY_ORDER.indexOf(CN_STAR[raw] || raw);
   if (idx >= 0) return RARITY_ORDER.length - idx;
   // 副本 rarity 形如 Lv.N：稀有度排序即推荐等级降序
-  const level = /Lv\.?\s*(\d+)/i.exec(item.rarity || '');
-  return level ? parseInt(level[1], 10) : 0;
+  const level = /Lv\.?\s*(\d+)/i.exec(raw);
+  if (level) return parseInt(level[1], 10);
+  return starOf(item);
 };
 const sortedList = computed(() => {
   const arr = list.value.slice();
@@ -633,7 +698,10 @@ function badgeText(item) {
   const uncategorized = !item.category || item.category === '未分类';
   if (props.badge === 'rarity') return item.rarity || (uncategorized ? (item.tags && item.tags[0]) || '—' : item.category);
   if (props.badge === 'tag') return (item.tags && item.tags[0]) || (uncategorized ? '—' : item.category);
-  return uncategorized ? (item.tags && item.tags[0]) || item.rarity || '—' : item.category;
+  if (uncategorized) return (item.tags && item.tags[0]) || item.rarity || '—';
+  // 组合类别（如「奇波回响、奇波回响素材」）在三列卡只取首段，避免角标被拉长
+  if (props.compactBadge && props.columns === 3) return String(item.category).split(/[、,，]/)[0].trim().slice(0, 5);
+  return item.category;
 }
 
 // 采集数据的“未分类 · R · 攻击”式摘要在界面上弱化“未分类”前缀
@@ -698,6 +766,7 @@ function goDetail(item) {
 
 function reload() {
   catalog.value = getCatalog(props.type).data || { items: [], notice: '' };
+  if (props.statusBar) refreshStatus();
 }
 
 reload();
@@ -854,15 +923,15 @@ let unsubscribe = onCatalogUpdate(reload);
 }
 
 .sort-chip--on {
-  background: var(--brand);
+  background: var(--cl-accent, var(--brand));
   color: #fff;
 }
 
 .mini-tag {
   padding: 2rpx 12rpx;
   border-radius: 8rpx;
-  background: var(--brand-soft);
-  color: var(--brand-deep);
+  background: var(--cl-accent-soft, var(--brand-soft));
+  color: var(--cl-accent-deep, var(--brand-deep));
   font-size: 20rpx;
 }
 
@@ -907,8 +976,8 @@ let unsubscribe = onCatalogUpdate(reload);
   max-width: 180rpx;
   padding: 0 12rpx;
   border-radius: 999rpx;
-  background: var(--brand-soft, #eaf0ff);
-  color: var(--brand-deep, #1f3d9e);
+  background: var(--cl-accent-soft, var(--brand-soft, #eaf0ff));
+  color: var(--cl-accent-deep, var(--brand-deep, #1f3d9e));
   font-size: 19rpx;
   overflow: hidden;
   white-space: nowrap;
@@ -995,7 +1064,7 @@ let unsubscribe = onCatalogUpdate(reload);
   border-radius: 40rpx;
   border: 1rpx solid var(--line);
   background: var(--card-bg);
-  color: var(--brand);
+  color: var(--cl-accent, var(--brand));
   font-size: 25rpx;
   transition: transform 0.16s ease;
 }
@@ -1019,7 +1088,7 @@ let unsubscribe = onCatalogUpdate(reload);
   margin-top: 6rpx;
   padding: 0 44rpx;
   border-radius: 32rpx;
-  background: var(--brand);
+  background: var(--cl-accent, var(--brand));
   color: #ffffff;
   font-size: 24rpx;
   transition: transform 0.16s ease;
@@ -1083,8 +1152,8 @@ let unsubscribe = onCatalogUpdate(reload);
 }
 
 .cl-compact-filter--on {
-  background: var(--brand-soft);
-  color: var(--brand-deep);
+  background: var(--cl-accent-soft, var(--brand-soft));
+  color: var(--cl-accent-deep, var(--brand-deep));
   font-weight: 600;
 }
 
@@ -1120,7 +1189,7 @@ let unsubscribe = onCatalogUpdate(reload);
   padding: 0 6rpx;
   box-sizing: border-box;
   border-radius: 14rpx;
-  background: var(--brand);
+  background: var(--cl-accent, var(--brand));
   color: #ffffff;
   font-size: 18rpx;
 }
@@ -1464,8 +1533,8 @@ let unsubscribe = onCatalogUpdate(reload);
 }
 
 .cl-catalog-sheet__option--on {
-  border-color: var(--brand);
-  background: var(--brand);
+  border-color: var(--cl-accent, var(--brand));
+  background: var(--cl-accent, var(--brand));
   color: #ffffff;
   font-weight: 600;
 }
@@ -1479,10 +1548,10 @@ let unsubscribe = onCatalogUpdate(reload);
 .cl-active-facet {
   display: inline-flex; align-items: center; gap: 8rpx;
   padding: 6rpx 16rpx;
-  border: 1rpx solid var(--brand, #2f6bff);
+  border: 1rpx solid var(--cl-accent, var(--brand, #2f6bff));
   border-radius: 999rpx;
-  background: var(--brand-soft, rgba(47, 107, 255, 0.08));
-  color: var(--brand-deep, #2f4dd0);
+  background: var(--cl-accent-soft, var(--brand-soft, rgba(47, 107, 255, 0.08)));
+  color: var(--cl-accent-deep, var(--brand-deep, #2f4dd0));
   font-size: 21rpx;
 }
 .cl-active-facet__label { color: var(--ink-3); font-size: 20rpx; }
@@ -1518,8 +1587,77 @@ let unsubscribe = onCatalogUpdate(reload);
 
 .cl-catalog-sheet__done {
   flex: 1;
-  background: var(--brand);
+  background: var(--cl-accent, var(--brand));
   color: #ffffff;
   font-weight: 600;
 }
+
+/* ===== 状态栏与卡片状态角标（statusBar 页面专用，对齐奇波列表页） ===== */
+.cl-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 0 4rpx 12rpx;
+}
+.cl-status-row__count {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 24rpx;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cl-stat-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6rpx;
+  min-height: 40px;
+  padding: 0 14rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 20px;
+  font-size: 21rpx;
+}
+.cl-stat-chip--fav { background: var(--reward-soft); color: var(--reward); }
+.cl-stat-chip--on { border-color: transparent; color: #ffffff; font-weight: 600; }
+.cl-stat-chip--fav.cl-stat-chip--on { background: var(--accent-gold); }
+.cl-stat-chip__num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cl-stat-icon--star {
+  flex: none;
+  width: 26rpx;
+  height: 26rpx;
+  background: var(--accent-gold);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.cl-stat-chip--on .cl-stat-icon--star { background: var(--card-bg); }
+.entry-card__states {
+  position: absolute;
+  top: 10rpx;
+  right: 10rpx;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.entry-card__fav {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+}
+.entry-card__fav::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background: var(--ink-3);
+  opacity: 0.6;
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.entry-card__fav--on::after { background: var(--accent-gold); opacity: 1; }
 </style>
